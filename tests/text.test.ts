@@ -65,6 +65,18 @@ describe('text', () => {
     expect(tagNames(entry)).toEqual(['中考', '高考'])
   })
 
+  it('考试标签只接受自有键，保留顺序与重复，缺失或空数组返回空', () => {
+    expect(
+      tagNames({
+        ...entry,
+        tags: ['gk', 'zk', 'unknown', 'constructor', 'toString', '__proto__', 'zk', 'gre'],
+      }),
+    ).toEqual(['高考', '中考', '中考', 'GRE'])
+    expect(tagNames()).toEqual([])
+    expect(tagNames({ ...entry, tags: undefined })).toEqual([])
+    expect(tagNames({ ...entry, tags: [] })).toEqual([])
+  })
+
   it('单元统计', () => {
     expect(unitStats({ name: 'Unit 1', words: [word(), word({ req: false })] })).toEqual({ total: 2, req: 1 })
   })

@@ -48,5 +48,5 @@ export function mediaUrl(base: string, kind: MediaKind, entry?: Entry): string {
 }
 
 export function tagNames(entry?: Entry): string[] {
-  return (entry?.tags || []).filter((t) => t in TAG_NAMES).map((t) => TAG_NAMES[t])
+  return (entry?.tags || []).filter((t) => Object.prototype.hasOwnProperty.call(TAG_NAMES, t)).map((t) => TAG_NAMES[t])
 }
