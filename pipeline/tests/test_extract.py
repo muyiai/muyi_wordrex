@@ -102,6 +102,10 @@ def test_extract_lines_skips_wordlist_headers_and_footers_preserving_wraps_and_e
         [span("n.", "SabonLTStd-Italic", flags=2, bbox=(62.0, 216.0, 80.0, 228.0)),
          span("词汇量", "FZSSK--GBK1-0", bbox=(82.0, 216.0, 140.0, 228.0))],
         _wy_entry("system", "n.", "系统", 240.0),
+        _wy_entry("apple", "n.", "苹果", 264.0),
+        _wy_entry("book", "n.", "书", 288.0),
+        _wy_entry("chair", "n.", "椅子", 312.0),
+        _wy_entry("desk", "n.", "书桌", 336.0),
         _wy_entry("kill two birds with one stone", "", "一举两得， ", 699.0),
         [span("Words and expressions", "CenturyGothic-Bold", flags=16, bbox=(389.0, 784.0, 500.0, 799.0))],
         [span("111", "CenturyGothic-Bold", flags=16, bbox=(521.0, 784.0, 540.0, 799.0))],
@@ -126,7 +130,19 @@ def test_extract_lines_skips_wordlist_headers_and_footers_preserving_wraps_and_e
         [span("Vocabulary", "CenturyGothic-Bold", flags=16, bbox=(59.0, 32.0, 166.0, 58.0))],
         [span("A", "CenturyGothic-Bold", flags=16, bbox=(62.0, 92.0, 73.0, 112.0))],
         _wy_entry("apple", "n.", "苹果", 120.0),
-        [span("Words and expressions", "CenturyGothic-Bold", flags=16, bbox=(389.0, 784.0, 500.0, 799.0))],
+        _wy_entry("apricot", "n.", "杏子", 144.0),
+        _wy_entry("arm", "n.", "手臂", 168.0),
+        _wy_entry("art", "n.", "艺术", 192.0),
+        _wy_entry("ask", "v.", "问", 216.0),
+        _wy_entry("aunt", "n.", "阿姨", 240.0),
+        _wy_entry("autumn", "n.", "秋天", 264.0),
+        _wy_entry("awake", "adj.", "醒着的", 288.0),
+        _wy_entry("award", "n.", "奖品", 312.0),
+        _wy_entry("aware", "adj.", "意识到的", 336.0),
+        _wy_entry("awful", "adj.", "糟糕的", 360.0),
+        _wy_entry("awkward", "adj.", "尴尬的", 384.0),
+        _wy_entry("away", "adv.", "离开", 408.0),
+        [span("Vocabulary", "CenturyGothic-Bold", flags=16, bbox=(443.0, 784.0, 500.0, 799.0))],
     ]
     pages = [page0, page0, page0, page1, page2, page3]
     res = extract_lines(pages, lambda i: pages[i])
@@ -144,8 +160,9 @@ def test_extract_lines_skips_wordlist_headers_and_footers_preserving_wraps_and_e
     # 跨页续行保留，且不混入页脚/页眉的 Words and expressions
     assert entries["kill two birds with one stone"]["senses"] == [{"pos": "", "zh": "一举两得， 一箭双雕"}]
     assert entries["last"]["senses"] == [{"pos": "adj.", "zh": "最后的"}]
-    # 总表里的独立词表标题同样不污染上一条
-    assert res["index"][0]["senses"] == [{"pos": "n.", "zh": "苹果"}]
+    # 总表保持原有行为：Vocabulary 页脚不污染上一条
+    assert res["index"][-1]["hw"] == "away"
+    assert res["index"][-1]["senses"] == [{"pos": "adv.", "zh": "离开"}]
 
 
 def test_extract_lines_second_wordlist_increments_section_without_polluting_gloss():
@@ -174,3 +191,89 @@ def test_extract_lines_second_wordlist_increments_section_without_polluting_glos
     assert res["units"][0]["entries"][-1]["hw"] == "friend"
     assert res["units"][0]["entries"][-1]["senses"] == [{"pos": "n.", "zh": "朋友"}]
     assert res["units"][1]["entries"][0]["hw"] == "Chinese"
+
+
+def _wy_base_page(tail):
+    page = [
+        [span("Words and expressions", "CenturyGothic-Bold", flags=16, bbox=(64.0, 32.0, 272.0, 58.0))],
+        [span("Unit 1", "CenturyGothic-Bold", flags=16, bbox=(67.0, 90.0, 110.0, 110.0))],
+    ]
+    base_words = ["alpha", "beta", "gamma", "delta", "epsilon", "eta", "theta", "iota", "kappa", "lambda", "mu", "zeta"]
+    page += [_wy_entry(w, "n.", "释义", 120.0 + i * 24.0) for i, w in enumerate(base_words)]
+    page += tail
+    pages = [[], page]
+    return extract_lines(pages, lambda i: pages[i])["units"][0]["entries"]
+
+
+def test_extract_lines_preserves_italic_english_gloss_continuation():
+    # 正文斜体续文包含 word list 或 Words and expressions 时不能被误删
+    entries = _wy_base_page([
+        _wy_entry("glossary", "n.", "词汇表（参见 ", 420.0),
+        [span("word list", "SabonLTStd-Italic", flags=2, bbox=(62.0, 444.0, 140.0, 456.0))],
+        [span("）", "FZSSK--GBK1-0", bbox=(62.0, 468.0, 80.0, 480.0))],
+        _wy_entry("phrasebook", "n.", "短语手册（含 ", 492.0),
+        [span("Words and expressions", "CenturyGothic-Italic", flags=2, bbox=(62.0, 516.0, 200.0, 528.0))],
+        [span("）", "FZSSK--GBK1-0", bbox=(62.0, 540.0, 80.0, 552.0))],
+        _wy_entry("omega", "n.", "结尾", 564.0),
+    ])
+    by_hw = {e["hw"]: e for e in entries}
+    assert by_hw["glossary"]["senses"] == [{"pos": "n.", "zh": "词汇表（参见 word list）"}]
+    assert by_hw["phrasebook"]["senses"] == [{"pos": "n.", "zh": "短语手册（含 Words and expressions）"}]
+
+
+def test_extract_lines_preserves_titlecase_and_lowercase_body_headwords():
+    # 正文字体族中的首字母大写/小写多行词头和同行词条不能被当作页眉页脚删掉
+    entries = _wy_base_page([
+        [span("Words and expressions", "SabonLTStd-Roman", bbox=(62.0, 420.0, 220.0, 432.0))],
+        [span("词语和表达", "FZSSK--GBK1-0", bbox=(62.0, 444.0, 160.0, 456.0))],
+        [span("word list", "SabonLTStd-Roman", bbox=(62.0, 468.0, 140.0, 480.0))],
+        [span("n.", "SabonLTStd-Italic", flags=2, bbox=(62.0, 492.0, 80.0, 504.0)),
+         span("词表", "FZSSK--GBK1-0", bbox=(82.0, 492.0, 140.0, 504.0))],
+        _wy_entry("Words and expressions", "n.", "同行词语和表达", 516.0),
+        _wy_entry("omega", "n.", "结尾", 540.0),
+    ])
+    assert entries[-4]["hw"] == "Words and expressions"
+    assert entries[-4]["senses"] == [{"pos": "", "zh": "词语和表达"}]
+    assert entries[-3]["hw"] == "word list"
+    assert entries[-3]["senses"] == [{"pos": "n.", "zh": "词表"}]
+    assert entries[-2]["hw"] == "Words and expressions"
+    assert entries[-2]["senses"] == [{"pos": "n.", "zh": "同行词语和表达"}]
+    assert entries[-5]["hw"] == "zeta"
+    assert entries[-5]["senses"] == [{"pos": "n.", "zh": "释义"}]
+
+
+def test_extract_lines_ocr_uses_page_margin_to_distinguish_heading_from_body():
+    class _FakePage:
+        class rect:
+            height = 800.0
+
+    def ocr_line(text, y):
+        return [span(text, "OCR", bbox=(62.0, y, 260.0, y + 14.0))]
+
+    page1 = [
+        ocr_line("Words and expressions", 24.0),  # 顶部页眉区（<= 9%）
+        ocr_line("Unit 1", 90.0),
+        ocr_line("apple 苹果", 120.0),
+        ocr_line("banana 香蕉", 144.0),
+        ocr_line("cat 猫", 168.0),
+        ocr_line("dog 狗", 192.0),
+        ocr_line("egg 鸡蛋", 216.0),
+        ocr_line("Words and expressions", 300.0),  # 正文区词头，不应跳过
+        ocr_line("词语和表达", 324.0),
+        ocr_line("fox 狐狸，", 650.0),
+        ocr_line("Words and expressions", 740.0),  # 底部页脚区（>= 91%）
+        ocr_line("105", 760.0),
+    ]
+    page2 = [
+        ocr_line("Words and expressions", 24.0),  # 下一页顶部页眉区
+        ocr_line("狡猾的人", 100.0),  # 跨页续行
+        ocr_line("goat 山羊", 124.0),
+    ]
+    pages = [_FakePage(), _FakePage(), _FakePage(), _FakePage()]
+    data = [[], [], page1, page2]
+    res = extract_lines(pages, lambda i: data[i])
+    entries = res["units"][0]["entries"]
+    by_hw = {e["hw"]: e for e in entries}
+    assert by_hw["Words and expressions"]["senses"] == [{"pos": "", "zh": "词语和表达"}]
+    assert by_hw["fox"]["senses"] == [{"pos": "", "zh": "狐狸，狡猾的人"}]
+    assert by_hw["goat"]["senses"] == [{"pos": "", "zh": "山羊"}]

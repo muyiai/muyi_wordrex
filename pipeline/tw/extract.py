@@ -30,11 +30,9 @@ UNIT_RE = re.compile(
 WORDLIST_TITLE_RE = re.compile(
     r"^(Word ?list|W ?ords and expressions( in each (unit|module))?|Vocabulary|Words in each (unit|module)"
     r"|单\s*词\s*表|词\s*汇\s*表)\b", re.I)
-# 独立成行的词表标题/页眉页脚（如外研高中每页的 "Words and expressions"、外研初中第二张词表标题）；
-# 整行匹配，避免误伤以 vocabulary 等开头的真实词条或释义。
+# 外研版等词表每页重复的独立标题/页眉页脚（如 "Words and expressions"、"W ords and expressions in each module"）
 WORDLIST_HEADING_RE = re.compile(
-    r"^(Word ?list(?: \d+)?|W ?ords and expressions(?: in each (?:unit|module))?|Words in each (?:unit|module)"
-    r"|单\s*词\s*表|词\s*汇\s*表)$",
+    r"^W ?ords and expressions(?: in each (?:unit|module))?$",
     re.I,
 )
 # 字母序总表的字母标题：A 或 Aa
@@ -252,8 +250,16 @@ def starts_entry(spans, families=None):
     )
 
 
-def is_wordlist_heading(spans, text, families=None):
-    return bool(WORDLIST_HEADING_RE.match(text)) and not (text.islower() and starts_entry(spans, families))
+def is_wordlist_heading(spans, text, families=None, page_height=None):
+    """独立成行的词表页眉/页脚或标题：需有非正文词头字体（或 OCR 页眉/页脚位置）依据，不误伤正文词头与斜体续文。"""
+    if not WORDLIST_HEADING_RE.match(text) or any(is_italic(s) for s in spans):
+        return False
+    first = head_span(spans)
+    if first["font"] == "OCR":
+        return page_height is not None and (
+            first["bbox"][3] <= page_height * 0.09 or first["bbox"][1] >= page_height * 0.91
+        )
+    return bool(families) and font_family(first["font"]) not in families
 
 
 def headword_families(lines, like=None):
@@ -489,9 +495,10 @@ def extract_lines(doc, lines_of):
             flush()
             index = extract_index(lines, families)
             return {"pages": [start, i], "units": finish_units(units), "index": index, "warnings": warnings}
-        if is_wordlist_heading(spans, text, families):
-            if units and current and current["entries"]:
-                section += 1  # 又一张词表开始了（外研初中七上：预备篇 Module 1–4 之后是正文 Module 1–10）
+        if units and WORDLIST_TITLE_RE.match(text) and current and current["entries"]:
+            section += 1  # 又一张词表开始了（外研初中七上：预备篇 Module 1–4 之后是正文 Module 1–10）
+        page_h = doc[i].rect.height if hasattr(doc[i], "rect") else None
+        if is_wordlist_heading(spans, text, families, page_h):
             continue
         if UNIT_RE.match(text) and spans[0]["bbox"][3] < 35:
             continue  # 页眉里的 Starter / Unit 3 不是单元标题
@@ -583,7 +590,7 @@ def extract_index(lines, families):
         text = line_text(spans)
         if INDEX_END_RE.match(text) or UNIT_RE.match(text) or is_credits(text):
             break
-        if SKIP_RE.match(text) or STOP_RE.match(text) or is_wordlist_heading(spans, text, families):  # 要在 restarted 之前：页眉 Appendices 也是词头字体
+        if SKIP_RE.match(text) or STOP_RE.match(text):  # 要在 restarted 之前：页眉 Appendices 也是词头字体
             continue
         if suspended is not None:
             if page != suspended:
