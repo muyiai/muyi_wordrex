@@ -58,6 +58,7 @@ SKIP_RE = re.compile(
     r"|Get(ting)? ready( [A-Z])?|Communication Workshop|Picture dictionary|Reading Club \d*)$",  # 北师大的栏目标题
     re.I,
 )
+NOTE_START_RE = re.compile(r"^[（(]?注：")
 PAGE_REF_RE = re.compile(r"[pP]\.\s?S?(?:\d+|[\dOIlS]{1,3}\b)")  # 扫描版会认成大写 P.35，数字认成字母 p.O
 POS_RE = re.compile(
     r"^(n|v|vt|vi|adj|adv|pron|prep|conj|interj|art|num|abbr|aux|modal|pl|link)\b", re.I
@@ -165,9 +166,18 @@ def order_columns(lines):
         return lines
     gap, right = max((b - a, b) for a, b in zip(starts, starts[1:]))
     left_n = sum(1 for x in starts if x < right)
-    if gap < 100 or min(left_n, len(starts) - left_n) < 3:
-        return lines
     boundary = right - 15  # 右栏的单元标题比词条略靠左（外研初中：269 对 277）
+    if gap < 100:
+        return lines
+    if min(left_n, len(starts) - left_n) < 3:
+        # 末页右栏仅有 1~2 条词条时，确认左栏词条不越过栏界且左右栏同行并排，避免误切单栏页
+        left_lines = [l for l in lines if l[0]["bbox"][0] < boundary]
+        right_lines = [l for l in lines if l[0]["bbox"][0] >= boundary]
+        left_entries = [l for l in left_lines if index_like(l)]
+        gutter_clear = bool(left_entries) and all(max(s["bbox"][2] for s in l) < boundary for l in left_entries)
+        paired = sum(1 for r in right_lines if any(same_row(l, r) for l in left_lines))
+        if not (gutter_clear and paired >= 2):
+            return lines
 
     def spanning(l):
         """总表之后的段落标题（Proper nouns、Glossary……）把页面切成上下几段，每段内再分栏。
@@ -380,7 +390,7 @@ def parse_entry(lines):
     hw = re.sub(r"\s+", " ", "".join(hw_parts)).strip()
     hw = re.sub(r"\s*/\s*$", "", hw)  # 去掉连在词头字体里的音标左斜杠
     from_ocr = bool(spans) and spans[0]["font"] == "OCR"
-    if from_ocr and "/" in hw:
+    if from_ocr and "/" in hw and not re.fullmatch(r"[A-Za-z]+(?:(?:\s+|/)[A-Za-z]+)+", hw):
         hw = hw.split("/", 1)[0].strip()  # 扫描版的音标认不准，常跟词头粘在一起：advocate/"aedvakert
     variant = ""
     m = VARIANT_RE.search(hw)
@@ -455,6 +465,15 @@ def find_index_page(doc, lines_of):
     return None
 
 
+def is_note_continuation(page_idx, spans, text, note_bottom, families):
+    """紧跟在已跳过「注：…」下方的折行注脚续行（如「汇。后面的数字表示…」），避免拼进上一词条。"""
+    if note_bottom is None or page_idx != note_bottom[0]:
+        return False
+    if starts_entry(spans, families) or UNIT_RE.match(text) or STOP_RE.match(text) or INDEX_END_RE.match(text):
+        return False
+    return -10 <= spans[0]["bbox"][1] - note_bottom[1] <= 20
+
+
 def extract_lines(doc, lines_of):
     start = find_start_page(doc, lines_of)
     if start is None:
@@ -484,11 +503,18 @@ def extract_lines(doc, lines_of):
 
     lines = ((i, spans) for i in range(start, len(doc)) for spans in lines_of(i))
     prev = None
+    note_bottom = None
     for i, spans in lines:
         text = line_text(spans)
         last, prev = prev, spans
         if SKIP_RE.match(text):
+            if NOTE_START_RE.match(text) and not text.endswith(("。", "）", ")")):
+                note_bottom = (i, spans[0]["bbox"][3])
             continue
+        if is_note_continuation(i, spans, text, note_bottom, families):
+            note_bottom = None if text.endswith(("。", "）", ")")) else (i, spans[0]["bbox"][3])
+            continue
+        note_bottom = None
         # 字母标题自成一行；和上一行在同一视觉行上的单个字母是释义的一部分（X-ray … n. X光 的「X」）
         letter_in_row = len(text) <= 2 and last is not None and same_row(last, spans)
         if STOP_RE.match(text) and units and not letter_in_row:  # 第一个单元之前的 Vocabulary 是词表自己的标题
@@ -585,13 +611,20 @@ def extract_index(lines, families):
         return bool(tokens) and ord(tokens[0][0]) <= ord(prev) - 2 and not any(t[0] == prev for t in tokens)
 
     suspended = None  # 挂起时所在的页
+    note_bottom = None
 
     for page, spans in lines:
         text = line_text(spans)
         if INDEX_END_RE.match(text) or UNIT_RE.match(text) or is_credits(text):
             break
         if SKIP_RE.match(text) or STOP_RE.match(text):  # 要在 restarted 之前：页眉 Appendices 也是词头字体
+            if NOTE_START_RE.match(text) and not text.endswith(("。", "）", ")")):
+                note_bottom = (page, spans[0]["bbox"][3])
             continue
+        if is_note_continuation(page, spans, text, note_bottom, families):
+            note_bottom = None if text.endswith(("。", "）", ")")) else (page, spans[0]["bbox"][3])
+            continue
+        note_bottom = None
         if suspended is not None:
             if page != suspended:
                 break

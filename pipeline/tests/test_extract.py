@@ -1,5 +1,6 @@
 """三种版式各一个样例，span 照真实 PDF 里取到的字体和文字构造。"""
-from tw.extract import decode_ipa, extract_lines, parse_entry, starts_entry
+from tw import ocr
+from tw.extract import decode_ipa, extract_lines, order_columns, parse_entry, starts_entry
 
 IPA = "Ipa-samdUclphon1SILDoulos"
 
@@ -277,3 +278,126 @@ def test_extract_lines_ocr_uses_page_margin_to_distinguish_heading_from_body():
     assert by_hw["Words and expressions"]["senses"] == [{"pos": "", "zh": "词语和表达"}]
     assert by_hw["fox"]["senses"] == [{"pos": "", "zh": "狐狸，狡猾的人"}]
     assert by_hw["goat"]["senses"] == [{"pos": "", "zh": "山羊"}]
+
+
+def test_ocr_page_lines_ignores_tall_noise_and_splits_after_trailing_page_number():
+    # 模拟扫描版双栏页：高噪声竖条（跨多行）与水印、以及左栏页码后紧邻右栏中文续行
+    def obs(text, x1, y1, x2, y2):
+        return {"text": text, "conf": 0.9, "bbox": [x1, y1, x2, y2]}
+
+    page_w = 522.0
+    observations = [
+        obs("happy", 85.0, 302.0, 119.0, 313.0),
+        obs("高兴的", 149.0, 300.0, 187.0, 315.0),
+        obs("33", 231.0, 302.0, 247.0, 315.0),
+        # 右栏缩进中文续行：距左栏页码 46pt（< 12% 页宽），不应粘到左栏 happy
+        obs("（用于否定）都不，也不46", 293.0, 300.0, 450.0, 318.0),
+        obs("sixth", 84.0, 322.0, 112.0, 335.0),
+        obs("第六", 149.0, 321.0, 176.0, 335.0),
+        obs("34", 231.0, 322.0, 247.0, 335.0),
+        obs("birthday", 84.0, 469.0, 130.0, 483.0),
+        obs("生日", 149.0, 469.0, 174.0, 483.0),
+        obs("45", 231.0, 467.0, 249.0, 483.0),
+        # 纵跨多行的竖向误识别噪声（高 92pt）与斜向水印（高 82pt）
+        obs("竖向噪声", 436.0, 449.0, 448.0, 541.0),
+        obs("大水印字", 247.0, 302.0, 414.0, 384.0),
+        obs("June", 86.0, 491.0, 113.0, 501.0),
+        obs("六月", 149.0, 490.0, 174.0, 504.0),
+        obs("45", 231.0, 490.0, 247.0, 504.0),
+        obs("August", 285.0, 491.0, 328.0, 506.0),
+        obs("May", 84.0, 512.0, 109.0, 526.0),
+        obs("五月", 149.0, 510.0, 174.0, 524.0),
+        obs("45", 231.0, 512.0, 247.0, 524.0),
+        obs("winter", 285.0, 512.0, 322.0, 524.0),
+        obs("season", 285.0, 534.0, 328.0, 545.0),
+        obs("季节", 352.0, 531.0, 382.0, 545.0),
+    ]
+    lines = ocr.page_lines(observations, page_w)
+    texts = ["".join(s["text"] for s in l).strip() for l in lines]
+    assert "happy 高兴的 33" in texts
+    assert "（用于否定）都不，也不46" in texts
+    assert "June 六月 45" in texts
+    assert "May 五月 45" in texts
+    assert "August" in texts
+    assert "winter" in texts
+    assert "season 季节" in texts
+    assert not any("竖向噪声" in t or "大水印字" in t for t in texts)
+
+
+def test_order_columns_splits_sparse_two_column_page_without_affecting_single_column():
+    # 末页左栏多条、右栏仅 2 条（含跨行中文），仍应按左栏→右栏排序
+    def line(text, x1, y, x2):
+        return [span(text, "OCR", bbox=(x1, y, x2, y + 14.0))]
+
+    two_col = [
+        line("Y", 350.0, 171.0, 363.0),
+        line("tall （taller/tallest）", 70.0, 171.0, 160.0),
+        line("yesterday 昨天 8", 270.0, 192.0, 428.0),
+        line("有……高；高的 60", 112.0, 192.0, 234.0),
+        line("tenth 第十 34", 71.0, 214.0, 233.0),
+        line("young （younger/youngest）", 271.0, 214.0, 412.0),
+        line("*than （用于比较）比 60", 65.0, 235.0, 234.0),
+        line("年轻的；年幼的 62", 298.0, 234.0, 434.0),
+        line("thin 瘦的 62", 70.0, 256.0, 233.0),
+        line("third 第三 31", 70.0, 278.0, 233.0),
+        line("want 要 18", 70.0, 300.0, 233.0),
+        line("wrong 错误的 61", 71.0, 322.0, 233.0),
+    ]
+    ordered = order_columns(two_col)
+    texts = [l[0]["text"] for l in ordered]
+    assert texts.index("tall （taller/tallest）") < texts.index("有……高；高的 60") < texts.index("wrong 错误的 61")
+    assert texts.index("wrong 错误的 61") < texts.index("yesterday 昨天 8") < texts.index("young （younger/youngest）")
+    assert texts.index("young （younger/youngest）") < texts.index("年轻的；年幼的 62")
+
+    # 单栏页：左起条目横跨至 x=400，即使偶尔有一条缩进靠右也不应被错切双栏
+    single_col = [
+        line("alpha 阿尔法 1", 60.0, 100.0, 400.0),
+        line("beta 贝塔 2", 60.0, 124.0, 400.0),
+        line("gamma 伽马 3", 60.0, 148.0, 400.0),
+        line("delta 德尔塔 4", 60.0, 172.0, 400.0),
+        line("epsilon 艾普西隆 5", 60.0, 196.0, 400.0),
+        line("zeta 泽塔 6", 270.0, 220.0, 420.0),
+    ]
+    assert [l[0]["text"] for l in order_columns(single_col)] == [l[0]["text"] for l in single_col]
+
+
+def test_extract_skips_wrapped_footnote_and_preserves_ocr_parallel_forms():
+    def line(text, x1, y, x2):
+        return [span(text, "OCR", bbox=(x1, y, x2, y + 14.0))]
+
+    page1 = [
+        line("Vocabulary", 171.0, 41.0, 344.0),
+        line("Unit 1", 142.0, 132.0, 184.0),
+        line("am/is （was） 3", 85.0, 154.0, 241.0),
+        line("have/has （had） 3", 85.0, 176.0, 241.0),
+        line("moon 月亮 3", 85.0, 198.0, 241.0),
+        line("dream 梦 3", 85.0, 220.0, 241.0),
+        line("want 要，想要 18", 85.0, 574.0, 247.0),
+        line("注：带“*”号的为二级词汇表未收录的词", 70.0, 644.0, 445.0),
+        line("汇。后面的数字表示单词在教材中出现的页码。", 70.0, 658.0, 278.0),
+        line("86", 25.0, 695.0, 46.0),
+    ]
+    page2 = [
+        line("Word List", 195.0, 55.0, 346.0),
+        line("A", 154.0, 141.0, 170.0),
+        line("am/is （was） 3", 82.0, 184.0, 241.0),
+        line("*centimeter 厘米 59", 78.0, 561.0, 246.0),
+        line("注：带“*”号的为二级词汇表未收录的词", 75.0, 647.0, 450.0),
+        line("汇。后面的数字表示单词在教材中出现的页码。", 75.0, 661.0, 282.0),
+        line("89", 474.0, 695.0, 493.0),
+    ]
+    pages = [[], [], page1, page2]
+    res = extract_lines(pages, lambda i: pages[i])
+    unit_entries = {e["hw"]: e for e in res["units"][0]["entries"]}
+    assert "am/is" in unit_entries
+    assert "have/has" in unit_entries
+    assert unit_entries["want"]["senses"] == [{"pos": "", "zh": "要，想要"}]
+    idx_entries = {e["hw"]: e for e in res["index"]}
+    assert "am/is" in idx_entries
+    assert idx_entries["centimeter"]["senses"] == [{"pos": "", "zh": "厘米"}]
+
+    # OCR 粘连音标仍应截断
+    phonetic = parse_entry([[span('advocate/"aedvakert 提倡', "OCR")]])
+    assert phonetic["hw"] == "advocate"
+    spaced = parse_entry([[span("she /j:/ 她", "OCR")]])
+    assert spaced["hw"] == "she"

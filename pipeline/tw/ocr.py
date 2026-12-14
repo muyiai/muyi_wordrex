@@ -6,6 +6,7 @@ Vision 把同一行的英文和中文识别成两段（family | 家庭），这�
 """
 import json
 import re
+import statistics
 import subprocess
 import tempfile
 from pathlib import Path
@@ -81,6 +82,9 @@ def page_lines(observations, page_width):
     间距太大（双栏的两栏之间）；或者一段英文接在中文/页码后面（右栏的下一个词条）。
     单元号 U3 离词条远（沪教小学），而且常常比词条高一两个点，单独放宽。
     """
+    if len(observations) >= 10:
+        med_h = statistics.median(o["bbox"][3] - o["bbox"][1] for o in observations)
+        observations = [o for o in observations if (o["bbox"][3] - o["bbox"][1]) <= med_h * 3.5]
     bands = []
     for o in sorted(observations, key=center):
         if bands and bands[-1][0]["bbox"][1] <= center(o) <= bands[-1][0]["bbox"][3]:
@@ -95,9 +99,11 @@ def page_lines(observations, page_width):
             gap = o["bbox"][0] - row[-1]["bbox"][2] if row else 0
             is_ref = bool(REF_RE.match(text))
             too_far = gap > page_width * (REF_GAP if is_ref else ROW_GAP)
+            after_num = (bool(row) and bool(re.fullmatch(r"\d{1,3}", row[-1]["text"].strip()))
+                         and gap > page_width * 0.05)
             new_entry = (re.match(r"[A-Za-z*]", text) and not is_ref
                          and any(re.search(r"[\u4e00-\u9fff]|[\d）)]\s*$", r["text"]) for r in row))
-            if row and (too_far or new_entry):
+            if row and (too_far or after_num or new_entry):
                 rows.append(row)
                 row = []
             row.append(o)

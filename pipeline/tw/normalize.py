@@ -93,8 +93,9 @@ def repair_ocr_token(token):
         return lower  # psyChologist
     if not dicts.known(token) and dicts.segment(token):
         return dicts.segment(token)
-    own = dicts.rank(token)
-    # 屈折形式（are/has）在 ECDICT 里没有词频（own 是 UNRANKED 以上），认得就不动
+    base = dicts.lemmas().get(lower)
+    own = min(dicts.rank(token), dicts.rank(base)) if base else dicts.rank(token)
+    # 屈折形式（are/has/is）在 ECDICT 里可能没有词频或仅有生僻同名词条，按原形词频判断，认得就不动
     if (dicts.known(token) and (own <= 10000 or own >= dicts.UNRANKED)) or dicts.proper_noun(token):
         return token
     # 认得但很生僻的词（ana）也可能是认错的常用词：候选要比它常用 20 倍以上才换
@@ -229,6 +230,13 @@ def units_from_index(index):
     return units
 
 
+def known_hw(hw):
+    if dicts.known(hw):
+        return True
+    parts = hw.split("/")
+    return len(parts) > 1 and all(p and dicts.known(p) for p in parts)
+
+
 def normalize_book(extracted):
     """req：是否要求掌握。书后有字母序总表时以总表为准（总表不收的专名、缩写不要求），否则按 kind 判断。"""
     units, warnings = [], list(extracted.get("warnings", []))
@@ -238,6 +246,14 @@ def normalize_book(extracted):
         index = []  # 太短的「总表」不是词汇表（沪教高中书后是 12 个语法术语），不用它判断是否要求掌握
     extracted = {**extracted, "index": index}
     index_ids = {entry_id(e["hw"], e.get("ocr")) for e in index if not e.get("star")}
+    index_senses = {}
+    if extracted.get("ocr"):
+        for e in index:
+            senses = [{**s, "zh": s["zh"].replace("：", "；")} for s in e["senses"]]
+            if not garbled(senses):
+                cleaned = [{**s, "zh": strip_english_definition(s["zh"])} for s in senses if CJK_RE.search(s["zh"])]
+                if cleaned:
+                    index_senses.setdefault(entry_id(e["hw"], True), cleaned)
     raw_units = extracted["units"]
     if extracted.get("indexOnly"):
         raw_units = units_from_index(extracted.get("index", []))
@@ -251,14 +267,17 @@ def normalize_book(extracted):
                 e = {**e, "senses": [{**s, "zh": s["zh"].replace("：", "；")} for s in e["senses"]]}
             bad_zh = garbled(e["senses"])  # 先判断乱码，再筛：乱码释义里也没有汉字
             # 课本释义应当有中文；只有英文的是英英释义（沪教高中），丢掉，用词典释义
-            e = {**e, "senses": [{**s, "zh": strip_english_definition(s["zh"])} for s in e["senses"]
-                                 if CJK_RE.search(s["zh"]) or not s["zh"]]}
+            senses = [{**s, "zh": strip_english_definition(s["zh"])} for s in e["senses"]
+                      if CJK_RE.search(s["zh"]) or not s["zh"]]
+            wid = make_id(fixed)
+            if e.get("ocr") and not bad_zh and not any(s["zh"] for s in senses) and wid in index_senses:
+                senses = index_senses[wid]
             word = {
-                "id": make_id(fixed),
+                "id": wid,
                 "hw": fixed,
                 "ipa": "" if e.get("ocr") else e["ipa"],  # OCR 认出来的音标不可靠（she /j:/），宁缺毋滥
-                "senses": [] if bad_zh else e["senses"],
-                "kind": classify(fixed, e["senses"]),
+                "senses": [] if bad_zh else senses,
+                "kind": classify(fixed, senses),
                 "core": e["core"],
             }
             word["req"] = word["id"] in index_ids if index_ids else word["kind"] in REQUIRED_KINDS
@@ -281,7 +300,7 @@ def normalize_book(extracted):
             if e.get("page"):
                 word["page"] = e["page"]
             if e.get("ocr") and (fixed.lower().rstrip(".&") in OCR_POS or
-                                 (word["kind"] == "word" and not word["senses"] and not dicts.known(fixed))):
+                                 (word["kind"] == "word" and not word["senses"] and not known_hw(fixed))):
                 warnings.append(f"{unit['name']}: OCR 杂条，丢弃 {fixed!r}")  # 单独一行的词性 ad/vi、认不出的音标
                 continue
             if e.get("ocr") and not word["senses"] and word["kind"] == "phrase":
@@ -295,7 +314,7 @@ def normalize_book(extracted):
                 warnings.append(f"{unit['name']}: 单元内重复 {word['id']}")
                 continue
             seen.add(word["id"])
-            if word["kind"] == "word" and not dicts.known(fixed) and not dicts.proper_noun(fixed):
+            if word["kind"] == "word" and not known_hw(fixed) and not dicts.proper_noun(fixed):
                 warnings.append(f"{unit['name']}: 词典未收录 {fixed!r}")
             words.append(word)
         units.append({"name": unit["name"], "words": words})
