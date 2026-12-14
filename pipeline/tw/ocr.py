@@ -30,26 +30,37 @@ STRUCTURAL_RE = re.compile(
 )
 
 
+def _x_overlaps(a, b, med_h):
+    """实质性水平重叠：排除相邻栏、同行相邻框及极小边缘轻擦。"""
+    ov = min(a[2], b[2]) - max(a[0], b[0])
+    min_w = min(a[2] - a[0], b[2] - b[0])
+    return ov > 0 and ov >= min(min_w * 0.2, med_h * 0.5)
+
+
 def is_tall_noise(o, others, med_h):
-    """仅过滤有充分几何/上下文证据的超高 OCR 噪声（低置信度大水印、跨多行重叠框、竖向误识长条），
-    保护正常的大字号横向标题与独立正文行。"""
-    x1, y1, x2, y2 = o["bbox"]
+    """仅过滤有充分几何/上下文证据的超高 OCR 噪声（低置信度大水印、竖向误识长条、横向实质重叠且跨多行框），
+    保护正常的大字号横向标题与独立正文行（含双栏相邻高框、同行多框与边缘轻擦）。"""
+    bbox = o["bbox"]
+    x1, y1, x2, y2 = bbox
     w, h = x2 - x1, y2 - y1
     if h <= med_h * 3.5:
         return False
     text = o["text"].strip()
     if h <= w and (HEADING_RE.match(text) or STRUCTURAL_RE.match(text)):
         return False
-    if o.get("conf", 1.0) < 0.5:
+    if o.get("conf", 1.0) < 0.5 or (h > w * 2 and len(text) > 1):
         return True
     normal_ys = sorted(
         center(t) for t in others
-        if t is not o and (t["bbox"][3] - t["bbox"][1]) <= med_h * 2.5 and y1 <= center(t) <= y2
+        if t is not o
+        and (t["bbox"][3] - t["bbox"][1]) <= med_h * 2.5
+        and y1 <= center(t) <= y2
+        and _x_overlaps(bbox, t["bbox"], med_h)
     )
     if not normal_ys:
         return False
     rows = 1 + sum(1 for a, b in zip(normal_ys, normal_ys[1:]) if b - a > med_h * 0.6)
-    return rows >= 2 or (h > w * 2 and len(text) > 1)
+    return rows >= 2
 
 
 def pages_to_ocr(doc):

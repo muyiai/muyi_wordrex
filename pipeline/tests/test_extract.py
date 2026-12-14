@@ -1,4 +1,6 @@
 """三种版式各一个样例，span 照真实 PDF 里取到的字体和文字构造。"""
+import pytest
+
 from tw import ocr
 from tw.extract import decode_ipa, extract_lines, order_columns, parse_entry, starts_entry
 
@@ -281,9 +283,9 @@ def test_extract_lines_ocr_uses_page_margin_to_distinguish_heading_from_body():
 
 
 def test_ocr_page_lines_ignores_tall_noise_and_splits_after_trailing_page_number():
-    # 模拟扫描版双栏页：高噪声竖条（跨多行）与水印、以及左栏页码后紧邻右栏中文续行
-    def obs(text, x1, y1, x2, y2):
-        return {"text": text, "conf": 0.9, "bbox": [x1, y1, x2, y2]}
+    # 模拟扫描版双栏页：高噪声竖条（跨多行）与低置信度斜向水印、以及左栏页码后紧邻右栏中文续行
+    def obs(text, x1, y1, x2, y2, conf=0.9):
+        return {"text": text, "conf": conf, "bbox": [x1, y1, x2, y2]}
 
     page_w = 522.0
     observations = [
@@ -298,9 +300,9 @@ def test_ocr_page_lines_ignores_tall_noise_and_splits_after_trailing_page_number
         obs("birthday", 84.0, 469.0, 130.0, 483.0),
         obs("生日", 149.0, 469.0, 174.0, 483.0),
         obs("45", 231.0, 467.0, 249.0, 483.0),
-        # 纵跨多行的竖向误识别噪声（高 92pt）与斜向水印（高 82pt）
+        # 纵跨多行的竖向误识别噪声（高 92pt）与低置信度斜向水印（高 82pt，同实书 p.92）
         obs("竖向噪声", 436.0, 449.0, 448.0, 541.0),
-        obs("大水印字", 247.0, 302.0, 414.0, 384.0),
+        obs("大水印字", 247.0, 302.0, 414.0, 384.0, conf=0.3),
         obs("June", 86.0, 491.0, 113.0, 501.0),
         obs("六月", 149.0, 490.0, 174.0, 504.0),
         obs("45", 231.0, 490.0, 247.0, 504.0),
@@ -460,3 +462,98 @@ def test_ocr_page_lines_keeps_large_legitimate_headings_and_drops_noise():
     assert len(hws) == 11
     assert hws[0] == "bigword"
     assert not any("大水印干扰" in str(e) or "竖向条" in str(e) for e in result["units"][0]["entries"])
+
+
+@pytest.mark.parametrize("offset", [0, 60])
+def test_ocr_large_body_survives_nonoverlapping_neighbor_column_and_edge_cases(offset):
+    from tw.normalize import normalize_book
+
+    def obs(text, x, y, w=150, h=12, conf=0.99):
+        return {"text": text, "conf": conf, "bbox": [x, y, x + w, y + h]}
+
+    base_words = [
+        obs(f"{w} 中文释义", 50, 180 + i * 22)
+        for i, w in enumerate(["apple", "book", "chair", "desk", "egg", "fish", "goat", "hat", "ice", "jacket"])
+    ]
+
+    # 1) 左大字 + 右两行（offset=0 同高不相交，offset=60 下移对照）
+    observations = [
+        obs("Vocabulary", 50, 20, 220, 20),
+        obs("Unit 1", 50, 60),
+        obs("elephant 大象", 50, 100, 220, 48),
+        *base_words,
+        obs("orange 橙子", 330, 110 + offset, 170),
+        obs("pear 梨", 330, 132 + offset, 170),
+    ]
+    lines = order_columns(ocr.page_lines(observations, 600.0))
+    pages = [[], lines]
+    result = extract_lines(pages, lambda i: pages[i])
+    entries = result["units"][0]["entries"]
+    assert len(entries) == 13
+    assert next(e for e in entries if e["hw"] == "elephant")["senses"] == [{"pos": "", "zh": "大象"}]
+    norm = normalize_book({"id": "demo", "ocr": True, **result})
+    assert any(w["id"] == "elephant" for u in norm["units"] for w in u["words"])
+
+
+def test_ocr_tall_filter_handles_mirrored_same_row_near_edge_and_real_overlap_noise():
+    def obs(text, x, y, w=150, h=12, conf=0.99):
+        return {"text": text, "conf": conf, "bbox": [x, y, x + w, y + h]}
+
+    base_words = [
+        obs(f"{w} 中文释义", 50, 180 + i * 22)
+        for i, w in enumerate(["apple", "book", "chair", "desk", "egg", "fish", "goat", "hat", "ice", "jacket"])
+    ]
+
+    # 2) 镜像：右大字 + 左两行
+    mirrored = [
+        obs("Vocabulary", 50, 20, 220, 20),
+        obs("Unit 1", 50, 60),
+        obs("orange 橙子", 50, 110, 170),
+        obs("pear 梨", 50, 132, 170),
+        obs("elephant 大象", 280, 100, 220, 48),
+        *base_words,
+    ]
+    m_lines = order_columns(ocr.page_lines(mirrored, 600.0))
+    m_res = extract_lines([[], m_lines], lambda i: [[], m_lines][i])
+    assert any(e["hw"] == "elephant" and e["senses"] == [{"pos": "", "zh": "大象"}] for e in m_res["units"][0]["entries"])
+
+    # 3) 同一视觉行多框（大词头 + 中文 + 页码）与相邻栏并排，仍保留完整词条
+    same_row_multi = [
+        obs("Vocabulary", 50, 20, 220, 20),
+        obs("Unit 1", 50, 60),
+        obs("elephant", 50, 100, 130, 48),
+        obs("大象", 188, 118, 45, 12),
+        obs("12", 240, 118, 20, 12),
+        obs("orange 橙子", 330, 110, 170),
+        obs("pear 梨", 330, 132, 170),
+        *base_words,
+    ]
+    sr_lines = order_columns(ocr.page_lines(same_row_multi, 600.0))
+    sr_res = extract_lines([[], sr_lines], lambda i: [[], sr_lines][i])
+    assert any(e["hw"] == "elephant" and e["senses"] == [{"pos": "", "zh": "大象"}] for e in sr_res["units"][0]["entries"])
+
+    # 4) 近边缘轻擦（3pt < 实质重叠门槛）不误判为跨行覆盖
+    near_edge = [
+        obs("Vocabulary", 50, 20, 220, 20),
+        obs("Unit 1", 50, 60),
+        obs("elephant 大象", 50, 100, 220, 48),
+        obs("orange 橙子", 267, 110, 170),
+        obs("pear 梨", 267, 132, 170),
+        *base_words,
+    ]
+    ne_lines = order_columns(ocr.page_lines(near_edge, 600.0))
+    ne_res = extract_lines([[], ne_lines], lambda i: [[], ne_lines][i])
+    assert any(e["hw"] == "elephant" and e["senses"] == [{"pos": "", "zh": "大象"}] for e in ne_res["units"][0]["entries"])
+
+    # 5) 真实高置信度跨两行实质横向重叠水印 & 高置信度竖向长条噪声仍被过滤
+    with_noise = [
+        obs("Vocabulary", 50, 20, 220, 20),
+        obs("Unit 1", 50, 60),
+        obs("横跨水印", 60, 180, 140, 60, conf=0.95),  # 与 apple/book/chair 三行在 X 方向实质重叠 140pt
+        obs("竖向条纹", 560, 180, 12, 92, conf=0.95),  # 页边竖向长条
+        *base_words,
+    ]
+    n_lines = ocr.page_lines(with_noise, 600.0)
+    texts = ["".join(s["text"] for s in l) for l in n_lines]
+    assert not any("横跨水印" in t or "竖向条纹" in t for t in texts)
+    assert sum("中文释义" in t for t in texts) == 10
