@@ -401,3 +401,62 @@ def test_extract_skips_wrapped_footnote_and_preserves_ocr_parallel_forms():
     assert phonetic["hw"] == "advocate"
     spaced = parse_entry([[span("she /j:/ 她", "OCR")]])
     assert spaced["hw"] == "she"
+
+
+def test_ocr_closed_ascii_phonetics_vs_parallel_forms():
+    from tw.build import book_word
+    from tw.normalize import normalize_book
+
+    # 闭合纯字母音标（pen/pen/、bed/bed/、ten/ten/ 等）必须截断为真实词头，不能进入下游书词 JSON
+    for raw, expected in [
+        ("pen/pen/ 钢笔", "pen"),
+        ("bed/bed/ 床", "bed"),
+        ("ten/ten/ 十", "ten"),
+        ("bus/bas/ 公共汽车", "bus"),
+        ("desk/desk/ n. 书桌", "desk"),
+        ("map/mæp/ 地图", "map"),
+    ]:
+        e = parse_entry([[span(raw, "OCR")]])
+        assert e["hw"] == expected
+        norm = normalize_book({"id": "demo", "ocr": True, "units": [{"name": "Unit 1", "entries": [e]}], "index": [], "warnings": []})
+        w = book_word(norm["units"][0]["words"][0], True)
+        assert w["id"] == expected and w["hw"] == expected
+
+    # 真正的并列词形与合法短语应保留展示词头
+    for raw, expected in [
+        ("am/is （was） 3", "am/is"),
+        ("have/has （had） 3", "have/has"),
+        ("color/colour 颜色", "color/colour"),
+        ("and/or 和或", "and/or"),
+        ("big dog 大狗", "big dog"),
+        ("in the morning 在早晨", "in the morning"),
+        ("World War 2 第二次世界大战", "World War 2"),
+    ]:
+        assert parse_entry([[span(raw, "OCR")]])["hw"] == expected
+
+
+def test_ocr_page_lines_keeps_large_legitimate_headings_and_drops_noise():
+    def obs(text, x, y, w=150, h=12, conf=0.99):
+        return {"text": text, "conf": conf, "bbox": [x, y, x + w, y + h]}
+
+    # 高置信度大字号横向单元标题（220x48）与独立大字号横向词条行不能因高度超 3.5x 被误删
+    observations = [
+        obs("Vocabulary", 60, 20, 200, 20, conf=0.99),
+        obs("Unit 1", 60, 50, 220, 48, conf=0.99),
+        obs("bigword 大号词条", 60, 108, 220, 46, conf=0.95),
+        # 真实低置信度斜向大水印（与正文行重叠）与竖向长条噪声应被过滤
+        obs("大水印干扰", 247, 175, 166, 82, conf=0.30),
+        obs("竖向条", 436, 175, 12, 92, conf=0.30),
+    ]
+    observations += [
+        obs(f"{w} 中文释义", 60, 170 + i * 22)
+        for i, w in enumerate(["apple", "book", "chair", "desk", "egg", "fish", "goat", "hat", "ice", "jacket"])
+    ]
+    lines = order_columns(ocr.page_lines(observations, 522.0))
+    pages = [[], lines]
+    result = extract_lines(pages, lambda i: pages[i])
+    assert len(result["units"]) == 1
+    hws = [e["hw"] for e in result["units"][0]["entries"]]
+    assert len(hws) == 11
+    assert hws[0] == "bigword"
+    assert not any("大水印干扰" in str(e) or "竖向条" in str(e) for e in result["units"][0]["entries"])

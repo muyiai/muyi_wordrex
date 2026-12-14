@@ -388,10 +388,17 @@ def parse_entry(lines):
             senses[-1]["zh"] += text
 
     hw = re.sub(r"\s+", " ", "".join(hw_parts)).strip()
-    hw = re.sub(r"\s*/\s*$", "", hw)  # 去掉连在词头字体里的音标左斜杠
     from_ocr = bool(spans) and spans[0]["font"] == "OCR"
-    if from_ocr and "/" in hw and not re.fullmatch(r"[A-Za-z]+(?:(?:\s+|/)[A-Za-z]+)+", hw):
-        hw = hw.split("/", 1)[0].strip()  # 扫描版的音标认不准，常跟词头粘在一起：advocate/"aedvakert
+    if from_ocr and "/" in hw:
+        # 在去掉末尾斜杠前区分闭合音标（pen/pen/、bed/bed/）与并列词形（am/is、have/has、color/colour）
+        parts = hw.split("/")
+        parallel = (
+            bool(re.fullmatch(r"[A-Za-z]+(?:(?:\s+|/)[A-Za-z]+)+", hw))
+            and all(a.lower() != b.lower() for a, b in zip(parts, parts[1:]))
+        )
+        if not parallel:
+            hw = hw.split("/", 1)[0].strip()  # 扫描版的音标认不准，常跟词头粘在一起：advocate/"aedvakert、pen/pen/
+    hw = re.sub(r"\s*/\s*$", "", hw)  # 去掉连在词头字体里的音标左斜杠
     variant = ""
     m = VARIANT_RE.search(hw)
     if m:

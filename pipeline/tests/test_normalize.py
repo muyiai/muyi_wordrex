@@ -1,6 +1,6 @@
 import pytest
 
-from tw.normalize import classify, make_id, normalize_book, repair, repair_ocr, split_note
+from tw.normalize import classify, entry_id, make_id, normalize_book, repair, repair_ocr, split_note
 
 
 @pytest.mark.parametrize("raw, fixed", [
@@ -100,8 +100,14 @@ def test_normalize_ocr_backfills_empty_unit_senses_from_index():
     }
     norm = normalize_book(extracted)
     by_id = {w["id"]: w for w in norm["units"][0]["words"]}
-    assert "am/is" in by_id and by_id["am/is"]["hw"] == "am/is"
-    assert "have/has" in by_id and by_id["have/has"]["hw"] == "have/has"
+    # OCR 并列词形保持稳定 canonical ID（am / have），同时保留完整展示词头（am/is / have/has）
+    assert "am" in by_id and by_id["am"]["hw"] == "am/is"
+    assert "have" in by_id and by_id["have"]["hw"] == "have/has"
+    assert entry_id("am/is", ocr=True) == "am"
+    assert entry_id("have/has", ocr=True) == "have"
+    # 非 OCR 既有斜线词 ID 语义不变
+    assert entry_id("telephone/phone number", ocr=False) == "telephone/phone_number"
+    assert entry_id("even if/though", ocr=False) == "even_if/though"
     assert by_id["august"]["senses"] == [{"pos": "", "zh": "八月"}]
     # 单元表已有释义的不被总表覆盖
     assert by_id["june"]["senses"] == [{"pos": "", "zh": "六月"}]

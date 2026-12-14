@@ -25,6 +25,31 @@ REF_GAP = 0.40  # 单元号可以离得更远
 HEADING_DIGIT = str.maketrans({"s": "5", "S": "5", "l": "1", "I": "1", "o": "0", "O": "0", "z": "2", "Z": "2"})
 REF_RE = re.compile(r"^U\d{1,2}$")  # 沪教小学总表的单元号 U3：接在词条行末尾
 HEADING_RE = re.compile(r"^(Unit|Module|Lesson) ([sSlIoOzZ\d]{1,2})$")
+STRUCTURAL_RE = re.compile(
+    r"^(Unit|Module|Lesson|Project|Recycle|Starter|Welcome|Vocabulary|Word ?List|Words)\b", re.I
+)
+
+
+def is_tall_noise(o, others, med_h):
+    """仅过滤有充分几何/上下文证据的超高 OCR 噪声（低置信度大水印、跨多行重叠框、竖向误识长条），
+    保护正常的大字号横向标题与独立正文行。"""
+    x1, y1, x2, y2 = o["bbox"]
+    w, h = x2 - x1, y2 - y1
+    if h <= med_h * 3.5:
+        return False
+    text = o["text"].strip()
+    if h <= w and (HEADING_RE.match(text) or STRUCTURAL_RE.match(text)):
+        return False
+    if o.get("conf", 1.0) < 0.5:
+        return True
+    normal_ys = sorted(
+        center(t) for t in others
+        if t is not o and (t["bbox"][3] - t["bbox"][1]) <= med_h * 2.5 and y1 <= center(t) <= y2
+    )
+    if not normal_ys:
+        return False
+    rows = 1 + sum(1 for a, b in zip(normal_ys, normal_ys[1:]) if b - a > med_h * 0.6)
+    return rows >= 2 or (h > w * 2 and len(text) > 1)
 
 
 def pages_to_ocr(doc):
@@ -84,7 +109,7 @@ def page_lines(observations, page_width):
     """
     if len(observations) >= 10:
         med_h = statistics.median(o["bbox"][3] - o["bbox"][1] for o in observations)
-        observations = [o for o in observations if (o["bbox"][3] - o["bbox"][1]) <= med_h * 3.5]
+        observations = [o for o in observations if not is_tall_noise(o, observations, med_h)]
     bands = []
     for o in sorted(observations, key=center):
         if bands and bands[-1][0]["bbox"][1] <= center(o) <= bands[-1][0]["bbox"][3]:

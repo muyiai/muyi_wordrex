@@ -165,9 +165,15 @@ def classify(hw, senses):
 REQUIRED_KINDS = {"word", "phrase"}
 
 
+def canonical_hw(hw, ocr=False):
+    """OCR 并列词形（am/is、have/has）保留完整展示词头，同时沿用首词作为稳定 canonical ID 以兼容既有学习进度。"""
+    return hw.split("/", 1)[0].strip() if ocr and "/" in hw else hw
+
+
 def entry_id(hw, ocr=False):
     """词条原始词头 -> wordId（清洗、修复后），按单元表、总表、QA 都用它，保证两边对得上。"""
-    return make_id((repair_ocr if ocr else repair)(clean_hw(hw)))
+    fixed = (repair_ocr if ocr else repair)(clean_hw(hw))
+    return make_id(canonical_hw(fixed, ocr))
 
 
 def make_id(hw):
@@ -269,7 +275,7 @@ def normalize_book(extracted):
             # 课本释义应当有中文；只有英文的是英英释义（沪教高中），丢掉，用词典释义
             senses = [{**s, "zh": strip_english_definition(s["zh"])} for s in e["senses"]
                       if CJK_RE.search(s["zh"]) or not s["zh"]]
-            wid = make_id(fixed)
+            wid = make_id(canonical_hw(fixed, bool(e.get("ocr"))))
             if e.get("ocr") and not bad_zh and not any(s["zh"] for s in senses) and wid in index_senses:
                 senses = index_senses[wid]
             word = {

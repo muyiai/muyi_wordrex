@@ -103,9 +103,11 @@ def test_ps_bsd_6a_ground_truth():
         assert index_ids[pos] == wid
 
     by_unit = {u["name"]: {w["id"]: w for w in u["words"]} for u in normalized["units"]}
-    # Unit 1 并列形式保留
-    assert by_unit["Unit 1"]["have/has"]["hw"] == "have/has"
-    assert by_unit["Unit 1"]["am/is"]["hw"] == "am/is"
+    # Unit 1 与总表保留并列展示词头（have/has、am/is），同时沿用原稳定词 ID（have、am）以兼容旧进度
+    assert by_unit["Unit 1"]["have"]["hw"] == "have/has"
+    assert by_unit["Unit 1"]["am"]["hw"] == "am/is"
+    assert extracted["index"][1]["hw"] == "am/is"
+    assert extracted["index"][37]["hw"] == "have/has"
     # Unit 2/总表无注脚串入
     assert "汇。" not in by_unit["Unit 2"]["want"]["senses"][0]["zh"]
     assert extracted["index"][15]["senses"] == [{"pos": "", "zh": "厘米"}]
