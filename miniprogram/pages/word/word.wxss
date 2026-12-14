@@ -1,7 +1,52 @@
+.head-top {
+  align-items: flex-start;
+}
+
 .head .hw {
   font-size: 56rpx;
   font-weight: 700;
   word-break: break-word;
+  flex: 1;
+  padding-right: 16rpx;
+}
+
+.fav-btn {
+  font-size: 24rpx;
+  padding: 10rpx 22rpx;
+  border-radius: 999rpx;
+  background: var(--bg);
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.fav-btn.on {
+  background: #fef3c7;
+  color: #b45309;
+  font-weight: 500;
+}
+
+.status {
+  display: inline-block;
+  font-size: 22rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  margin-right: 8rpx;
+}
+
+.status-due {
+  background: #fff4ed;
+  color: var(--warn);
+}
+
+.status-learning {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.status-mastered {
+  background: #ecfdf3;
+  color: #166534;
 }
 
 .phonetics {

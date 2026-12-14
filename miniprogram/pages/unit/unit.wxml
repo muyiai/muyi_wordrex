@@ -18,10 +18,15 @@
   <view class="container">
     <view class="card list">
       <view wx:for="{{words}}" wx:key="index" class="word" data-index="{{item.index}}" bindtap="openWord">
-        <view class="head">
-          <text class="hw {{item.req ? '' : 'optional'}}">{{item.hw}}</text>
-          <text wx:if="{{item.ipa}}" class="ipa">{{item.ipa}}</text>
-          <text wx:if="{{item.isNew}}" class="tag">新</text>
+        <view class="row">
+          <view class="head">
+            <text class="hw {{item.req ? '' : 'optional'}}">{{item.hw}}</text>
+            <text wx:if="{{item.ipa}}" class="ipa">{{item.ipa}}</text>
+            <text wx:if="{{item.isNew}}" class="tag">新</text>
+          </view>
+          <view class="star {{item.saved ? 'on' : ''}}" data-id="{{item.id}}" catchtap="toggleBookmark">
+            {{item.saved ? '★' : '☆'}}
+          </view>
         </view>
         <view wx:if="{{hideMeaning && !revealed[item.index]}}" class="meaning hidden"
               data-index="{{item.index}}" catchtap="reveal">点一下看释义</view>

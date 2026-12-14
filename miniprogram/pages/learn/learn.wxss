@@ -30,6 +30,26 @@
   margin: 16rpx 4rpx 20rpx;
 }
 
+.top-right {
+  display: flex;
+  align-items: center;
+}
+
+.fav-chip {
+  font-size: 22rpx;
+  padding: 4rpx 16rpx;
+  margin-right: 16rpx;
+  border-radius: 999rpx;
+  background: var(--card);
+  color: var(--muted);
+}
+
+.fav-chip.on {
+  background: #fef3c7;
+  color: #b45309;
+  font-weight: 500;
+}
+
 .hw {
   font-size: 60rpx;
   font-weight: 700;

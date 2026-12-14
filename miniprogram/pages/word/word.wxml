@@ -8,7 +8,12 @@
 
 <view wx:else class="container">
   <view class="card head">
-    <view class="hw">{{hw}}</view>
+    <view class="row head-top">
+      <view class="hw">{{hw}}</view>
+      <view class="fav-btn {{saved ? 'on' : ''}}" bindtap="toggleBookmark">
+        {{saved ? '★ 已收藏' : '☆ 收藏'}}
+      </view>
+    </view>
     <view class="phonetics">
       <view wx:if="{{uk}}" class="ph" data-src="{{ukAudio}}" bindtap="play">
         <text class="muted">英</text> <text class="ipa">{{uk}}</text><text wx:if="{{ukAudio}}" class="speaker">🔊</text>
@@ -17,7 +22,8 @@
         <text class="muted">美</text> <text class="ipa">{{us}}</text><text wx:if="{{usAudio}}" class="speaker">🔊</text>
       </view>
     </view>
-    <view wx:if="{{tags.length}}" class="tags">
+    <view wx:if="{{tags.length || statusLabel}}" class="tags">
+      <text wx:if="{{statusLabel}}" class="status status-{{status}}">{{statusLabel}}</text>
       <text wx:for="{{tags}}" wx:key="*this" class="tag">{{item}}</text>
     </view>
   </view>

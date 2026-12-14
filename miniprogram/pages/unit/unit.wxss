@@ -42,10 +42,26 @@
   border-bottom: none;
 }
 
+.head {
+  flex: 1;
+  padding-right: 16rpx;
+}
+
 .head .hw {
   font-size: 34rpx;
   font-weight: 600;
   margin-right: 16rpx;
+}
+
+.star {
+  font-size: 38rpx;
+  line-height: 1;
+  padding: 6rpx 10rpx;
+  color: var(--muted);
+}
+
+.star.on {
+  color: #d97706;
 }
 
 .head .hw.optional {

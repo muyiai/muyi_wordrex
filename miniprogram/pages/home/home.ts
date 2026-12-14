@@ -1,12 +1,18 @@
+import { MEDIA_BASE } from '../../config'
 import { syncProgress } from '../../lib/cloud-sync'
 import { streak } from '../../lib/progress'
 import { loadProgress } from '../../lib/progress-store'
-import { learnedCount, masteredCount, StudyWord, todayPlan } from '../../lib/session'
+import { learnedCount, masteredCount, StudyWord, studyWords, todayPlan } from '../../lib/session'
 import { source } from '../../lib/source'
 import { getSettings } from '../../lib/store'
-import { loadStudyWords, studySettings } from '../../lib/study'
+import { studySettings } from '../../lib/study'
 import { unitStats } from '../../lib/text'
+import { Book, BookDict } from '../../lib/types'
+import { vocabSummary } from '../../lib/vocab'
+import { loadBookmarks } from '../../lib/vocab-store'
 
+let loadedBook: Book | undefined
+let loadedDict: BookDict | undefined
 let words: StudyWord[] = []
 
 interface UnitRow {
@@ -25,24 +31,29 @@ Page({
     total: 0,
     units: [] as UnitRow[],
     today: { due: 0, fresh: 0, minutes: 0, resume: false, learned: 0, mastered: 0, total: 0, streak: 0 },
+    vocab: { total: 0, due: 0, unseen: 0, other: 0 },
   },
 
   onShow() {
     const { bookId } = getSettings()
     if (!bookId) {
+      loadedBook = undefined
+      loadedDict = undefined
       this.setData({ state: 'empty' })
       return
     }
-    if (bookId !== this.data.bookId || this.data.state !== 'ready') this.load(bookId)
-    else this.refreshToday() // 学完一轮回来，数字要更新
+    if (bookId !== this.data.bookId || this.data.state !== 'ready' || !loadedBook || !loadedDict) this.load(bookId)
+    else this.refreshToday() // 学完一轮或变更收藏回来，数字要更新
     syncProgress(60000).then((changed) => changed && this.data.state === 'ready' && this.refreshToday())
   },
 
   async load(bookId: string) {
     this.setData({ state: 'loading', bookId })
     try {
-      const book = await source.book(bookId)
-      words = await loadStudyWords(bookId)
+      const [book, dict] = await Promise.all([source.book(bookId), source.bookDict(bookId)])
+      loadedBook = book
+      loadedDict = dict
+      words = studyWords(book, dict, MEDIA_BASE)
       const units = book.units.map((u) => ({ name: u.name, ...unitStats(u) }))
       this.setData({
         state: 'ready',
@@ -57,24 +68,42 @@ Page({
     }
   },
 
-  /** 今日学习：到期复习、今天还能学的新词、这本书的进度。 */
+  /** 今日学习与生词本概览：到期复习、今天还能学的新词、这本书的进度、收藏生词待复习数。 */
   refreshToday() {
     const settings = getSettings()
     const p = loadProgress()
+    const now = Date.now()
     const ids = words.map((w) => w.id)
-    const plan = todayPlan(words, p, studySettings(settings), Date.now())
+    const plan = todayPlan(words, p, studySettings(settings), now)
     const resume = !!p.session && !p.session.finished && p.session.bookId === settings.bookId &&
       p.session.index < p.session.steps.length
+    const summary = loadedBook && loadedDict
+      ? vocabSummary(loadedBook, loadedDict, loadBookmarks(), p, now)
+      : { counts: { all: 0, due: 0, unseen: 0, learning: 0, mastered: 0 }, otherBookCount: 0 }
     this.setData({
       today: {
         due: plan.due.length, fresh: plan.fresh.length, minutes: plan.minutes, resume,
         learned: learnedCount(p, ids), mastered: masteredCount(p, ids), total: ids.length, streak: streak(p),
+      },
+      vocab: {
+        total: summary.counts.all,
+        due: summary.counts.due,
+        unseen: summary.counts.unseen,
+        other: summary.otherBookCount,
       },
     })
   },
 
   startLearning() {
     wx.navigateTo({ url: '/pages/learn/learn' })
+  },
+
+  openVocab() {
+    wx.navigateTo({ url: '/pages/vocab/vocab' })
+  },
+
+  reviewVocab() {
+    wx.navigateTo({ url: '/pages/learn/learn?scope=bookmarks&filter=due' })
   },
 
   openSettings() {
