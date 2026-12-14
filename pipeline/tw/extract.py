@@ -30,6 +30,13 @@ UNIT_RE = re.compile(
 WORDLIST_TITLE_RE = re.compile(
     r"^(Word ?list|W ?ords and expressions( in each (unit|module))?|Vocabulary|Words in each (unit|module)"
     r"|单\s*词\s*表|词\s*汇\s*表)\b", re.I)
+# 独立成行的词表标题/页眉页脚（如外研高中每页的 "Words and expressions"、外研初中第二张词表标题）；
+# 整行匹配，避免误伤以 vocabulary 等开头的真实词条或释义。
+WORDLIST_HEADING_RE = re.compile(
+    r"^(Word ?list(?: \d+)?|W ?ords and expressions(?: in each (?:unit|module))?|Words in each (?:unit|module)"
+    r"|单\s*词\s*表|词\s*汇\s*表)$",
+    re.I,
+)
 # 字母序总表的字母标题：A 或 Aa
 LETTER_HEADING = "|".join(f"{c}{c.lower()}?" for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 STOP_RE = re.compile(
@@ -243,6 +250,10 @@ def starts_entry(spans, families=None):
         and not (first["font"] == "OCR" and ocr_pos(text))
         and (families is None or font_family(first["font"]) in families)
     )
+
+
+def is_wordlist_heading(spans, text, families=None):
+    return bool(WORDLIST_HEADING_RE.match(text)) and not (text.islower() and starts_entry(spans, families))
 
 
 def headword_families(lines, like=None):
@@ -478,8 +489,10 @@ def extract_lines(doc, lines_of):
             flush()
             index = extract_index(lines, families)
             return {"pages": [start, i], "units": finish_units(units), "index": index, "warnings": warnings}
-        if units and WORDLIST_TITLE_RE.match(text) and current and current["entries"]:
-            section += 1  # 又一张词表开始了（外研初中七上：预备篇 Module 1–4 之后是正文 Module 1–10）
+        if is_wordlist_heading(spans, text, families):
+            if units and current and current["entries"]:
+                section += 1  # 又一张词表开始了（外研初中七上：预备篇 Module 1–4 之后是正文 Module 1–10）
+            continue
         if UNIT_RE.match(text) and spans[0]["bbox"][3] < 35:
             continue  # 页眉里的 Starter / Unit 3 不是单元标题
         if UNIT_RE.match(text):
@@ -570,7 +583,7 @@ def extract_index(lines, families):
         text = line_text(spans)
         if INDEX_END_RE.match(text) or UNIT_RE.match(text) or is_credits(text):
             break
-        if SKIP_RE.match(text) or STOP_RE.match(text):  # 要在 restarted 之前：页眉 Appendices 也是词头字体
+        if SKIP_RE.match(text) or STOP_RE.match(text) or is_wordlist_heading(spans, text, families):  # 要在 restarted 之前：页眉 Appendices 也是词头字体
             continue
         if suspended is not None:
             if page != suspended:

@@ -44,3 +44,21 @@ def test_golden(book_id):
         assert w.get("zhBad") and not w["senses"]
     else:
         assert w["senses"][0]["zh"] == zh
+
+
+def test_sh_wy_b1_no_wordlist_header_footer_in_gloss():
+    pdf = PDF_DIR / "sh-wy-b1.pdf"
+    if not pdf.exists():
+        pytest.skip("sh-wy-b1 未下载")
+    extracted = {"id": "sh-wy-b1", **extract_book(pdf)}
+    normalized = normalize_book(extracted)
+    by_hw = {(u["name"], w["hw"]): w["senses"] for u in normalized["units"] for w in u["words"]}
+    assert by_hw[("UNIT 1", "investigate")] == [{"pos": "v.", "zh": "查明，调查"}]
+    assert by_hw[("UNIT 2", "wicked")] == [{"pos": "adj.", "zh": "缺德的，邪恶的；很棒的， 极好的"}]
+    assert by_hw[("UNIT 4", "thanks to")] == [{"pos": "", "zh": "归功于……，多亏……"}]
+    assert by_hw[("UNIT 5", "kill two birds with one stone")] == [{"pos": "", "zh": "一举两得， 一箭双雕"}]
+    assert by_hw[("UNIT 6", "system")] == [{"pos": "n.", "zh": "系统"}]
+    for u in normalized["units"]:
+        for w in u["words"]:
+            for s in w["senses"]:
+                assert "words and expressions" not in s["zh"].lower()
