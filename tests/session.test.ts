@@ -127,6 +127,24 @@ describe('作答', () => {
     expect(p.days['2026-11-21'].r).toBe(1)
   })
 
+  it('会话 newIds 中的词若已存在卡片（如经其他会话先学过），不再重复计入今日新学 n', () => {
+    let p = start()
+    const quizzes = p.session!.steps.filter((x) => x.kind !== 'intro')
+    const [firstQuiz, secondQuiz] = quizzes
+    // 模拟 firstQuiz.id 在恢复本会话前已经建立卡片并计入今日 n=1
+    p = {
+      ...p,
+      cards: { [firstQuiz.id]: review(undefined, Rating.Good, NOW - 1000) },
+      days: { '2026-11-21': { n: 1, r: 1, c: 1, t: 10 } },
+    }
+    p = answer(p, words, firstQuiz, true, Rating.Good, firstQuiz.id, NOW)
+    expect(p.days['2026-11-21']).toMatchObject({ n: 1, r: 2, c: 2 })
+    expect(p.cards[firstQuiz.id].reps).toBe(2)
+
+    p = answer(p, words, secondQuiz, true, Rating.Good, secondQuiz.id, NOW + 1000)
+    expect(p.days['2026-11-21']).toMatchObject({ n: 2, r: 3, c: 3 })
+  })
+
   it('advance 走到最后一步标记完成，学习时间封顶 90 秒', () => {
     let p = start()
     const total = p.session!.steps.length

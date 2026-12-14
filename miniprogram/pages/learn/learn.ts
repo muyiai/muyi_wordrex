@@ -32,10 +32,10 @@ const KIND_TITLES: Record<QuizKind | 'intro', string> = {
 
 const SCOPE_TITLES: Record<VocabFilter, string> = {
   all: '生词本练习',
-  due: '复习待复习生词',
-  unseen: '学习未学生词',
-  learning: '巩固学习中生词',
-  mastered: '自测已掌握生词',
+  due: '复习生词',
+  unseen: '学习生词',
+  learning: '巩固生词',
+  mastered: '自测生词',
 }
 
 function persistProgress(): void {

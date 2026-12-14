@@ -291,15 +291,16 @@ export function answer(p: Progress, words: StudyWord[], step: Step, correct: boo
   const sess = p.session
   if (!sess || step.kind === 'intro') return p
   let next: Progress = { ...p, session: { ...sess, pending: { correct, value } } }
-  const first = !(step.id in sess.graded) && !step.retry
+  const first = !Object.prototype.hasOwnProperty.call(sess.graded, step.id) && !step.retry
   if (first) {
+    const prevCard = Object.prototype.hasOwnProperty.call(p.cards, step.id) ? p.cards[step.id] : undefined
     next = {
       ...next,
-      cards: { ...next.cards, [step.id]: review(p.cards[step.id], grade, now, retention) },
+      cards: { ...next.cards, [step.id]: review(prevCard, grade, now, retention) },
       session: { ...(next.session as Session), graded: { ...sess.graded, [step.id]: grade } },
       mistakes: correct ? next.mistakes : [step.id, ...next.mistakes.filter((x) => x !== step.id)].slice(0, 300),
     }
-    next = bumpDay(next, { r: 1, c: correct ? 1 : 0, n: sess.newIds.includes(step.id) ? 1 : 0 }, dayKey(new Date(now)))
+    next = bumpDay(next, { r: 1, c: correct ? 1 : 0, n: !prevCard && sess.newIds.includes(step.id) ? 1 : 0 }, dayKey(new Date(now)))
   }
   if (!correct) {
     const steps = [...(next.session as Session).steps]

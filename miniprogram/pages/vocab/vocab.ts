@@ -37,31 +37,31 @@ function computeActions(
   filteredLen: number,
 ): { primary: PracticeAction | null; secondary: PracticeAction | null } {
   if (filter === 'due') {
-    return { primary: filteredLen ? { label: `复习待复习生词（${filteredLen}）`, filter: 'due' } : null, secondary: null }
+    return { primary: filteredLen ? { label: `开始复习（${filteredLen}）`, filter: 'due' } : null, secondary: null }
   }
   if (filter === 'unseen') {
-    return { primary: filteredLen ? { label: `学习未学生词（${filteredLen}）`, filter: 'unseen' } : null, secondary: null }
+    return { primary: filteredLen ? { label: `开始学习（${filteredLen}）`, filter: 'unseen' } : null, secondary: null }
   }
   if (filter === 'learning') {
-    return { primary: filteredLen ? { label: `巩固学习中生词（${filteredLen}）`, filter: 'learning' } : null, secondary: null }
+    return { primary: filteredLen ? { label: `巩固练习（${filteredLen}）`, filter: 'learning' } : null, secondary: null }
   }
   if (filter === 'mastered') {
-    return { primary: filteredLen ? { label: `自测已掌握生词（${filteredLen}）`, filter: 'mastered' } : null, secondary: null }
+    return { primary: filteredLen ? { label: `自测巩固（${filteredLen}）`, filter: 'mastered' } : null, secondary: null }
   }
   if (counts.due > 0) {
     return {
-      primary: { label: `优先复习待复习（${counts.due}）`, filter: 'due' },
-      secondary: counts.due < counts.all ? { label: `练习全部收藏（${counts.all}）`, filter: 'all' } : null,
+      primary: { label: `复习到期词（${counts.due}）`, filter: 'due' },
+      secondary: counts.due < counts.all ? { label: `练习全部生词（${counts.all}）`, filter: 'all' } : null,
     }
   }
   if (counts.unseen > 0) {
     return {
-      primary: { label: `学习未学生词（${counts.unseen}）`, filter: 'unseen' },
-      secondary: counts.unseen < counts.all ? { label: `练习全部收藏（${counts.all}）`, filter: 'all' } : null,
+      primary: { label: `学习未学词（${counts.unseen}）`, filter: 'unseen' },
+      secondary: counts.unseen < counts.all ? { label: `练习全部生词（${counts.all}）`, filter: 'all' } : null,
     }
   }
   if (counts.all > 0) {
-    return { primary: { label: `巩固全部收藏（${counts.all}）`, filter: 'all' }, secondary: null }
+    return { primary: { label: `巩固全部生词（${counts.all}）`, filter: 'all' }, secondary: null }
   }
   return { primary: null, secondary: null }
 }
@@ -162,6 +162,8 @@ Page({
 
   startPractice(e: WechatMiniprogram.TouchEvent) {
     const filter = parseVocabFilter(e.currentTarget.dataset.filter as string) || 'all'
+    const tab = this.data.tabs.find((t) => t.key === filter)
+    if (!tab || tab.count <= 0) return
     wx.navigateTo({ url: `/pages/learn/learn?scope=bookmarks&filter=${filter}` })
   },
 
