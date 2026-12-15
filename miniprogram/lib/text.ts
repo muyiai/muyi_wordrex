@@ -56,6 +56,27 @@ export function wordImageUrl(base: string, word: BookWord, entry?: Entry): strin
   return mediaUrl(base, 'img', entry)
 }
 
+export interface ImageSlot {
+  token: number
+  src: string
+}
+
+export interface ImageErrorLike {
+  currentTarget?: { dataset?: { token?: number | string; src?: string } }
+  detail?: { errMsg?: string }
+}
+
+/** 核验图片加载失败事件属于当前展示中的这次请求：核对不可变节点 token/src，并在 detail 含具体 URL 时额外拦截串台旧请求。 */
+export function isCurrentImageError(currentSrc: string, currentToken: number, e?: ImageErrorLike): boolean {
+  if (!currentSrc) return false
+  const ds = e?.currentTarget?.dataset
+  if (!ds || Number(ds.token) !== currentToken || ds.src !== currentSrc) return false
+  const errMsg = e?.detail?.errMsg || ''
+  const urlMatch = errMsg.match(/https?:\/\/[^\s'"]+/)
+  if (urlMatch && urlMatch[0] !== currentSrc) return false
+  return true
+}
+
 export function tagNames(entry?: Entry): string[] {
   return (entry?.tags || []).filter((t) => Object.prototype.hasOwnProperty.call(TAG_NAMES, t)).map((t) => TAG_NAMES[t])
 }

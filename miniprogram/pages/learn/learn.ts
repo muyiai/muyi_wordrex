@@ -9,6 +9,7 @@ import {
 import { source } from '../../lib/source'
 import { getSettings } from '../../lib/store'
 import { loadStudyWords, studySettings } from '../../lib/study'
+import { ImageSlot, isCurrentImageError } from '../../lib/text'
 import { filterVocab, hasBookmark, parseVocabFilter, VocabFilter, vocabSummary } from '../../lib/vocab'
 import { loadBookmarks, toggleSavedWord } from '../../lib/vocab-store'
 
@@ -63,6 +64,7 @@ Page({
     cloze: { before: '', after: '' },
     image: '',
     imageToken: 0,
+    imageSlots: [] as ImageSlot[],
     imageFailed: false,
     hasAudio: false,
     options: [] as Option[],
@@ -170,6 +172,8 @@ Page({
       })
       : []
     stepStart = Date.now()
+    const imageToken = this.data.imageToken + 1
+    const showIntroImage = step.kind === 'intro' && !!w.image
     this.setData({
       state: 'step',
       index: s.index,
@@ -185,7 +189,8 @@ Page({
       example: w.example || { en: '', zh: '' },
       cloze: w.cloze || { before: '', after: '' },
       image: w.image,
-      imageToken: this.data.imageToken + 1,
+      imageToken,
+      imageSlots: showIntroImage ? [{ token: imageToken, src: w.image }] : [],
       imageFailed: false,
       hasAudio: !!w.audio,
       options,
@@ -199,9 +204,9 @@ Page({
   },
 
   onImageError(e?: WechatMiniprogram.CustomEvent) {
-    const ds = (e?.currentTarget?.dataset || {}) as { token?: number | string; src?: string }
-    if (!this.data.image || this.data.imageFailed) return
-    if (Number(ds.token) !== this.data.imageToken || ds.src !== this.data.image) return
+    if (this.data.imageFailed) return
+    const slot = this.data.imageSlots[0]
+    if (!slot || !isCurrentImageError(slot.src, slot.token, e)) return
     this.setData({ imageFailed: true })
   },
 
@@ -267,7 +272,15 @@ Page({
       ...o,
       state: (o.id === step.id ? 'right' : o.id === value ? 'wrong' : '') as Option['state'],
     }))
-    this.setData({ answered: true, correct, options })
+    const revealToken = this.data.imageToken + 1
+    this.setData({
+      answered: true,
+      correct,
+      options,
+      imageToken: revealToken,
+      imageSlots: this.data.image ? [{ token: revealToken, src: this.data.image }] : [],
+      imageFailed: false,
+    })
     if (step.kind !== 'listen' && this.data.hasAudio) this.play()
   },
 

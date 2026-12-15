@@ -226,6 +226,46 @@ def _load_and_validate_preserved_books(pdir: Path, selected_set: set[str]) -> tu
     return prev_catalog, preserved_books
 
 
+def _selected_has_existing_published_images(pdir: Path, selected_ids: list[str]) -> list[str]:
+    """检查本次选中的教材在既有发布目录中是否已存在有效配图（缺固定索引时避免静默清空）。"""
+    books_dir = pdir / "data" / "books"
+    if not books_dir.is_dir():
+        return []
+    hits = []
+    for bid in selected_ids:
+        bf = books_dir / f"{bid}.json"
+        df = books_dir / f"{bid}.dict.json"
+        if not (bf.is_file() and df.is_file()):
+            continue
+        try:
+            book = json.loads(bf.read_text(encoding="utf-8"))
+            bdict = json.loads(df.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            continue
+        has_img = False
+        for unit in book.get("units", []):
+            for word in unit.get("words", []):
+                if word.get("kind") == "name":
+                    continue
+                entry = bdict.get(word["id"])
+                if entry and entry.get("src") == "gen":
+                    continue
+                aid = word["img"] if "img" in word else (entry.get("aid") if entry and ((entry.get("m") or 0) & 1) else "")
+                if aid:
+                    has_img = True
+                    break
+            if has_img:
+                break
+        if has_img:
+            hits.append(bid)
+    return hits
+
+
+def _has_local_atlas_images(amedia: Path) -> bool:
+    img_dir = amedia / "img"
+    return img_dir.is_dir() and any(img_dir.glob("*.webp"))
+
+
 def main(
     book_ids=None,
     build_dir: Path | None = None,
@@ -260,6 +300,30 @@ def main(
         prev_catalog, preserved_books = _load_and_validate_preserved_books(pdir, set(selected_ids))
 
     atlas_index = atlas_images.load_image_index(index_path)
+
+    # 缺少有效固定版插画索引时的兼容保护：
+    # 1) 若目标发布目录对本次教材已存在合法配图，fail closed 拒绝静默覆盖；
+    # 2) 若本地存在旧版词光图片，保守无图回退（绝不配未核验图）并明确提示 --images 迁移命令；
+    # 3) 若纯无媒体离线模式（无索引且无本地图），静默正常完成。
+    if not atlas_index:
+        cmd_hint = (
+            f"python run.py vendor --images {' '.join(selected_ids)}"
+            if book_ids
+            else "python run.py vendor --images [book_id ...]"
+        )
+        existing_img_books = _selected_has_existing_published_images(pdir, selected_ids)
+        if existing_img_books:
+            raise ValueError(
+                f"缺少固定版本（{atlas_images.ATLAS_IMAGE_COMMIT[:9]}）有效词光插画索引或 IMAGES_COMMIT，"
+                f"为防止清空既有已发布配图（{', '.join(existing_img_books)}）已中止发布；"
+                f"请先执行 `{cmd_hint}` 再重新 publish。"
+            )
+        if _has_local_atlas_images(amedia):
+            print(
+                f"publish: 检测到 {amedia / 'img'} 存在词光图片，但缺少固定版本（{atlas_images.ATLAS_IMAGE_COMMIT[:9]}）"
+                f"有效插画索引或 IMAGES_COMMIT；为避免跨义项错图已安全回退为无图。"
+                f"请先执行 `{cmd_hint}` 准备固定版索引后再重新 publish。"
+            )
 
     existing_media = pdir / "media"
     media_roots = (amedia, fmedia, existing_media) if existing_media.is_dir() else (amedia, fmedia)

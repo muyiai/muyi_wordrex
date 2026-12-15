@@ -246,33 +246,45 @@ describe('页面模板契约与真实交互回退', () => {
     expect(page.data.usAudio).toBe('')
     expect(page.data.exAudio).toBe('')
 
-    // Unit 5 watch（观看）展示配图，且当前图破图回调后 imageFailed=true
+    // Unit 5 watch（观看）展示配图，使用单元素 wx:for key 槽位，且当前图真错回调后 imageFailed=true
     ;(page.onLoad as (q: Record<string, string>) => void)({ book: 'jh-t-7a', u: '1', i: '0' })
     await flush()
     expect(String(page.data.image)).toMatch(/\/img\/watch\.webp$/)
+    expect(page.data.imageSlots).toEqual([{ token: page.data.imageToken, src: page.data.image }])
     expect(page.data.imageFailed).toBe(false)
     expect(page.data.ukAudio).toBe('')
     const watchToken = page.data.imageToken
     const watchSrc = page.data.image
-    ;(page.onImageError as (e: unknown) => void)({ currentTarget: { dataset: { token: watchToken, src: watchSrc } } })
+    ;(page.onImageError as (e: unknown) => void)({
+      currentTarget: { dataset: { token: watchToken, src: watchSrc } },
+      detail: { errMsg: 'load fail' },
+    })
     expect(page.data.imageFailed).toBe(true)
 
-    // 切到 Unit 1 ruler（含真实音频）：重置 imageFailed 且迟到的 watch 错误事件不得隐藏当前 ruler 图
+    // 切到 Unit 1 ruler（含真实音频）：生成新 token 槽位、重置 imageFailed；
+    // 无论是旧节点迟到错误，还是错误携带新 dataset 但 detail 为旧请求 URL 的反例，均不得隐藏当前 ruler 图
     ;(page.onLoad as (q: Record<string, string>) => void)({ book: 'jh-t-7a', u: '0', i: '1' })
     await flush()
     expect(page.data.imageFailed).toBe(false)
     expect(String(page.data.image)).toMatch(/\/img\/ruler\.webp$/)
+    expect(page.data.imageSlots).toEqual([{ token: page.data.imageToken, src: page.data.image }])
+    expect(page.data.imageToken).not.toBe(watchToken)
     ;(page.onImageError as (e: unknown) => void)({ currentTarget: { dataset: { token: watchToken, src: watchSrc } } })
+    expect(page.data.imageFailed).toBe(false)
+    ;(page.onImageError as (e: unknown) => void)({
+      currentTarget: { dataset: { token: page.data.imageToken, src: page.data.image } },
+      detail: { errMsg: `GET ${watchSrc} 404 (Not Found)` },
+    })
     expect(page.data.imageFailed).toBe(false)
     expect(String(page.data.ukAudio)).toMatch(/\/audio\/uk\/ruler\.mp3$/)
     expect(String(page.data.usAudio)).toMatch(/\/audio\/us\/ruler\.mp3$/)
     expect(String(page.data.exAudio)).toMatch(/\/audio\/ex\/ruler\.mp3$/)
   })
 
-  it('学习页切词（A->B、A->B->A、含无图步骤）时旧图迟到错误不得隐藏新图，当前图真错仍正常收起', async () => {
+  it('学习页切词（A->B、A->B->A、含无图与回忆作答前）独立替换图片节点且拦截旧错误反例', async () => {
     const page = await loadPageModule('../miniprogram/pages/learn/learn')
     const now = Date.UTC(2026, 11, 15, 9)
-    // 构造精确序列：ruler(有图 A) -> gas(有图 B) -> watch(无图) -> ruler(再次出现 A)
+    // 构造精确序列：ruler(intro A) -> gas(intro B) -> watch(无图 intro) -> ruler(回忆 cloze) -> ruler(intro A2)
     storage['wordrex:progress'] = {
       ...emptyProgress(),
       session: {
@@ -287,6 +299,7 @@ describe('页面模板契约与真实交互回退', () => {
           { id: 'ruler', kind: 'intro' },
           { id: 'gas', kind: 'intro' },
           { id: 'watch', kind: 'intro' },
+          { id: 'ruler', kind: 'cloze', options: ['ruler', 'gas', 'watch'] },
           { id: 'ruler', kind: 'intro' },
         ],
       },
@@ -296,33 +309,60 @@ describe('页面模板契约与真实交互回退', () => {
     const a1Token = page.data.imageToken
     const a1Src = page.data.image
     expect(String(a1Src)).toMatch(/\/img\/ruler\.webp$/)
+    expect(page.data.imageSlots).toEqual([{ token: a1Token, src: a1Src }])
 
-    // A -> B：切到 gas，回放旧 A 的迟到错误 -> B 绝不可被隐藏
+    // A -> B：切到 gas，节点槽位更换为新 token；
+    // 1) 旧节点不可变 dataset 迟到错误 -> 拦截；
+    // 2) 旧网络错误先于初始化且误带新 dataset -> 依然拦截！
     ;(page.next as () => void)()
     expect(page.data.wordId).toBe('gas')
     const bToken = page.data.imageToken
     const bSrc = page.data.image
     expect(String(bSrc)).toMatch(/\/img\/petrol\.webp$/)
+    expect(page.data.imageSlots).toEqual([{ token: bToken, src: bSrc }])
+    expect(bToken).not.toBe(a1Token)
     ;(page.onImageError as (e: unknown) => void)({ currentTarget: { dataset: { token: a1Token, src: a1Src } } })
     expect(page.data.imageFailed).toBe(false)
+    ;(page.onImageError as (e: unknown) => void)({
+      currentTarget: { dataset: { token: bToken, src: bSrc } },
+      detail: { errMsg: `GET ${a1Src} 404 (Not Found)` },
+    })
+    expect(page.data.imageFailed).toBe(false)
 
-    // B -> 无图词 watch：回放旧 B 错误保持安全
+    // B -> 无图词 watch：imageSlots 必须为空，回放旧 B 错误保持安全
     ;(page.next as () => void)()
     expect(page.data.wordId).toBe('watch')
     expect(page.data.image).toBe('')
+    expect(page.data.imageSlots).toEqual([])
     ;(page.onImageError as (e: unknown) => void)({ currentTarget: { dataset: { token: bToken, src: bSrc } } })
     expect(page.data.imageFailed).toBe(false)
 
-    // 无图 -> 再次回到 A(ruler)：回放首次 A 的同 URL 旧 token 错误 -> 仍不得隐藏新 A；当前新 token 真错才收起
+    // 无图 -> 回忆题 cloze（ruler）：作答前 imageSlots 必须为空（彻底不挂载图片节点），作答揭晓后挂载新 token 槽位
+    ;(page.next as () => void)()
+    expect(page.data.kind).toBe('cloze')
+    expect(page.data.answered).toBe(false)
+    expect(page.data.imageSlots).toEqual([])
+    ;(page.choose as (e: unknown) => void)({ currentTarget: { dataset: { id: 'ruler' } } })
+    expect(page.data.answered).toBe(true)
+    const revealToken = page.data.imageToken
+    expect(page.data.imageSlots).toEqual([{ token: revealToken, src: a1Src }])
+    expect(revealToken).not.toBe(a1Token)
+
+    // 再次回到 A(ruler intro)：回放首次 A 的同 URL 旧 token 错误 -> 拦截；当前新 token 真错（含无 URL 的通用错误）-> 收起
     ;(page.next as () => void)()
     expect(page.data.wordId).toBe('ruler')
     const a2Token = page.data.imageToken
     const a2Src = page.data.image
     expect(a2Src).toBe(a1Src)
     expect(a2Token).not.toBe(a1Token)
+    expect(a2Token).not.toBe(revealToken)
+    expect(page.data.imageSlots).toEqual([{ token: a2Token, src: a2Src }])
     ;(page.onImageError as (e: unknown) => void)({ currentTarget: { dataset: { token: a1Token, src: a1Src } } })
     expect(page.data.imageFailed).toBe(false)
-    ;(page.onImageError as (e: unknown) => void)({ currentTarget: { dataset: { token: a2Token, src: a2Src } } })
+    ;(page.onImageError as (e: unknown) => void)({
+      currentTarget: { dataset: { token: a2Token, src: a2Src } },
+      detail: { errMsg: 'load fail' },
+    })
     expect(page.data.imageFailed).toBe(true)
   })
 
@@ -380,10 +420,12 @@ describe('页面模板契约与真实交互回退', () => {
     const wordWxml = readPage('word/word.wxml')
     expect(wordWxml.indexOf('illustration-card')).toBeGreaterThan(wordWxml.indexOf('课本释义'))
     expect(wordWxml.indexOf('illustration-card')).toBeLessThan(wordWxml.indexOf('词典释义'))
-    expect(wordWxml).toContain('wx:if="{{image && !imageFailed}}"')
+    expect(wordWxml).toContain('wx:if="{{imageSlots.length && !imageFailed}}"')
+    expect(wordWxml).toContain('wx:for="{{imageSlots}}"')
+    expect(wordWxml).toContain('wx:key="token"')
     expect(wordWxml).toContain('mode="aspectFit"')
-    expect(wordWxml).toContain('data-token="{{imageToken}}"')
-    expect(wordWxml).toContain('data-src="{{image}}"')
+    expect(wordWxml).toContain('data-token="{{item.token}}"')
+    expect(wordWxml).toContain('data-src="{{item.src}}"')
     expect(wordWxml).toContain('binderror="onImageError"')
 
     const learnWxml = readPage('learn/learn.wxml')
@@ -391,13 +433,15 @@ describe('页面模板契约与真实交互回退', () => {
     const afterIntroBeforeFeedback = beforeFeedback.split("kind === 'meaning'")[1]
     // 回忆题型（meaning / cloze / listen / spell）作答前绝不出现 <image
     expect(afterIntroBeforeFeedback).not.toContain('<image')
-    // 新词与作答后揭晓块均带破图隐藏、请求代号绑定与完整比例展示
+    // 新词与作答后揭晓块均以单元素 wx:for + wx:key="token" 替换图片节点并绑定不可变 token/src
+    expect(learnWxml).toContain('wx:for="{{imageSlots}}"')
+    expect(learnWxml).toContain('wx:key="token"')
     expect(learnWxml).toContain('mode="aspectFit"')
-    expect(learnWxml).toContain('data-token="{{imageToken}}"')
-    expect(learnWxml).toContain('data-src="{{image}}"')
+    expect(learnWxml).toContain('data-token="{{item.token}}"')
+    expect(learnWxml).toContain('data-src="{{item.src}}"')
     expect(learnWxml).toContain('binderror="onImageError"')
     const feedbackBlock = learnWxml.split('answered && kind !== \'intro\'')[1]
-    expect(feedbackBlock).toContain('wx:if="{{image && !imageFailed}}"')
+    expect(feedbackBlock).toContain('wx:if="{{imageSlots.length && !imageFailed}}"')
 
     const aboutWxml = readPage('about/about.wxml')
     expect(aboutWxml).toContain('Word Atlas contributors — CC BY 4.0')

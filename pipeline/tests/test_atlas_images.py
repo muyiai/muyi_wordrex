@@ -750,3 +750,128 @@ def test_image_index_missing_corrupt_or_wrong_commit_never_falls_back_to_unverif
     assert "ruler" in reloaded
     assert (stale_dir / "IMAGES_COMMIT").read_text(encoding="utf-8").strip() == atlas_images.ATLAS_IMAGE_COMMIT
     assert len(session.calls) == 2
+
+
+def test_legacy_vendor_media_prepares_pinned_image_index_and_preserves_images_with_audio(tmp_path, monkeypatch):
+    """旧全量 vendor --media 路径同时准备固定版插画索引，确保后续 publish 保留合法图与音频且不误配错义词。"""
+    build_dir, _ = _build_fixture(tmp_path)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    enriched = {
+        "ruler": {"id": "ruler", "w": "ruler", "src": "atlas", "aid": "ruler", "m": 31},
+        "orange": {"id": "orange", "w": "orange", "src": "atlas", "aid": "orange", "m": 31},
+    }
+    (out_dir / "enriched.json").write_text(json.dumps(enriched), encoding="utf-8")
+
+    vendor_root = tmp_path / "vendor_legacy"
+    wa_dir = vendor_root / "word-atlas"
+    monkeypatch.setattr(vendor, "VENDOR", vendor_root)
+    monkeypatch.setattr(vendor, "OUT", out_dir)
+    monkeypatch.setattr(atlas_images, "ATLAS_IMAGES_INDEX", wa_dir / "atlas-images-index.json")
+
+    webp = _make_webp_bytes()
+    idx_bytes = json.dumps(_sample_index()).encode("utf-8")
+    routes = {
+        vendor.ATLAS_RAW + "data/word-atlas.json": (200, b"[]"),
+        vendor.ATLAS_RAW + "public/atlas/index.json": (200, idx_bytes),
+        vendor.ATLAS_RAW + "LICENSE": (200, b"MIT"),
+        vendor.ATLAS_IMAGE_RAW + "public/atlas/index.json": (200, idx_bytes),
+        vendor.ATLAS_IMAGE_RAW + "CONTENT_LICENSE.md": (200, b"Word Atlas contributors - CC BY 4.0\n"),
+        vendor.ECDICT_RAW + "ecdict.csv": (200, b"word,phonetic,definition,translation,pos,collins,oxford,tag,bnc,frq,exchange,detail,audio\n"),
+        vendor.ECDICT_RAW + "lemma.en.txt": (200, b""),
+        vendor.ECDICT_RAW + "LICENSE": (200, b"MIT"),
+    }
+    for aid in ("ruler", "orange"):
+        routes[vendor.ATLAS_IMAGE_RAW + f"public/atlas/img/{aid}.webp"] = (200, webp)
+        routes[vendor.ATLAS_IMAGE_RAW + f"public/atlas/thumb/{aid}.webp"] = (200, webp)
+        routes[vendor.ATLAS_RAW + f"public/atlas/audio/uk/{aid}.mp3"] = (200, _DECODABLE_TEST_MP3)
+        routes[vendor.ATLAS_RAW + f"public/atlas/audio/us/{aid}.mp3"] = (200, _DECODABLE_TEST_MP3)
+        routes[vendor.ATLAS_RAW + f"public/atlas/audio/ex/{aid}.mp3"] = (200, _DECODABLE_TEST_MP3)
+
+    fake_sess = _FakeSession(routes)
+    monkeypatch.setattr(vendor.requests, "Session", lambda: fake_sess)
+
+    vendor.main(media=True)
+    assert (wa_dir / "atlas-images-index.json").is_file()
+    assert (wa_dir / "IMAGES_COMMIT").read_text(encoding="utf-8").strip() == atlas_images.ATLAS_IMAGE_COMMIT
+
+    pub_dir = tmp_path / "pub_legacy"
+    publish.main(
+        book_ids=["ps-test-3a"],
+        build_dir=build_dir,
+        publish_dir=pub_dir,
+        atlas_media=wa_dir / "media",
+        forge_media=tmp_path / "no-forge",
+        index_path=wa_dir / "atlas-images-index.json",
+    )
+    ps_dict = json.loads((pub_dir / "data/books/ps-test-3a.dict.json").read_text(encoding="utf-8"))
+    # ruler 保留插画 + 三轨可解码测试音频；orange(橙色) 抑制错图但保留音频
+    assert ps_dict["ruler"]["m"] == (1 | 2 | 4 | 8)
+    assert ps_dict["orange"]["m"] == (2 | 4 | 8)
+
+
+def test_publish_with_legacy_images_but_missing_index_warns_and_protects_existing_published_images(tmp_path, capsys):
+    """本地有旧图但缺固定索引时：首次发布保守无图并明确提示 --images 迁移命令；覆盖已有有图发布目录时 fail closed 不清空既有正确配图。"""
+    import pytest
+
+    build_dir, index_path = _build_fixture(tmp_path)
+    media_dir = tmp_path / "media"
+    (media_dir / "img").mkdir(parents=True)
+    (media_dir / "audio/uk").mkdir(parents=True)
+    (media_dir / "img/ruler.webp").write_bytes(_make_webp_bytes())
+    (media_dir / "img/mother.webp").write_bytes(_make_webp_bytes())
+    (media_dir / "audio/uk/ruler.mp3").write_bytes(_DECODABLE_TEST_MP3)
+
+    missing_idx = tmp_path / "no-index" / "atlas-images-index.json"
+
+    # 1) 首次发布（目标目录为空）且本地已有旧图但缺固定索引：严格不配未验证图，保留音频，并输出明确迁移提示
+    fresh_pub = tmp_path / "fresh-pub"
+    publish.main(
+        book_ids=["ps-test-3a"],
+        build_dir=build_dir,
+        publish_dir=fresh_pub,
+        atlas_media=media_dir,
+        forge_media=tmp_path / "no-forge",
+        index_path=missing_idx,
+    )
+    out_text = capsys.readouterr().out
+    assert "vendor --images" in out_text
+    fresh_dict = json.loads((fresh_pub / "data/books/ps-test-3a.dict.json").read_text(encoding="utf-8"))
+    assert fresh_dict["ruler"]["m"] == 2  # 仅音频，不回退未校验图片
+
+    # 2) 纯无媒体离线模式（既无索引也无本地图片）：正常无图成功，不报错也不误报迁移警告
+    offline_pub = tmp_path / "offline-pub"
+    publish.main(
+        book_ids=["ps-test-3a"],
+        build_dir=build_dir,
+        publish_dir=offline_pub,
+        atlas_media=tmp_path / "empty-media",
+        forge_media=tmp_path / "no-forge",
+        index_path=missing_idx,
+    )
+    offline_out = capsys.readouterr().out
+    assert "vendor --images" not in offline_out
+    assert json.loads((offline_pub / "data/books/ps-test-3a.dict.json").read_text(encoding="utf-8"))["ruler"]["m"] == 0
+
+    # 3) 目标目录已存在合法已发布配图，但本次缺失有效固定索引：必须 fail closed 报错并保留原目录字节完全不变
+    existing_pub = tmp_path / "existing-pub"
+    publish.main(
+        book_ids=["ps-test-3a"],
+        build_dir=build_dir,
+        publish_dir=existing_pub,
+        atlas_media=media_dir,
+        forge_media=tmp_path / "no-forge",
+        index_path=index_path,
+    )
+    before = {str(p.relative_to(existing_pub)): p.read_bytes() for p in sorted(existing_pub.rglob("*")) if p.is_file()}
+    with pytest.raises(ValueError, match="vendor --images"):
+        publish.main(
+            book_ids=["ps-test-3a"],
+            build_dir=build_dir,
+            publish_dir=existing_pub,
+            atlas_media=media_dir,
+            forge_media=tmp_path / "no-forge",
+            index_path=missing_idx,
+        )
+    after = {str(p.relative_to(existing_pub)): p.read_bytes() for p in sorted(existing_pub.rglob("*")) if p.is_file()}
+    assert after == before

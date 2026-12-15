@@ -1,7 +1,9 @@
 import { MEDIA_BASE } from '../../config'
 import { loadProgress } from '../../lib/progress-store'
 import { source } from '../../lib/source'
-import { collocations, examplesFor, mediaUrl, phonetics, sensesText, tagNames, wordImageUrl } from '../../lib/text'
+import {
+  collocations, examplesFor, ImageSlot, isCurrentImageError, mediaUrl, phonetics, sensesText, tagNames, wordImageUrl,
+} from '../../lib/text'
 import { Example, Sense } from '../../lib/types'
 import { hasBookmark, STATUS_LABELS, wordStatus, WordStatus } from '../../lib/vocab'
 import { loadBookmarks, toggleSavedWord } from '../../lib/vocab-store'
@@ -28,6 +30,7 @@ Page({
     exAudio: '',
     image: '',
     imageToken: 0,
+    imageSlots: [] as ImageSlot[],
     imageFailed: false,
     tags: [] as string[],
     textbook: '', // 课本释义
@@ -69,13 +72,15 @@ Page({
   },
 
   async load() {
-    this.setData({ state: 'loading' })
+    this.setData({ state: 'loading', imageSlots: [] })
     try {
       const [book, dict] = await Promise.all([source.book(this.data.bookId), source.bookDict(this.data.bookId)])
       const unit = book.units[this.data.unitIndex]
       const word = unit.words[this.data.index]
       const entry = dict[word.id]
       const { uk, us } = phonetics(word, entry)
+      const image = wordImageUrl(MEDIA_BASE, word, entry)
+      const imageToken = this.data.imageToken + 1
       wx.setNavigationBarTitle({ title: word.hw })
       this.setData({
         state: 'ready',
@@ -87,8 +92,9 @@ Page({
         ukAudio: mediaUrl(MEDIA_BASE, 'uk', entry),
         usAudio: mediaUrl(MEDIA_BASE, 'us', entry),
         exAudio: mediaUrl(MEDIA_BASE, 'ex', entry),
-        image: wordImageUrl(MEDIA_BASE, word, entry),
-        imageToken: this.data.imageToken + 1,
+        image,
+        imageToken,
+        imageSlots: image ? [{ token: imageToken, src: image }] : [],
         imageFailed: false,
         tags: tagNames(entry),
         textbook: sensesText(word.senses),
@@ -108,9 +114,9 @@ Page({
   },
 
   onImageError(e?: WechatMiniprogram.CustomEvent) {
-    const ds = (e?.currentTarget?.dataset || {}) as { token?: number | string; src?: string }
-    if (!this.data.image || this.data.imageFailed) return
-    if (Number(ds.token) !== this.data.imageToken || ds.src !== this.data.image) return
+    if (this.data.imageFailed) return
+    const slot = this.data.imageSlots[0]
+    if (!slot || !isCurrentImageError(slot.src, slot.token, e)) return
     this.setData({ imageFailed: true })
   },
 

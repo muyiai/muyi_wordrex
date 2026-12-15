@@ -44,6 +44,8 @@ cd pipeline
 
 发布时按单元词条核验课本释义与词光首义是否一致（如小学 `orange`=橙色不配橙子图、初中 `orange`=橙子配图，`watch` 手表/观看、`found` 找到/创立、`bat` 球棒、姓氏/人名与多词短语均保守回退）；只装图时会自动清空缺失音频的媒体位，不显示不可用音频控件也不生成听音题，已有真实音频或无媒体模式（`MEDIA_BASE = ''`）保持原行为。
 
+旧版 `run.py vendor --media` 用户迁移说明：新版本 `vendor --media` 会一并准备固定版插画索引（`atlas-images-index.json` 与 `IMAGES_COMMIT`）；若本机已提前用旧命令下载过媒体而缺少该索引，只需运行一次 `python run.py vendor --images [book_id ...]` 补齐索引（无需重下音频）后再执行 `publish` 即可保留已校验配图与既有音频。
+
 ## 小程序 `miniprogram/`
 
 原生微信小程序 + TypeScript（微信开发者工具内置的 TypeScript 编译插件）。

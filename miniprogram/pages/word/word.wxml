@@ -33,8 +33,8 @@
     <view class="textbook">{{textbook}}</view>
   </view>
 
-  <view wx:if="{{image && !imageFailed}}" class="card illustration-card">
-    <image class="illustration" src="{{image}}" data-token="{{imageToken}}" data-src="{{image}}" mode="aspectFit" lazy-load binderror="onImageError" />
+  <view wx:if="{{imageSlots.length && !imageFailed}}" class="card illustration-card">
+    <image wx:for="{{imageSlots}}" wx:key="token" class="illustration" src="{{item.src}}" data-token="{{item.token}}" data-src="{{item.src}}" mode="aspectFit" lazy-load binderror="onImageError" />
   </view>
 
   <view wx:if="{{senses.length}}" class="card">

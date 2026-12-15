@@ -70,6 +70,7 @@ def main(refresh=False, media=False, images=False, book_ids=None):
         print(f"vendor: {rel} {len(resp.content) / 1e6:.1f} MB")
     (VENDOR / "word-atlas" / "COMMIT").write_text(ATLAS_COMMIT + "\n")
     if media:
+        atlas_images.ensure_image_index(refresh=refresh, session=session)
         fetch_media()
     if images:
         return atlas_images.fetch_images(book_ids=book_ids or None, refresh=refresh)
