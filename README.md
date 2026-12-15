@@ -57,6 +57,27 @@ bookId 形如 `jh-pep-7a`（初中·人教·七年级上册）、`sh-pep-b1`（�
 - 运行新版客户端并更新本地数据后，目录版本变化会触发缓存刷新。旧数据、未匹配的词义、无法加载的图片或留空的 `MEDIA_BASE` 均回退到文字。新词卡和单词详情直接展示插图，复习题作答后才展示。
 - 旧命令 `vendor --images` 和 `forge images` 仍可导出本机画稿。单独执行 `vendor --media` 只为词典准备可选录音。没有可用录音时隐藏相应控件，不出听音题。
 
+### 单词发音配置与物理隔离
+
+发音资源按授权边界分为两套物理隔离目录，均位于 git 忽略的 `pipeline/out/` 下：
+
+1. **可分发发布目录 `pipeline/out/publish/`（默认，可用于云存储上传）**：仅使用固定版词光 Word Atlas（`0f1bae41fe5428f0f44781e60282525407b5ae46`，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，英音 Alice / 美音 Sarah 与例句朗读）已验证的成品 MP3，严禁下载词光插图。`pipeline/config/pronunciation.tsv` 显式核对多义异读词（如动词 `excuse`、动词 `graduate`、名词 `update`）与精确别名（如 `sh-wy-b1` 下午 `pm` -> `p-m`），缺音词条保留文字与音标回退。
+2. **个人本机试用目录 `pipeline/out/publish-local-preview/`（仅限本机预览，禁止分发或上传）**：依据 macOS Sonoma 许可协议第 2.F 节，仅在显式执行 `pronounce` 与 `publish --local-preview` 时用本机 `say`（`Daniel` `en_GB` / `Samantha` `en_US`，`-r 155`，44.1kHz 单声道 64kbps MP3）补齐缺音词条到 `pipeline/out/local-audio/` 与 `pipeline/out/publish-local-preview/`。普通 `publish` 与 `upload` 均在代码中硬拦截 `wr-local-*` 文件与试用标记，不会污染可分发包。
+
+```bash
+cd pipeline
+# 1) 按需拉取固定版词光录音（仅 audio/{uk,us,ex}，不拉图片）
+../.venv/bin/python run.py vendor --media ps-pep-3a jh-pep-7a sh-wy-b1
+# 2) 生成可分发三册发布目录 -> pipeline/out/publish/
+../.venv/bin/python run.py publish ps-pep-3a jh-pep-7a sh-wy-b1
+../.venv/bin/python run.py verify-audio ps-pep-3a jh-pep-7a sh-wy-b1
+
+# 3) 可选：仅限个人本机试用的全覆盖补读 -> pipeline/out/publish-local-preview/
+../.venv/bin/python run.py pronounce ps-pep-3a jh-pep-7a sh-wy-b1 --verify
+../.venv/bin/python run.py publish --local-preview ps-pep-3a jh-pep-7a sh-wy-b1
+../.venv/bin/python run.py verify-audio --local-preview ps-pep-3a jh-pep-7a sh-wy-b1
+```
+
 ## 小程序 `miniprogram/`
 
 原生微信小程序 + TypeScript（微信开发者工具内置的 TypeScript 编译插件）。

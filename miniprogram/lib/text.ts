@@ -46,6 +46,15 @@ export function mediaUrl(base: string, kind: MediaKind, entry?: Entry): string {
   return `${base.replace(/\/$/, '')}/audio/${kind}/${entry.aid}.mp3`
 }
 
+/** 词条首选发音地址：英音优先，其次美音；均不可用时返回空串。 */
+export function primaryAudioUrl(base: string, entry?: Entry): { url: string; accent: 'uk' | 'us' | '' } {
+  const uk = mediaUrl(base, 'uk', entry)
+  if (uk) return { url: uk, accent: 'uk' }
+  const us = mediaUrl(base, 'us', entry)
+  if (us) return { url: us, accent: 'us' }
+  return { url: '', accent: '' }
+}
+
 /** 只接受当前教材词义绑定的原创画稿。未升级的缓存没有 art 字段，会显示纯文字。 */
 export function wordImageUrl(base: string, word: BookWord): string {
   const pattern = word.kind === 'name' ? /^wr1n-[0-9a-f]{24}$/ : /^wr1-[0-9a-f]{24}$/

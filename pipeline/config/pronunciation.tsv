@@ -1,0 +1,41 @@
+book	word_id	hw	action	atlas_aid	local_uk_prompt	local_us_prompt	note
+ps-pep-3a	ok	OK	local_prompt		okay	okay	缩略词明确读作 okay
+jh-pep-7a	i	I	local_prompt		eye	eye	避免 macOS say 对孤立大写字母加读 capital
+jh-pep-7a	p	P	local_prompt		pea	pea	避免 macOS say 对孤立大写字母加读 capital
+jh-pep-7a	s	S	local_prompt		ess	ess	避免 macOS say 对孤立大写字母加读 capital
+jh-pep-7a	m	M	local_prompt		em	em	避免 macOS say 对孤立大写字母加读 capital
+jh-pep-7a	l	L	local_prompt		ell	ell	避免 macOS say 对孤立大写字母加读 capital
+jh-pep-7a	a	a	local_prompt		a	a	冠词 a 保持小写输入避免读成 capital 或 /aɪ/
+jh-pep-7a	am	am	local_prompt		am	am	be 动词 am /æm/，绝不套用 A.M.
+jh-pep-7a	us	us	local_prompt		us	us	代词 us /ʌs/，绝不套用 U.S.
+jh-pep-7a	kg	kg	local_prompt		K G	K G	课本音标 /keɪdʒiː/ 按字母读
+jh-pep-7a	p.e	P.E.	local_prompt		P E	P E	课本音标 /piːiː/ 按字母读
+jh-pep-7a	mr	Mr.	local_prompt		Mister	Mister	称谓 Mr. 明确读作 Mister
+jh-pep-7a	mrs	Mrs.	local_prompt		Missus	Missus	称谓 Mrs. 明确读作 Missus
+jh-pep-7a	ms	Ms.	local_prompt		Mizz	Mizz	称谓 Ms. 明确读作 Mizz
+jh-pep-7a	ok	OK	local_prompt		okay	okay	缩略词明确读作 okay
+jh-pep-7a	bbc	BBC	local_prompt		B B C	B B C	逐字母清晰拼读
+jh-pep-7a	cctv	CCTV	local_prompt		C C T V	C C T V	逐字母清晰拼读
+jh-pep-7a	cd	CD	local_prompt		C D	C D	逐字母清晰拼读
+jh-pep-7a	hb	HB	local_prompt		H B	H B	逐字母清晰拼读
+jh-pep-7a	nba	NBA	local_prompt		N B A	N B A	逐字母清晰拼读
+jh-pep-7a	tv	TV	local_prompt		T V	T V	逐字母清晰拼读
+jh-pep-7a	ufo	UFO	local_prompt		U F O	U F O	逐字母清晰拼读
+jh-pep-7a	id_card	ID card	local_prompt		I D card	I D card	修正 Daniel 直接念 ID 成 /ɪd/ 的问题
+jh-pep-7a	watch_tv	watch TV	local_prompt		watch T V	watch T V	确保 TV 逐字母拼读
+jh-pep-7a	telephone/phone_number	telephone/phone number	local_prompt		telephone number||phone number	telephone number||phone number	按顺序读两种说法并留短停顿，不读斜杠
+jh-pep-7a	what_about	What about ...?	local_prompt		What about?	What about?	只读课本真实英文，不读省略号不补词
+jh-pep-7a	thank_you_for	thank you for ...	local_prompt		thank you for	thank you for	只读课本真实英文，不读省略号不补词
+jh-pep-7a	ask_..._for	ask ... for ...	local_prompt		ask||for	ask||for	分别合成片段并在省略位留短停顿
+jh-pep-7a	how_about	How about ...?	local_prompt		How about?	How about?	只读课本真实英文，不读省略号不补词
+jh-pep-7a	how_much	How much ...?	local_prompt		How much?	How much?	只读课本真实英文，不读省略号不补词
+jh-pep-7a	how_old	How old ...?……	local_prompt		How old?	How old?	只读课本真实英文，不读中英文省略号
+jh-pep-7a	from_..._to	from ... to ...	local_prompt		from||to	from||to	分别合成片段并在省略位留短停顿
+jh-pep-7a	excuse	excuse	exclude_atlas_word		excuze	excuze	课本教动词 /ɪkskjuːz/，词光录音为名词 /ɪkˈskjuːs/；可分发版不启错音，本地试用按实听核音读作 excuze
+sh-wy-b1	pm	pm	atlas_alias	p-m			课本为下午 /ˌpiːˈem/，与词光 p-m 语义读音完全一致
+sh-wy-b1	wind_up	wind up	local_prompt		wined up	wined up	修正双声线误读为 /wɪnd/ 的问题，读作 /waɪnd ʌp/
+sh-wy-b1	graduate	graduate	exclude_atlas_word		gradjooate	gradjooate	课本教动词 /ˈɡrædʒueɪt/，词光录音为名词 /ˈɡrædʒuət/；可分发版不启错音，本地试用按实听核音读作 gradjooate
+sh-wy-b1	update	update	exclude_atlas_word		updayt	updayt	课本教名词 /ˈʌpdeɪt/，词光标注动词 /ˌʌpˈdeɪt/；可分发版不启错音，本地试用按实听核音读作 updayt
+sh-pep-b1	graduate	graduate	exclude_atlas_word		gradjooate	gradjooate	课本音标 /ˈgrædʒueɪt/，避免套用词光名词读音，本地试用按实听核音读作 gradjooate
+sh-wy-b2	content	content	exclude_atlas_word				课本为满意 /kənˈtent/，词光录音为内容 /ˈkɒntent/
+sh-wy-b2	am	am	atlas_alias	a-m			课本为午前 /ˌeɪˈem/，与词光 a-m 一致

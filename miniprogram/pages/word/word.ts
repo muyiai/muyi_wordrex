@@ -1,4 +1,5 @@
 import { MEDIA_BASE } from '../../config'
+import { createAudioPlayer } from '../../lib/audio'
 import { loadProgress } from '../../lib/progress-store'
 import { source } from '../../lib/source'
 import {
@@ -8,7 +9,8 @@ import { Example, Sense } from '../../lib/types'
 import { hasBookmark, STATUS_LABELS, wordStatus, WordStatus } from '../../lib/vocab'
 import { loadBookmarks, toggleSavedWord } from '../../lib/vocab-store'
 
-let audio: WechatMiniprogram.InnerAudioContext | undefined
+const player = createAudioPlayer()
+let loadSeq = 0
 
 Page({
   data: {
@@ -28,6 +30,8 @@ Page({
     ukAudio: '',
     usAudio: '',
     exAudio: '',
+    playingAudio: '',
+    audioError: '',
     image: '',
     imageToken: 0,
     imageSlots: [] as ImageSlot[],
@@ -45,6 +49,7 @@ Page({
   },
 
   onLoad(query: Record<string, string | undefined>) {
+    player.stop()
     this.setData({ bookId: query.book || '', unitIndex: Number(query.u || 0), index: Number(query.i || 0) })
     this.load()
   },
@@ -55,8 +60,13 @@ Page({
     }
   },
 
+  onHide() {
+    player.stop()
+    if (this.data.playingAudio) this.setData({ playingAudio: '' })
+  },
+
   onUnload() {
-    audio?.stop()
+    player.stop()
   },
 
   refreshMeta(wordId: string) {
@@ -72,9 +82,12 @@ Page({
   },
 
   async load() {
-    this.setData({ state: 'loading', imageSlots: [] })
+    player.stop()
+    const seq = ++loadSeq
+    this.setData({ state: 'loading', imageSlots: [], playingAudio: '', audioError: '' })
     try {
       const [book, dict] = await Promise.all([source.book(this.data.bookId), source.bookDict(this.data.bookId)])
+      if (seq !== loadSeq) return
       const unit = book.units[this.data.unitIndex]
       const word = unit.words[this.data.index]
       const entry = dict[word.id]
@@ -92,6 +105,8 @@ Page({
         ukAudio: mediaUrl(MEDIA_BASE, 'uk', entry),
         usAudio: mediaUrl(MEDIA_BASE, 'us', entry),
         exAudio: mediaUrl(MEDIA_BASE, 'ex', entry),
+        playingAudio: '',
+        audioError: '',
         image,
         imageToken,
         imageSlots: image ? [{ token: imageToken, src: image }] : [],
@@ -109,6 +124,7 @@ Page({
       })
       this.refreshMeta(word.id)
     } catch (err) {
+      if (seq !== loadSeq) return
       this.setData({ state: 'error', error: (err as Error).message })
     }
   },
@@ -127,17 +143,19 @@ Page({
   },
 
   play(e: WechatMiniprogram.TouchEvent) {
-    const src = e.currentTarget.dataset.src as string
+    const src = (e.currentTarget.dataset.src as string) || ''
     if (!src) return
-    audio = audio || wx.createInnerAudioContext()
-    audio.stop()
-    audio.src = src
-    audio.play()
+    if (this.data.audioError) this.setData({ audioError: '' })
+    player.play(src, {
+      onState: (playingAudio) => this.setData({ playingAudio }),
+      onError: () => this.setData({ playingAudio: '', audioError: '发音暂不可用' }),
+    })
   },
 
   go(e: WechatMiniprogram.TouchEvent) {
     const index = this.data.index + (e.currentTarget.dataset.step as number)
     if (index < 0 || index >= this.data.count) return
+    player.stop()
     // redirectTo：返回键仍回到单元列表，而不是一个个词退回去
     wx.redirectTo({ url: `/pages/word/word?book=${this.data.bookId}&u=${this.data.unitIndex}&i=${index}` })
   },

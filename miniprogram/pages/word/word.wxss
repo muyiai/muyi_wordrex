@@ -56,13 +56,34 @@
 }
 
 .ph {
-  margin-right: 32rpx;
+  margin-right: 24rpx;
+  margin-top: 6rpx;
   font-size: 28rpx;
+  padding: 6rpx 14rpx;
+  border-radius: 12rpx;
+}
+
+.ph.playable {
+  background: var(--bg);
+}
+
+.ph.playing,
+.ex-en.playing {
+  color: var(--accent);
+}
+
+.ph.playing {
+  background: var(--accent-soft);
 }
 
 .speaker {
   margin-left: 8rpx;
   font-size: 26rpx;
+}
+
+.audio-error {
+  margin-top: 8rpx;
+  font-size: 24rpx;
 }
 
 .tags {

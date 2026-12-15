@@ -14,14 +14,15 @@
         {{saved ? '★ 已收藏' : '☆ 收藏'}}
       </view>
     </view>
-    <view class="phonetics">
-      <view wx:if="{{uk}}" class="ph" data-src="{{ukAudio}}" bindtap="play">
-        <text class="muted">英</text> <text class="ipa">{{uk}}</text><text wx:if="{{ukAudio}}" class="speaker">🔊</text>
+    <view wx:if="{{uk || ukAudio || us || usAudio}}" class="phonetics">
+      <view wx:if="{{uk || ukAudio}}" class="ph {{ukAudio ? 'playable' : ''}} {{playingAudio === ukAudio && ukAudio ? 'playing' : ''}}" data-src="{{ukAudio}}" bindtap="play">
+        <text class="muted">英</text><text wx:if="{{uk}}" class="ipa"> {{uk}}</text><text wx:if="{{ukAudio}}" class="speaker">🔊</text>
       </view>
-      <view wx:if="{{us}}" class="ph" data-src="{{usAudio}}" bindtap="play">
-        <text class="muted">美</text> <text class="ipa">{{us}}</text><text wx:if="{{usAudio}}" class="speaker">🔊</text>
+      <view wx:if="{{us || usAudio}}" class="ph {{usAudio ? 'playable' : ''}} {{playingAudio === usAudio && usAudio ? 'playing' : ''}}" data-src="{{usAudio}}" bindtap="play">
+        <text class="muted">美</text><text wx:if="{{us}}" class="ipa"> {{us}}</text><text wx:if="{{usAudio}}" class="speaker">🔊</text>
       </view>
     </view>
+    <view wx:if="{{audioError}}" class="audio-error muted">{{audioError}}</view>
     <view wx:if="{{tags.length || statusLabel}}" class="tags">
       <text wx:if="{{statusLabel}}" class="status status-{{status}}">{{statusLabel}}</text>
       <text wx:for="{{tags}}" wx:key="*this" class="tag">{{item}}</text>
@@ -48,7 +49,7 @@
   <view wx:if="{{examples.length}}" class="card">
     <view class="label">例句</view>
     <view wx:for="{{examples}}" wx:key="index" class="example">
-      <view class="ex-en" data-src="{{index === 0 ? exAudio : ''}}" bindtap="play">
+      <view class="ex-en {{index === 0 && exAudio ? 'playable' : ''}} {{index === 0 && playingAudio === exAudio && exAudio ? 'playing' : ''}}" data-src="{{index === 0 ? exAudio : ''}}" bindtap="play">
         {{item.en}}<text wx:if="{{index === 0 && exAudio}}" class="speaker">🔊</text>
       </view>
       <view class="muted">{{item.zh}}</view>
