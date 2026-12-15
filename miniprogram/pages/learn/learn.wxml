@@ -37,7 +37,7 @@
     <view class="ipa-line" bindtap="play"><text class="ipa">{{ipa}}</text><text wx:if="{{hasAudio}}"> 🔊</text></view>
     <view class="meaning">{{meaning}}</view>
     <view wx:if="{{image && !imageFailed}}" class="pic-wrap">
-      <image class="pic" src="{{image}}" mode="aspectFit" binderror="onImageError" />
+      <image class="pic" src="{{image}}" data-token="{{imageToken}}" data-src="{{image}}" mode="aspectFit" binderror="onImageError" />
     </view>
     <view wx:if="{{example.en}}" class="example">
       <view>{{example.en}}</view>
@@ -85,7 +85,7 @@
   <view wx:if="{{answered && kind !== 'intro'}}" class="feedback {{correct ? 'ok' : 'bad'}}">
     <view>{{correct ? '答对了' : '记一下：'}}<text class="hw-inline">{{hw}}</text> {{meaning}}</view>
     <view wx:if="{{image && !imageFailed}}" class="pic-wrap reveal-pic">
-      <image class="pic" src="{{image}}" mode="aspectFit" binderror="onImageError" />
+      <image class="pic" src="{{image}}" data-token="{{imageToken}}" data-src="{{image}}" mode="aspectFit" binderror="onImageError" />
     </view>
   </view>
 

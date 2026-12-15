@@ -34,7 +34,7 @@
   </view>
 
   <view wx:if="{{image && !imageFailed}}" class="card illustration-card">
-    <image class="illustration" src="{{image}}" mode="aspectFit" lazy-load binderror="onImageError" />
+    <image class="illustration" src="{{image}}" data-token="{{imageToken}}" data-src="{{image}}" mode="aspectFit" lazy-load binderror="onImageError" />
   </view>
 
   <view wx:if="{{senses.length}}" class="card">

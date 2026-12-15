@@ -3,7 +3,8 @@ import { syncProgress } from '../../lib/cloud-sync'
 import { Progress, QuizKind, Session, Step } from '../../lib/progress'
 import { loadProgress, saveProgress } from '../../lib/progress-store'
 import {
-  advance, allStudyWords, answer, buildSession, buildWordSetSession, gradeFor, sessionStats, StudyWord,
+  advance, allStudyWords, answer, buildSession, buildWordSetSession, gradeFor, repairUnavailableListenStep,
+  sessionStats, StudyWord,
 } from '../../lib/session'
 import { source } from '../../lib/source'
 import { getSettings } from '../../lib/store'
@@ -61,6 +62,7 @@ Page({
     example: { en: '', zh: '' },
     cloze: { before: '', after: '' },
     image: '',
+    imageToken: 0,
     imageFailed: false,
     hasAudio: false,
     options: [] as Option[],
@@ -142,6 +144,11 @@ Page({
 
   /** 显示当前这一步；作答后没点继续就退出的，回来时直接显示结果。 */
   show() {
+    const repaired = repairUnavailableListenStep(progress, words, studySettings(getSettings()))
+    if (repaired !== progress) {
+      progress = repaired
+      persistProgress()
+    }
     const s = progress.session as Session
     if (s.index >= s.steps.length) {
       this.setData({ state: 'done', stats: sessionStats(s) })
@@ -178,6 +185,7 @@ Page({
       example: w.example || { en: '', zh: '' },
       cloze: w.cloze || { before: '', after: '' },
       image: w.image,
+      imageToken: this.data.imageToken + 1,
       imageFailed: false,
       hasAudio: !!w.audio,
       options,
@@ -190,8 +198,11 @@ Page({
     else if (step.kind === 'listen' || (step.kind === 'meaning' && w.audio)) this.play()
   },
 
-  onImageError() {
-    if (!this.data.imageFailed) this.setData({ imageFailed: true })
+  onImageError(e?: WechatMiniprogram.CustomEvent) {
+    const ds = (e?.currentTarget?.dataset || {}) as { token?: number | string; src?: string }
+    if (!this.data.image || this.data.imageFailed) return
+    if (Number(ds.token) !== this.data.imageToken || ds.src !== this.data.image) return
+    this.setData({ imageFailed: true })
   },
 
   toggleBookmark() {

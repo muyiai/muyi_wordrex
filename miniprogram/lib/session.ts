@@ -331,6 +331,30 @@ export function sessionStats(s: Session) {
   return { total: graded.length, correct, accuracy: graded.length ? Math.round((correct / graded.length) * 100) : 0 }
 }
 
+/** 恢复已持久化会话时，若当前 listen 步骤对应的词已无可用音频（如仅装图发布），无缝切换为可作答的非听力题型，保留原进度与有音频词流程。 */
+export function repairUnavailableListenStep(p: Progress, words: StudyWord[], s: StudySettings): Progress {
+  const sess = p.session
+  if (!sess || sess.index >= sess.steps.length) return p
+  const step = sess.steps[sess.index]
+  if (step.kind !== 'listen') return p
+  const w = words.find((x) => x.id === step.id)
+  if (!w || w.audio) return p
+  const steps = [...sess.steps]
+  if (sess.pending) {
+    if (!w.cloze) return p
+    steps[sess.index] = { ...step, kind: 'cloze' }
+    return { ...p, session: { ...sess, steps } }
+  }
+  const can = available(w, s)
+  const fallback: QuizKind = can.cloze ? 'cloze' : can.meaning ? 'meaning' : can.spell ? 'spell' : 'meaning'
+  steps[sess.index] = {
+    ...step,
+    kind: fallback,
+    options: fallback === 'spell' ? undefined : distractors(words, w, fallback, sess.started + sess.index),
+  }
+  return { ...p, session: { ...sess, steps } }
+}
+
 export const masteredCount = (p: Progress, ids?: string[]) =>
   (ids || Object.keys(p.cards)).filter((id) => isMastered(p.cards[id])).length
 

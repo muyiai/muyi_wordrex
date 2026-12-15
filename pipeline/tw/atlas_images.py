@@ -137,31 +137,98 @@ def is_valid_webp(path: Path) -> bool:
         return False
 
 
+def _has_mpeg_frame_sync(buf: bytes, start: int = 0) -> bool:
+    """检查字节流在 start 附近是否包含合法 MPEG 音频帧同步头。"""
+    limit = min(len(buf) - 3, start + 2048)
+    for i in range(max(0, start), max(0, limit)):
+        b0, b1, b2 = buf[i], buf[i + 1], buf[i + 2]
+        if b0 != 0xFF or (b1 & 0xE0) != 0xE0:
+            continue
+        version = (b1 >> 3) & 0x03
+        layer = (b1 >> 1) & 0x03
+        bitrate = (b2 >> 4) & 0x0F
+        sample_rate = (b2 >> 2) & 0x03
+        if version != 1 and layer != 0 and bitrate not in (0, 15) and sample_rate != 3:
+            return True
+    return False
+
+
 def is_valid_audio(path: Path) -> bool:
-    """校验音频文件存在且非空。"""
+    """校验 MP3 音频文件具备合法 ID3v2/MPEG 音频帧头（排除空文件、HTML 错误页与伪造文本桩）。"""
     try:
-        return path.is_file() and path.stat().st_size > 0
+        if not path.is_file():
+            return False
+        size = path.stat().st_size
+        if size < 32:
+            return False
+        with open(path, "rb") as f:
+            head = f.read(4096)
+        if head.startswith(b"ID3"):
+            if len(head) < 10:
+                return False
+            ver, rev = head[3], head[4]
+            sz_bytes = head[6:10]
+            if ver == 0xFF or rev == 0xFF or any(b & 0x80 for b in sz_bytes):
+                return False
+            tag_size = (sz_bytes[0] << 21) | (sz_bytes[1] << 14) | (sz_bytes[2] << 7) | sz_bytes[3]
+            frame_offset = 10 + tag_size
+            if size < frame_offset + 4:
+                return False
+            if frame_offset + 4 <= len(head):
+                return _has_mpeg_frame_sync(head, frame_offset)
+            with open(path, "rb") as f:
+                f.seek(frame_offset)
+                return _has_mpeg_frame_sync(f.read(2048), 0)
+        return _has_mpeg_frame_sync(head, 0)
+    except OSError:
+        return False
+
+
+def _parse_index_file(path: Path) -> dict[str, list] | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("words"), list) or not data["words"]:
+        return None
+    out: dict[str, list] = {}
+    for row in data["words"]:
+        if not isinstance(row, list) or len(row) < 7 or not isinstance(row[0], str):
+            return None
+        out[row[0]] = row
+    return out
+
+
+def _commit_marker_valid(index_file: Path, require_marker: bool) -> bool:
+    marker = index_file.parent / "IMAGES_COMMIT"
+    if not marker.is_file():
+        return not require_marker
+    try:
+        return marker.read_text(encoding="utf-8").strip() == ATLAS_IMAGE_COMMIT
     except OSError:
         return False
 
 
 def load_image_index(index_path: Path | None = None) -> dict[str, list]:
-    """读取词光上游索引：aid -> [id, word, primary_zh, ipa, cefr, topic, media_bits, more_senses]。"""
-    candidates = [index_path] if index_path is not None else [ATLAS_IMAGES_INDEX, dicts.ATLAS_INDEX_JSON]
-    for path in candidates:
-        if path and path.is_file():
-            data = json.loads(path.read_text(encoding="utf-8"))
-            return {row[0]: row for row in data.get("words", [])}
-    return {}
+    """读取固定版本 ATLAS_IMAGE_COMMIT 的词光上游索引；缺失、损坏或版本标记不符时返回空表。"""
+    target = index_path if index_path is not None else ATLAS_IMAGES_INDEX
+    if not target or not target.is_file():
+        return {}
+    if not _commit_marker_valid(target, require_marker=True):
+        return {}
+    parsed = _parse_index_file(target)
+    return parsed if parsed is not None else {}
 
 
 def ensure_image_index(refresh: bool = False, session=None, index_path: Path | None = None) -> dict[str, list]:
-    """确保已下载固定版本 ATLAS_IMAGE_COMMIT 的上游索引与内容授权文件。"""
+    """确保已下载固定版本 ATLAS_IMAGE_COMMIT 的上游索引与内容授权文件，版本不符或损坏时自动重拉。"""
     target = index_path or ATLAS_IMAGES_INDEX
     license_dest = target.parent / "CONTENT_LICENSE.md"
     commit_dest = target.parent / "IMAGES_COMMIT"
-    need_index = refresh or not target.is_file()
-    need_license = refresh or not license_dest.is_file()
+    commit_ok = _commit_marker_valid(target, require_marker=True)
+    index_valid = target.is_file() and _parse_index_file(target) is not None
+    need_index = refresh or not commit_ok or not index_valid
+    need_license = refresh or not commit_ok or not license_dest.is_file()
     if need_index or need_license:
         sess = session or requests.Session()
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -169,8 +236,8 @@ def ensure_image_index(refresh: bool = False, session=None, index_path: Path | N
             resp = sess.get(ATLAS_IMAGE_RAW + "public/atlas/index.json", timeout=120)
             resp.raise_for_status()
             data = json.loads(resp.content.decode("utf-8"))
-            if "words" not in data:
-                raise ValueError("上游 atlas index.json 缺少 words 字段")
+            if not isinstance(data, dict) or not isinstance(data.get("words"), list) or not data["words"]:
+                raise ValueError("上游 atlas index.json 缺少有效的 words 字段")
             _atomic_write(target, resp.content)
             print(f"vendor: atlas-images-index.json ({ATLAS_IMAGE_COMMIT[:9]}, {len(data['words'])} 词)")
         if need_license:
@@ -440,10 +507,8 @@ def resolve_word_image(
             return entry["aid"], "gen"
         return None, "gen-no-img"
 
-    # 若没有上游词光索引（如精简测试环境），退回复用 entry.aid
+    # 缺少有效固定版本词光索引时，不得未经词义核验直接回退 entry.aid（避免 bear/orange 等错图）
     if not atlas_index:
-        if entry and entry.get("aid") and ((entry.get("m") or 0) & 1):
-            return entry["aid"], "fallback-no-index"
         return None, "no-index"
 
     rules = load_overrides() if overrides is None else overrides

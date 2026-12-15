@@ -27,6 +27,7 @@ Page({
     usAudio: '',
     exAudio: '',
     image: '',
+    imageToken: 0,
     imageFailed: false,
     tags: [] as string[],
     textbook: '', // 课本释义
@@ -87,6 +88,7 @@ Page({
         usAudio: mediaUrl(MEDIA_BASE, 'us', entry),
         exAudio: mediaUrl(MEDIA_BASE, 'ex', entry),
         image: wordImageUrl(MEDIA_BASE, word, entry),
+        imageToken: this.data.imageToken + 1,
         imageFailed: false,
         tags: tagNames(entry),
         textbook: sensesText(word.senses),
@@ -105,8 +107,11 @@ Page({
     }
   },
 
-  onImageError() {
-    if (!this.data.imageFailed) this.setData({ imageFailed: true })
+  onImageError(e?: WechatMiniprogram.CustomEvent) {
+    const ds = (e?.currentTarget?.dataset || {}) as { token?: number | string; src?: string }
+    if (!this.data.image || this.data.imageFailed) return
+    if (Number(ds.token) !== this.data.imageToken || ds.src !== this.data.image) return
+    this.setData({ imageFailed: true })
   },
 
   toggleBookmark() {

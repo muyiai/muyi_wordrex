@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 from pathlib import Path
@@ -5,6 +6,11 @@ from pathlib import Path
 from PIL import Image
 
 from tw import atlas_images, publish, vendor
+
+# 可解码合成 MP3 测试音频（由 ffmpeg 生成 50ms 440Hz 单声道 24kHz MP3，仅用于测试，非官方发音）
+_DECODABLE_TEST_MP3 = base64.b64decode(
+    "SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYyLjMuMTAwAAAAAAAAAAAAAAD/84TAAAAAAAAAAAAASW5mbwAAAA8AAAAFAAACoABtbW1tbW1tbW1tbW1tbW1tbW1tkpKSkpKSkpKSkpKSkpKSkpKSkpK2tra2tra2tra2tra2tra2tra2ttvb29vb29vb29vb29vb29vb29vb//////////////////////////8AAAAATGF2YzYyLjExAAAAAAAAAAAAAAAAJARQAAAAAAAAAqDT7PnDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/80TEABJQbngfWBgAVkluAXeu9YdU6Y6g7T26FsDW02tNaTOUBHQBrrd+NxiWSiMSykpLGAPg+D4P1Ag7Ln+CDpzp85y/nOnlwQdKAMP5MEOX93+GOlUwCFDC4eqxzUH/80TECRRJMmwBnIAAZjtrHsj8DEGfLGBhVAHwkCZxIBhsKJY0abM4FkoNtQsJ/FJCUhCxAf8ZkZUmiLEC/8xJ0ipkXi9/+Yl0upA038qEgaEoS/4NKgEAJKAwIBAIBAH/80TEChUpen5Zm2gA/MfNqYmFh5hh+fyzGMnR9kWYodn30xMOQORC8CGwExi4n+JSBMxO/8ATxjCUDs/8TA8HMKyX//L5LuS5gaf/5cNJoZpm//SkMBhFFZNySACCrVb/80TECBR4bqBfzxgDvcMRzGkQYW0I6EhENJaodWfPXtdYhPo1uBQV4MN6CiugorgSbkFHZBR2IMdiCuigpsIJNhBT4QU+KDfFBfiivyO+Ed8I7//8f/RMQU1FMy4xMDD/80TECQAAA0gAAAAAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqo="
+)
 
 
 def _make_webp_bytes(color=(120, 180, 140), size=(64, 64)) -> bytes:
@@ -253,6 +259,7 @@ def _build_fixture(tmp_path: Path):
     index_path = tmp_path / "vendor" / "atlas-images-index.json"
     index_path.parent.mkdir(parents=True)
     index_path.write_text(json.dumps(_sample_index(), ensure_ascii=False), encoding="utf-8")
+    (index_path.parent / "IMAGES_COMMIT").write_text(atlas_images.ATLAS_IMAGE_COMMIT + "\n", encoding="utf-8")
 
     ps_book = {
         "id": "ps-test-3a", "stage": "ps", "edition": "test", "editionName": "测试", "publisher": "",
@@ -458,10 +465,10 @@ def test_publish_images_only_reconciles_bits_handles_missing_and_preserves_audio
     )
     assert publish.changed(prev_manifest, pub_dir / "manifest.json") == []
 
-    # 放入真实音频后对 ps-test-3a 执行子集发布：保留真实音频，同时不得误删已发布的另一册 jh-test-7a 与其资源
+    # 放入可解码合成测试音频后对 ps-test-3a 执行子集发布：保留真实音频，同时不得误删已发布的另一册 jh-test-7a 与其资源
     uk_audio = media_dir / "audio" / "uk" / "ruler.mp3"
     uk_audio.parent.mkdir(parents=True, exist_ok=True)
-    uk_audio.write_bytes(b"ID3fake-mp3-audio")
+    uk_audio.write_bytes(_DECODABLE_TEST_MP3)
     cat_before = json.loads((pub_dir / "data/catalog.json").read_text(encoding="utf-8"))
     manifest_audio = publish.main(
         book_ids=["ps-test-3a"],
@@ -544,3 +551,202 @@ def test_publish_version_refreshes_on_image_install_and_stays_idempotent(tmp_pat
     v_repeat = json.loads((pub_dir / "data/catalog.json").read_text(encoding="utf-8"))["version"]
     assert v_repeat == v_with_img
     assert publish.changed(prev_m, pub_dir / "manifest.json") == []
+
+
+def test_is_valid_audio_accepts_decodable_mp3_and_rejects_fake_or_html(tmp_path):
+    good = tmp_path / "good.mp3"
+    good.write_bytes(_DECODABLE_TEST_MP3)
+    assert atlas_images.is_valid_audio(good) is True
+
+    fake_id3 = tmp_path / "fake.mp3"
+    fake_id3.write_bytes(b"ID3fake-mp3-audio")
+    assert atlas_images.is_valid_audio(fake_id3) is False
+
+    html = tmp_path / "err.mp3"
+    html.write_text("<html>404 Not Found</html>", encoding="utf-8")
+    assert atlas_images.is_valid_audio(html) is False
+
+    empty = tmp_path / "empty.mp3"
+    empty.write_bytes(b"")
+    assert atlas_images.is_valid_audio(empty) is False
+
+
+def test_publish_subset_preserves_existing_published_media_when_source_cache_empty(tmp_path):
+    """R1 回归：源缓存为空时重发单册，已发布目录内有效图片/音频（独占与共享）绝不能丢失；损坏文件与错图仍不保留。"""
+    build_dir, index_path = _build_fixture(tmp_path)
+    media_dir = tmp_path / "media"
+    (media_dir / "img").mkdir(parents=True)
+    (media_dir / "audio/uk").mkdir(parents=True)
+    webp = _make_webp_bytes()
+    for aid in ("ruler", "mother", "orange", "green", "watch"):
+        (media_dir / "img" / f"{aid}.webp").write_bytes(webp)
+    (media_dir / "audio/uk/ruler.mp3").write_bytes(_DECODABLE_TEST_MP3)
+    (media_dir / "audio/uk/orange.mp3").write_bytes(_DECODABLE_TEST_MP3)
+
+    pub_dir = tmp_path / "publish"
+    publish.main(
+        build_dir=build_dir,
+        publish_dir=pub_dir,
+        atlas_media=media_dir,
+        forge_media=tmp_path / "no-forge",
+        index_path=index_path,
+    )
+    assert json.loads((pub_dir / "data/books/ps-test-3a.dict.json").read_text())["ruler"]["m"] == (1 | 2)
+
+    # 源缓存完全不可用（空目录），仅重发 ps-test-3a：
+    # 1) 独占有效图(ruler/mother)与音频(ruler.mp3)必须继续保留；
+    # 2) 与 jh-test-7a 共享的 orange.mp3 在 ps-test-3a 仍保留音频位，且 orange(橙色) 仍绝不误配橙子图！
+    empty_src = tmp_path / "empty-src"
+    manifest_after = publish.main(
+        book_ids=["ps-test-3a"],
+        build_dir=build_dir,
+        publish_dir=pub_dir,
+        atlas_media=empty_src,
+        forge_media=empty_src,
+        index_path=index_path,
+    )
+    ps_book = json.loads((pub_dir / "data/books/ps-test-3a.json").read_text())
+    ps_dict = json.loads((pub_dir / "data/books/ps-test-3a.dict.json").read_text())
+    assert ps_dict["ruler"]["m"] == (1 | 2)
+    assert ps_dict["orange"]["m"] == 2  # 仅有共享音频，绝不回退错图
+    assert ps_book["units"][1]["words"][0]["img"] == ""
+    assert ps_book["units"][1]["words"][1]["img"] == "mother"
+    assert "media/img/ruler.webp" in manifest_after
+    assert "media/img/mother.webp" in manifest_after
+    assert "media/audio/uk/ruler.mp3" in manifest_after
+
+    # 单独只有 ps-test-3a 一册时，目标目录独占媒体重发同样不丢失
+    solo_pub = tmp_path / "solo-publish"
+    publish.main(
+        book_ids=["ps-test-3a"],
+        build_dir=build_dir,
+        publish_dir=solo_pub,
+        atlas_media=media_dir,
+        forge_media=tmp_path / "no-forge",
+        index_path=index_path,
+    )
+    solo_manifest = publish.main(
+        book_ids=["ps-test-3a"],
+        build_dir=build_dir,
+        publish_dir=solo_pub,
+        atlas_media=empty_src,
+        forge_media=empty_src,
+        index_path=index_path,
+    )
+    assert "media/img/ruler.webp" in solo_manifest
+    assert "media/audio/uk/ruler.mp3" in solo_manifest
+
+    # 目标目录里的损坏文件不得保留
+    (solo_pub / "media/img/ruler.webp").write_bytes(b"corrupt-webp")
+    (solo_pub / "media/audio/uk/ruler.mp3").write_bytes(b"<html>corrupt-audio</html>")
+    solo_corrupt = publish.main(
+        book_ids=["ps-test-3a"],
+        build_dir=build_dir,
+        publish_dir=solo_pub,
+        atlas_media=empty_src,
+        forge_media=empty_src,
+        index_path=index_path,
+    )
+    assert "media/img/ruler.webp" not in solo_corrupt
+    assert "media/audio/uk/ruler.mp3" not in solo_corrupt
+    assert json.loads((solo_pub / "data/books/ps-test-3a.dict.json").read_text())["ruler"]["m"] == 0
+
+
+def test_publish_subset_fails_closed_on_corrupt_or_missing_preserved_book(tmp_path):
+    """R3 回归：未选中旧册缺 dict、缺 book、catalog 不符或 JSON 损坏时必须报错且目标目录字节零改动。"""
+    import pytest
+
+    build_dir, index_path = _build_fixture(tmp_path)
+    media_dir = tmp_path / "media"
+    (media_dir / "img").mkdir(parents=True)
+    for aid in ("ruler", "mother", "orange", "green", "watch"):
+        (media_dir / "img" / f"{aid}.webp").write_bytes(_make_webp_bytes())
+
+    def snapshot_dir(root: Path) -> dict[str, bytes]:
+        return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+
+    def make_base_pub(name: str) -> Path:
+        p = tmp_path / name
+        publish.main(
+            build_dir=build_dir, publish_dir=p, atlas_media=media_dir,
+            forge_media=tmp_path / "no-forge", index_path=index_path,
+        )
+        return p
+
+    # 1) 未选中旧册缺 dict.json
+    p1 = make_base_pub("pub-missing-dict")
+    (p1 / "data/books/jh-test-7a.dict.json").unlink()
+    before1 = snapshot_dir(p1)
+    with pytest.raises(ValueError, match="jh-test-7a"):
+        publish.main(book_ids=["ps-test-3a"], build_dir=build_dir, publish_dir=p1,
+                     atlas_media=media_dir, forge_media=tmp_path / "no-forge", index_path=index_path)
+    assert snapshot_dir(p1) == before1
+
+    # 2) 未选中旧册缺 book.json
+    p2 = make_base_pub("pub-missing-book")
+    (p2 / "data/books/jh-test-7a.json").unlink()
+    before2 = snapshot_dir(p2)
+    with pytest.raises(ValueError, match="jh-test-7a"):
+        publish.main(book_ids=["ps-test-3a"], build_dir=build_dir, publish_dir=p2,
+                     atlas_media=media_dir, forge_media=tmp_path / "no-forge", index_path=index_path)
+    assert snapshot_dir(p2) == before2
+
+    # 3) catalog 与磁盘孤立文件不符
+    p3 = make_base_pub("pub-orphan-file")
+    (p3 / "data/books/orphan-book.json").write_text("{}", encoding="utf-8")
+    before3 = snapshot_dir(p3)
+    with pytest.raises(ValueError, match="orphan-book"):
+        publish.main(book_ids=["ps-test-3a"], build_dir=build_dir, publish_dir=p3,
+                     atlas_media=media_dir, forge_media=tmp_path / "no-forge", index_path=index_path)
+    assert snapshot_dir(p3) == before3
+
+    # 4) 未选中旧册 JSON 损坏
+    p4 = make_base_pub("pub-bad-json")
+    (p4 / "data/books/jh-test-7a.dict.json").write_text("{corrupt", encoding="utf-8")
+    before4 = snapshot_dir(p4)
+    with pytest.raises(ValueError, match="jh-test-7a"):
+        publish.main(book_ids=["ps-test-3a"], build_dir=build_dir, publish_dir=p4,
+                     atlas_media=media_dir, forge_media=tmp_path / "no-forge", index_path=index_path)
+    assert snapshot_dir(p4) == before4
+
+
+def test_image_index_missing_corrupt_or_wrong_commit_never_falls_back_to_unverified_aid(tmp_path):
+    """索引缺失、损坏或版本标记不符时，词光条目不得未经词义核验回退 aid（如 bear 错图），但保留合法无图与 gen 路径。"""
+    bear_word = {"id": "bear", "hw": "bear", "senses": [{"pos": "", "zh": "熊"}]}
+    bear_entry = {"id": "bear", "w": "bear", "src": "atlas", "aid": "bear", "m": 15}
+    gen_entry = {"id": "crayon", "w": "crayon", "src": "gen", "aid": "tw-crayon", "m": 1}
+
+    # 空索引绝不放行 bear，但保留 gen 合法路径
+    assert atlas_images.resolve_word_image(bear_word, bear_entry, {})[0] is None
+    assert atlas_images.resolve_word_image({"id": "crayon", "hw": "crayon", "senses": []}, gen_entry, {})[0] == "tw-crayon"
+
+    # 损坏 JSON 索引返回空
+    bad_idx = tmp_path / "bad" / "atlas-images-index.json"
+    bad_idx.parent.mkdir(parents=True)
+    bad_idx.write_text("{broken", encoding="utf-8")
+    assert atlas_images.load_image_index(bad_idx) == {}
+
+    # 缺少版本标记文件 IMAGES_COMMIT 时拒绝加载，避免误用未核对版本的索引
+    no_marker_dir = tmp_path / "no-marker"
+    no_marker_dir.mkdir(parents=True)
+    no_marker_idx = no_marker_dir / "atlas-images-index.json"
+    no_marker_idx.write_text(json.dumps(_sample_index()), encoding="utf-8")
+    assert atlas_images.load_image_index(no_marker_idx) == {}
+
+    # 版本标记不符（旧 commit）拒绝加载，且 ensure_image_index 自动重新拉取固定版本
+    stale_dir = tmp_path / "stale"
+    stale_dir.mkdir(parents=True)
+    stale_idx = stale_dir / "atlas-images-index.json"
+    stale_idx.write_text(json.dumps(_sample_index()), encoding="utf-8")
+    (stale_dir / "IMAGES_COMMIT").write_text("0f1bae41fe5428f0f44781e60282525407b5ae46\n", encoding="utf-8")
+    assert atlas_images.load_image_index(stale_idx) == {}
+
+    base = atlas_images.ATLAS_IMAGE_RAW
+    session = _FakeSession({
+        base + "public/atlas/index.json": (200, json.dumps(_sample_index()).encode("utf-8")),
+        base + "CONTENT_LICENSE.md": (200, b"Word Atlas contributors - CC BY 4.0\n"),
+    })
+    reloaded = atlas_images.ensure_image_index(index_path=stale_idx, session=session)
+    assert "ruler" in reloaded
+    assert (stale_dir / "IMAGES_COMMIT").read_text(encoding="utf-8").strip() == atlas_images.ATLAS_IMAGE_COMMIT
+    assert len(session.calls) == 2

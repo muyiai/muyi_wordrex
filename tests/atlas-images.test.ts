@@ -191,9 +191,11 @@ describe('页面模板契约与真实交互回退', () => {
     gas: makeEntry('gas', { m: 0 }),
   }
 
+  let storage: Record<string, unknown>
+
   beforeEach(() => {
     vi.resetModules()
-    const storage: Record<string, unknown> = {
+    storage = {
       'wordrex:settings': { bookId: 'jh-t-7a', hideMeaning: false, reqOnly: false, dailyNew: 5, spell: true },
     }
     const fsFiles = new Map<string, string>()
@@ -244,35 +246,134 @@ describe('页面模板契约与真实交互回退', () => {
     expect(page.data.usAudio).toBe('')
     expect(page.data.exAudio).toBe('')
 
-    // Unit 5 watch（观看）展示配图，且破图回调后 imageFailed=true
+    // Unit 5 watch（观看）展示配图，且当前图破图回调后 imageFailed=true
     ;(page.onLoad as (q: Record<string, string>) => void)({ book: 'jh-t-7a', u: '1', i: '0' })
     await flush()
     expect(String(page.data.image)).toMatch(/\/img\/watch\.webp$/)
     expect(page.data.imageFailed).toBe(false)
     expect(page.data.ukAudio).toBe('')
-    ;(page.onImageError as () => void)()
+    const watchToken = page.data.imageToken
+    const watchSrc = page.data.image
+    ;(page.onImageError as (e: unknown) => void)({ currentTarget: { dataset: { token: watchToken, src: watchSrc } } })
     expect(page.data.imageFailed).toBe(true)
 
-    // 切到 Unit 1 ruler（含真实音频）：重置 imageFailed 且保留真实音频地址
+    // 切到 Unit 1 ruler（含真实音频）：重置 imageFailed 且迟到的 watch 错误事件不得隐藏当前 ruler 图
     ;(page.onLoad as (q: Record<string, string>) => void)({ book: 'jh-t-7a', u: '0', i: '1' })
     await flush()
     expect(page.data.imageFailed).toBe(false)
     expect(String(page.data.image)).toMatch(/\/img\/ruler\.webp$/)
+    ;(page.onImageError as (e: unknown) => void)({ currentTarget: { dataset: { token: watchToken, src: watchSrc } } })
+    expect(page.data.imageFailed).toBe(false)
     expect(String(page.data.ukAudio)).toMatch(/\/audio\/uk\/ruler\.mp3$/)
     expect(String(page.data.usAudio)).toMatch(/\/audio\/us\/ruler\.mp3$/)
     expect(String(page.data.exAudio)).toMatch(/\/audio\/ex\/ruler\.mp3$/)
   })
 
-  it('学习页破图回调隐藏并在进入下一步时重置', async () => {
+  it('学习页切词（A->B、A->B->A、含无图步骤）时旧图迟到错误不得隐藏新图，当前图真错仍正常收起', async () => {
+    const page = await loadPageModule('../miniprogram/pages/learn/learn')
+    const now = Date.UTC(2026, 11, 15, 9)
+    // 构造精确序列：ruler(有图 A) -> gas(有图 B) -> watch(无图) -> ruler(再次出现 A)
+    storage['wordrex:progress'] = {
+      ...emptyProgress(),
+      session: {
+        id: 's-order',
+        bookId: 'jh-t-7a',
+        started: now,
+        index: 0,
+        graded: {},
+        newIds: ['ruler', 'gas', 'watch'],
+        reviewIds: [],
+        steps: [
+          { id: 'ruler', kind: 'intro' },
+          { id: 'gas', kind: 'intro' },
+          { id: 'watch', kind: 'intro' },
+          { id: 'ruler', kind: 'intro' },
+        ],
+      },
+    }
+    await (page.onLoad as (q: Record<string, string>) => Promise<void>)({})
+    expect(page.data.wordId).toBe('ruler')
+    const a1Token = page.data.imageToken
+    const a1Src = page.data.image
+    expect(String(a1Src)).toMatch(/\/img\/ruler\.webp$/)
+
+    // A -> B：切到 gas，回放旧 A 的迟到错误 -> B 绝不可被隐藏
+    ;(page.next as () => void)()
+    expect(page.data.wordId).toBe('gas')
+    const bToken = page.data.imageToken
+    const bSrc = page.data.image
+    expect(String(bSrc)).toMatch(/\/img\/petrol\.webp$/)
+    ;(page.onImageError as (e: unknown) => void)({ currentTarget: { dataset: { token: a1Token, src: a1Src } } })
+    expect(page.data.imageFailed).toBe(false)
+
+    // B -> 无图词 watch：回放旧 B 错误保持安全
+    ;(page.next as () => void)()
+    expect(page.data.wordId).toBe('watch')
+    expect(page.data.image).toBe('')
+    ;(page.onImageError as (e: unknown) => void)({ currentTarget: { dataset: { token: bToken, src: bSrc } } })
+    expect(page.data.imageFailed).toBe(false)
+
+    // 无图 -> 再次回到 A(ruler)：回放首次 A 的同 URL 旧 token 错误 -> 仍不得隐藏新 A；当前新 token 真错才收起
+    ;(page.next as () => void)()
+    expect(page.data.wordId).toBe('ruler')
+    const a2Token = page.data.imageToken
+    const a2Src = page.data.image
+    expect(a2Src).toBe(a1Src)
+    expect(a2Token).not.toBe(a1Token)
+    ;(page.onImageError as (e: unknown) => void)({ currentTarget: { dataset: { token: a1Token, src: a1Src } } })
+    expect(page.data.imageFailed).toBe(false)
+    ;(page.onImageError as (e: unknown) => void)({ currentTarget: { dataset: { token: a2Token, src: a2Src } } })
+    expect(page.data.imageFailed).toBe(true)
+  })
+
+  it('恢复持久化旧 listen 会话：无音频词自动改用可作答题型且不丢进度，有真实音频词保持 listen 不变', async () => {
+    const now = Date.UTC(2026, 11, 15, 10)
+    const today = '2026-12-15'
+    // watch 无音频(m=1)，ruler 有真实音频(m=1|2|4|8)
+    storage['wordrex:progress'] = {
+      ...emptyProgress(),
+      cards: { gas: review(undefined, Rating.Good, now - 86_400_000) },
+      days: { [today]: { n: 1, r: 1, c: 1, t: 10 } },
+      session: {
+        id: 's-resume-listen',
+        bookId: 'jh-t-7a',
+        started: now,
+        index: 0,
+        graded: { gas: Rating.Good },
+        newIds: ['watch', 'ruler'],
+        reviewIds: [],
+        steps: [
+          { id: 'watch', kind: 'listen', options: ['watch', 'ruler', 'gas'] },
+          { id: 'ruler', kind: 'listen', options: ['ruler', 'watch', 'gas'] },
+        ],
+      },
+    }
     const page = await loadPageModule('../miniprogram/pages/learn/learn')
     await (page.onLoad as (q: Record<string, string>) => Promise<void>)({})
-    expect(page.data.state).toBe('step')
-    expect(page.data.kind).toBe('intro')
-    expect(page.data.imageFailed).toBe(false)
-    ;(page.onImageError as () => void)()
-    expect(page.data.imageFailed).toBe(true)
+
+    // 第 1 步 watch 无音频：自动降级为可作答的非听力题型，保留原进度且不重计
+    expect(page.data.wordId).toBe('watch')
+    expect(page.data.kind).not.toBe('listen')
+    expect(page.data.hasAudio).toBe(false)
+    const opts = page.data.options as { id: string }[]
+    expect(opts.some((o) => o.id === 'watch')).toBe(true)
+    ;(page.choose as (e: unknown) => void)({ currentTarget: { dataset: { id: 'watch' } } })
+    expect(page.data.answered).toBe(true)
+    expect(page.data.correct).toBe(true)
+
+    // 推进到第 2 步 ruler（存在真实音频）：原 listen 流程完全保留
     ;(page.next as () => void)()
-    expect(page.data.imageFailed).toBe(false)
+    expect(page.data.wordId).toBe('ruler')
+    expect(page.data.kind).toBe('listen')
+    expect(page.data.hasAudio).toBe(true)
+
+    const saved = storage['wordrex:progress'] as {
+      cards: Record<string, unknown>
+      session: { graded: Record<string, number> }
+    }
+    expect(Object.keys(saved.cards).sort()).toEqual(['gas', 'watch'])
+    expect(saved.session.graded.gas).toBe(Rating.Good)
+    expect(saved.session.graded.watch).toBeDefined()
   })
 
   it('WXML 模板布局与防剧透、版权署名契约', () => {
@@ -281,6 +382,8 @@ describe('页面模板契约与真实交互回退', () => {
     expect(wordWxml.indexOf('illustration-card')).toBeLessThan(wordWxml.indexOf('词典释义'))
     expect(wordWxml).toContain('wx:if="{{image && !imageFailed}}"')
     expect(wordWxml).toContain('mode="aspectFit"')
+    expect(wordWxml).toContain('data-token="{{imageToken}}"')
+    expect(wordWxml).toContain('data-src="{{image}}"')
     expect(wordWxml).toContain('binderror="onImageError"')
 
     const learnWxml = readPage('learn/learn.wxml')
@@ -288,8 +391,10 @@ describe('页面模板契约与真实交互回退', () => {
     const afterIntroBeforeFeedback = beforeFeedback.split("kind === 'meaning'")[1]
     // 回忆题型（meaning / cloze / listen / spell）作答前绝不出现 <image
     expect(afterIntroBeforeFeedback).not.toContain('<image')
-    // 新词与作答后揭晓块均带破图隐藏与完整比例展示
+    // 新词与作答后揭晓块均带破图隐藏、请求代号绑定与完整比例展示
     expect(learnWxml).toContain('mode="aspectFit"')
+    expect(learnWxml).toContain('data-token="{{imageToken}}"')
+    expect(learnWxml).toContain('data-src="{{image}}"')
     expect(learnWxml).toContain('binderror="onImageError"')
     const feedbackBlock = learnWxml.split('answered && kind !== \'intro\'')[1]
     expect(feedbackBlock).toContain('wx:if="{{image && !imageFailed}}"')

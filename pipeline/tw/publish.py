@@ -172,6 +172,60 @@ def media_aids():
     return out
 
 
+def _load_and_validate_preserved_books(pdir: Path, selected_set: set[str]) -> tuple[dict | None, dict[str, tuple[dict, dict]]]:
+    """子集重发前严格校验目标目录中未选中旧册的完整性（fail closed，缺文件/目录不符/损坏 JSON 一律报错）。"""
+    data_dir = pdir / "data"
+    books_dir = data_dir / "books"
+    cat_file = data_dir / "catalog.json"
+    has_books = books_dir.is_dir() and any(books_dir.glob("*.json"))
+    if not cat_file.exists() and not has_books:
+        return None, {}
+    if not cat_file.is_file():
+        raise ValueError(f"既有发布目录缺少 {cat_file}，已中止子集发布以保护原目录")
+    try:
+        prev_catalog = json.loads(cat_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValueError(f"既有发布目录 {cat_file} JSON 损坏: {exc}") from exc
+    if not isinstance(prev_catalog, dict) or not isinstance(prev_catalog.get("stages"), list):
+        raise ValueError(f"既有发布目录 {cat_file} 结构无效")
+
+    prev_cat_ids = set(_catalog_book_ids(prev_catalog))
+    disk_book_ids: set[str] = set()
+    disk_dict_ids: set[str] = set()
+    if books_dir.is_dir():
+        for p in sorted(books_dir.glob("*.json")):
+            if p.name.endswith(".dict.json"):
+                disk_dict_ids.add(p.name[: -len(".dict.json")])
+            else:
+                disk_book_ids.add(p.stem)
+
+    preserved_books: dict[str, tuple[dict, dict]] = {}
+    for other_id in sorted((prev_cat_ids | disk_book_ids | disk_dict_ids) - selected_set):
+        if other_id not in prev_cat_ids:
+            raise ValueError(f"既有发布目录不一致：未选中教材 {other_id} 缺少 catalog.json 记录")
+        if other_id not in disk_book_ids:
+            raise ValueError(f"既有发布目录不完整：未选中教材 {other_id} 缺少 data/books/{other_id}.json")
+        if other_id not in disk_dict_ids:
+            raise ValueError(f"既有发布目录不完整：未选中教材 {other_id} 缺少 data/books/{other_id}.dict.json")
+        bf = books_dir / f"{other_id}.json"
+        df = books_dir / f"{other_id}.dict.json"
+        try:
+            obook = json.loads(bf.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise ValueError(f"既有发布目录损坏：未选中教材 {other_id} 的 {bf.name} 无法解析: {exc}") from exc
+        try:
+            odict = json.loads(df.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise ValueError(f"既有发布目录损坏：未选中教材 {other_id} 的 {df.name} 无法解析: {exc}") from exc
+        if not isinstance(obook, dict) or not isinstance(obook.get("units"), list):
+            raise ValueError(f"既有发布目录损坏：未选中教材 {other_id} 的 {bf.name} 结构无效")
+        if not isinstance(odict, dict):
+            raise ValueError(f"既有发布目录损坏：未选中教材 {other_id} 的 {df.name} 结构无效")
+        preserved_books[other_id] = (obook, odict)
+
+    return prev_catalog, preserved_books
+
+
 def main(
     book_ids=None,
     build_dir: Path | None = None,
@@ -199,29 +253,16 @@ def main(
     else:
         selected_ids = all_build_ids
 
-    # 子集发布时保留目标目录中已存在的其他已发布教材及其媒体，避免误删他书
+    # 子集发布前严格校验未选中既有教材完整性（fail closed，绝不静默删书或改写原目录）
     prev_catalog = None
     preserved_books: dict[str, tuple[dict, dict]] = {}
-    if book_ids and (pdir / "data" / "books").is_dir():
-        prev_cat_file = pdir / "data" / "catalog.json"
-        if prev_cat_file.is_file():
-            prev_catalog = json.loads(prev_cat_file.read_text(encoding="utf-8"))
-        selected_set = set(selected_ids)
-        for bf in sorted((pdir / "data" / "books").glob("*.json")):
-            if bf.name.endswith(".dict.json"):
-                continue
-            other_id = bf.stem
-            if other_id in selected_set:
-                continue
-            df = pdir / "data" / "books" / f"{other_id}.dict.json"
-            if df.is_file():
-                preserved_books[other_id] = (
-                    json.loads(bf.read_text(encoding="utf-8")),
-                    json.loads(df.read_text(encoding="utf-8")),
-                )
+    if book_ids:
+        prev_catalog, preserved_books = _load_and_validate_preserved_books(pdir, set(selected_ids))
 
     atlas_index = atlas_images.load_image_index(index_path)
 
+    existing_media = pdir / "media"
+    media_roots = (amedia, fmedia, existing_media) if existing_media.is_dir() else (amedia, fmedia)
     media_cache: dict[tuple[str, bool], Path | None] = {}
 
     def find_valid(rel: str, is_image: bool) -> Path | None:
@@ -229,7 +270,7 @@ def main(
         if key in media_cache:
             return media_cache[key]
         validator = atlas_images.is_valid_webp if is_image else atlas_images.is_valid_audio
-        hit = next((p for p in (amedia / rel, fmedia / rel) if validator(p)), None)
+        hit = next((p for root in media_roots if validator(p := root / rel)), None)
         media_cache[key] = hit
         return hit
 
@@ -393,10 +434,23 @@ def main(
         manifest = {str(p.relative_to(staging)): {"size": p.stat().st_size, "sha1": sha1(p)} for p in files}
         (staging / "manifest.json").write_text(json.dumps(manifest, indent=0), encoding="utf-8")
 
-        # 6. 完整就绪后再替换目标发布目录
-        if pdir.exists():
-            shutil.rmtree(pdir)
-        os.replace(staging, pdir)
+        # 6. 完整就绪后再通过备份回滚安全替换目标发布目录，避免部分失败损坏原目录
+        backup = pdir.with_name(f".{pdir.name}.{os.getpid()}.old")
+        if backup.exists():
+            shutil.rmtree(backup)
+        moved_old = False
+        try:
+            if pdir.exists():
+                os.replace(pdir, backup)
+                moved_old = True
+            os.replace(staging, pdir)
+        except Exception:
+            if moved_old and not pdir.exists() and backup.exists():
+                os.replace(backup, pdir)
+            raise
+        else:
+            if moved_old and backup.exists():
+                shutil.rmtree(backup, ignore_errors=True)
     finally:
         if staging.exists():
             shutil.rmtree(staging, ignore_errors=True)
