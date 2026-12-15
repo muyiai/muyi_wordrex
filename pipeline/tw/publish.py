@@ -64,38 +64,86 @@ def _catalog_book_ids(catalog: dict) -> list[str]:
     ]
 
 
-def _merge_catalog(build_catalog: dict, prev_catalog: dict | None, keep_ids: set[str]) -> dict:
-    """按 build_catalog 顺序筛选保留的教材，同时保留仅存于旧发布目录中的其他已发布教材元数据。"""
-    stages = []
-    seen_books = set()
-    stage_index = {}
-    ed_index = {}
+def _merge_catalog(
+    build_catalog: dict,
+    prev_catalog: dict | None,
+    selected_ids: set[str],
+    preserved_ids: set[str],
+) -> dict:
+    """合并目录：选中教材取 build_catalog 元数据，未选中旧册严格保留 prev_catalog 元数据与分组，并保持稳定排序。"""
+    entries: dict[str, tuple[dict, dict, dict, bool]] = {}
 
-    def add_from(cat: dict | None):
-        if not cat:
+    def index_catalog(cat: dict | None, allowed: set[str], is_selected: bool):
+        if not cat or not allowed:
             return
         for stage in cat.get("stages", []):
             for ed in stage.get("editions", []):
                 for book in ed.get("books", []):
                     bid = book["id"]
-                    if bid not in keep_ids or bid in seen_books:
-                        continue
-                    seen_books.add(bid)
-                    st = stage_index.get(stage["code"])
-                    if st is None:
-                        st = {**stage, "editions": []}
-                        stage_index[stage["code"]] = st
-                        stages.append(st)
-                    ekey = (stage["code"], ed["code"])
-                    ed_out = ed_index.get(ekey)
-                    if ed_out is None:
-                        ed_out = {**ed, "books": []}
-                        ed_index[ekey] = ed_out
-                        st["editions"].append(ed_out)
-                    ed_out["books"].append(book)
+                    if bid in allowed and bid not in entries:
+                        entries[bid] = (stage, ed, book, is_selected)
 
-    add_from(build_catalog)
-    add_from(prev_catalog)
+    index_catalog(build_catalog, selected_ids, True)
+    index_catalog(prev_catalog, preserved_ids, False)
+
+    stage_order: list[str] = []
+    ed_order: dict[str, list[str]] = {}
+    book_order: dict[tuple[str, str], list[str]] = {}
+
+    def record_order(cat: dict | None):
+        if not cat:
+            return
+        for stage in cat.get("stages", []):
+            sc = stage["code"]
+            if sc not in ed_order:
+                stage_order.append(sc)
+                ed_order[sc] = []
+            for ed in stage.get("editions", []):
+                ec = ed["code"]
+                if ec not in ed_order[sc]:
+                    ed_order[sc].append(ec)
+                ekey = (sc, ec)
+                book_order.setdefault(ekey, [])
+                for book in ed.get("books", []):
+                    bid = book["id"]
+                    if bid not in book_order[ekey]:
+                        book_order[ekey].append(bid)
+
+    record_order(build_catalog)
+    record_order(prev_catalog)
+
+    stage_meta: dict[str, tuple[dict, bool]] = {}
+    ed_meta: dict[tuple[str, str], tuple[dict, bool]] = {}
+    grouped_books: dict[tuple[str, str], list[str]] = {}
+    for bid, (st, ed, _book, is_selected) in entries.items():
+        sc, ec = st["code"], ed["code"]
+        ekey = (sc, ec)
+        if sc not in stage_meta or (is_selected and not stage_meta[sc][1]):
+            stage_meta[sc] = (st, is_selected)
+        if ekey not in ed_meta or (is_selected and not ed_meta[ekey][1]):
+            ed_meta[ekey] = (ed, is_selected)
+        grouped_books.setdefault(ekey, []).append(bid)
+
+    stages = []
+    for sc in stage_order:
+        if sc not in stage_meta:
+            continue
+        st_out = {**stage_meta[sc][0], "editions": []}
+        for ec in ed_order.get(sc, []):
+            ekey = (sc, ec)
+            bids = grouped_books.get(ekey)
+            if not bids:
+                continue
+            bid_set = set(bids)
+            ordered_bids = [b for b in book_order.get(ekey, []) if b in bid_set]
+            for b in bids:
+                if b not in ordered_bids:
+                    ordered_bids.append(b)
+            ed_out = {**ed_meta[ekey][0], "books": [entries[b][2] for b in ordered_bids]}
+            st_out["editions"].append(ed_out)
+        if st_out["editions"]:
+            stages.append(st_out)
+
     return {**build_catalog, "stages": stages}
 
 
@@ -454,8 +502,7 @@ def main(
                 "suppressed": occ_suppressed,
             })
 
-        keep_ids = set(selected_ids) | set(preserved_books)
-        catalog = _merge_catalog(build_catalog, prev_catalog, keep_ids)
+        catalog = _merge_catalog(build_catalog, prev_catalog, set(selected_ids), set(preserved_books))
 
         # 3. 词典分块：全量发布沿用 build/dict 块数并同步 m；子集/合并发布按最终全部词条重新分块
         build_dict_dir = bdir / "dict"

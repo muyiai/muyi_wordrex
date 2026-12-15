@@ -875,3 +875,111 @@ def test_publish_with_legacy_images_but_missing_index_warns_and_protects_existin
         )
     after = {str(p.relative_to(existing_pub)): p.read_bytes() for p in sorted(existing_pub.rglob("*")) if p.is_file()}
     assert after == before
+
+
+def test_subset_publish_preserves_unselected_book_catalog_metadata(tmp_path):
+    """新 build 同时更新 A 与 B 但仅重发 A 时，B 的目录字数、单元数、书名与分组必须保留旧出版物元数据，不得串用新 build 元数据。"""
+    import shutil
+
+    build_dir, index_path = _build_fixture(tmp_path)
+    media_dir = tmp_path / "media"
+    (media_dir / "img").mkdir(parents=True)
+    for aid in ("ruler", "mother", "orange", "watch"):
+        (media_dir / "img" / f"{aid}.webp").write_bytes(_make_webp_bytes())
+
+    pub_dir = tmp_path / "publish"
+    # 1) 初次全量发布 A(ps-test-3a) 与 B(jh-test-7a)
+    publish.main(
+        build_dir=build_dir,
+        publish_dir=pub_dir,
+        atlas_media=media_dir,
+        forge_media=tmp_path / "no-forge",
+        index_path=index_path,
+    )
+    init_cat = json.loads((pub_dir / "data/catalog.json").read_text(encoding="utf-8"))
+    init_b_book = json.loads((pub_dir / "data/books/jh-test-7a.json").read_text(encoding="utf-8"))
+    init_b_words = sum(len(u["words"]) for u in init_b_book["units"])
+
+    # 2) 新 build 同时改动 A 与 B（B 的词数、单元数、书名、分版与学段名均变化）
+    new_build = tmp_path / "build_v2"
+    shutil.copytree(build_dir, new_build)
+    a_v2 = json.loads((new_build / "books/ps-test-3a.json").read_text(encoding="utf-8"))
+    a_v2["units"][0]["words"].append({"id": "arm", "hw": "arm", "senses": [{"pos": "n.", "zh": "胳膊"}]})
+    (new_build / "books/ps-test-3a.json").write_text(json.dumps(a_v2, ensure_ascii=False), encoding="utf-8")
+    a_dict_v2 = json.loads((new_build / "books/ps-test-3a.dict.json").read_text(encoding="utf-8"))
+    a_dict_v2["arm"] = {"id": "arm", "w": "arm", "src": "atlas", "aid": "arm", "m": 1, "senses": []}
+    (new_build / "books/ps-test-3a.dict.json").write_text(json.dumps(a_dict_v2, ensure_ascii=False), encoding="utf-8")
+
+    b_v2 = json.loads((new_build / "books/jh-test-7a.json").read_text(encoding="utf-8"))
+    b_v2["units"].append({"name": "Unit 99", "words": [{"id": "new_b", "hw": "newb", "senses": [{"pos": "n.", "zh": "新词"}]}]})
+    (new_build / "books/jh-test-7a.json").write_text(json.dumps(b_v2, ensure_ascii=False), encoding="utf-8")
+
+    cat_v2 = json.loads((new_build / "catalog.json").read_text(encoding="utf-8"))
+    cat_v2["version"] = "202604200000"
+    cat_v2["stages"][0]["editions"][0]["books"][0].update({"title": "三年级上册·新版", "words": 5, "units": 2})
+    cat_v2["stages"][1]["name"] = "初中·新学段名"
+    cat_v2["stages"][1]["editions"][0]["code"] = "wy"
+    cat_v2["stages"][1]["editions"][0]["name"] = "外研版"
+    cat_v2["stages"][1]["editions"][0]["books"][0].update({"title": "七年级上册·新版", "words": 99, "units": 9})
+    (new_build / "catalog.json").write_text(json.dumps(cat_v2, ensure_ascii=False), encoding="utf-8")
+
+    # 3) 仅子集重发 A(ps-test-3a)
+    publish.main(
+        book_ids=["ps-test-3a"],
+        build_dir=new_build,
+        publish_dir=pub_dir,
+        atlas_media=media_dir,
+        forge_media=tmp_path / "no-forge",
+        index_path=index_path,
+    )
+    after_cat = json.loads((pub_dir / "data/catalog.json").read_text(encoding="utf-8"))
+    after_a_book = json.loads((pub_dir / "data/books/ps-test-3a.json").read_text(encoding="utf-8"))
+    after_b_book = json.loads((pub_dir / "data/books/jh-test-7a.json").read_text(encoding="utf-8"))
+
+    # A 使用新 build 元数据与新正文
+    assert [s["code"] for s in after_cat["stages"]] == ["ps", "jh"]
+    a_meta = after_cat["stages"][0]["editions"][0]["books"][0]
+    assert a_meta["id"] == "ps-test-3a"
+    assert a_meta["title"] == "三年级上册·新版"
+    assert a_meta["words"] == 5
+    assert sum(len(u["words"]) for u in after_a_book["units"]) == 5
+
+    # B 未选中：正文仍为旧书，目录元数据（字数、单元数、书名、版本与学段名）必须与旧出版物完全一致
+    assert after_b_book == init_b_book
+    jh_stage = after_cat["stages"][1]
+    assert jh_stage["name"] == init_cat["stages"][1]["name"]
+    assert jh_stage["editions"][0]["code"] == init_cat["stages"][1]["editions"][0]["code"]
+    assert jh_stage["editions"][0]["name"] == init_cat["stages"][1]["editions"][0]["name"]
+    b_meta = jh_stage["editions"][0]["books"][0]
+    assert b_meta == init_cat["stages"][1]["editions"][0]["books"][0]
+    assert b_meta["words"] == init_b_words
+
+    # 4) 重复子集重发 A 必须幂等
+    m1 = (pub_dir / "manifest.json").read_bytes()
+    publish.main(
+        book_ids=["ps-test-3a"],
+        build_dir=new_build,
+        publish_dir=pub_dir,
+        atlas_media=media_dir,
+        forge_media=tmp_path / "no-forge",
+        index_path=index_path,
+    )
+    assert (pub_dir / "manifest.json").read_bytes() == m1
+
+    # 5) 反向子集重发：仅重发 B（靠后学段 jh），保留 A（靠前学段 ps），学段顺序仍保持 ps 在 jh 之前
+    b_dict_v2 = json.loads((new_build / "books/jh-test-7a.dict.json").read_text(encoding="utf-8"))
+    b_dict_v2["new_b"] = {"id": "new_b", "w": "newb", "src": "ecdict", "m": 0, "senses": []}
+    (new_build / "books/jh-test-7a.dict.json").write_text(json.dumps(b_dict_v2, ensure_ascii=False), encoding="utf-8")
+    publish.main(
+        book_ids=["jh-test-7a"],
+        build_dir=new_build,
+        publish_dir=pub_dir,
+        atlas_media=media_dir,
+        forge_media=tmp_path / "no-forge",
+        index_path=index_path,
+    )
+    rev_cat = json.loads((pub_dir / "data/catalog.json").read_text(encoding="utf-8"))
+    assert [s["code"] for s in rev_cat["stages"]] == ["ps", "jh"]
+    assert rev_cat["stages"][0]["editions"][0]["books"][0]["title"] == "三年级上册·新版"
+    assert rev_cat["stages"][1]["editions"][0]["code"] == "wy"
+    assert rev_cat["stages"][1]["editions"][0]["books"][0]["words"] == 99
