@@ -6,11 +6,10 @@ import { chunkOf } from '../miniprogram/lib/hash'
 import { Book, BookDict, Catalog } from '../miniprogram/lib/types'
 
 const BUILD = join(__dirname, '..', 'pipeline', 'out', 'build')
-const HAS_BUILD = existsSync(join(BUILD, 'catalog.json'))
 const read = <T>(path: string): T => JSON.parse(readFileSync(join(BUILD, path), 'utf8')) as T
 
-describe.skipIf(!HAS_BUILD)('build 产物', () => {
-  const catalog = HAS_BUILD ? read<Catalog>('catalog.json') : ({ version: '', dictChunks: 0, stages: [] } as Catalog)
+describe.skipIf(!existsSync(join(BUILD, 'catalog.json')))('build 产物', () => {
+  const catalog = read<Catalog>('catalog.json')
   const bookIds = catalog.stages.flatMap((s) => s.editions.flatMap((e) => e.books.map((b) => b.id)))
 
   it('目录里的每本书都有书文件和词典文件，词数对得上', () => {

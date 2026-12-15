@@ -49,6 +49,26 @@ def _sample_index() -> dict:
             ["colour", "colour", "n. 颜色；色彩", "/ˈkʌlə/", 0, 0, 31, "v. 给……涂色"],
             ["grace", "grace", "n. 优雅；优美", "/ɡreɪs/", 0, 0, 15, ""],
             ["bill", "bill", "n. 账单", "/bɪl/", 0, 0, 15, "n. 法案"],
+            ["resource", "resource", "n. 资源；财力；人力", "/rɪˈzɔːs/", 0, 0, 15, ""],
+            ["arm", "arm", "n. 手臂", "/ɑːm/", 0, 0, 31, "n. 扶手；臂状部件|v. 武装；提供装备"],
+            ["father", "father", "n. 父亲；爸爸", "/ˈfɑːðə/", 0, 0, 31, ""],
+            ["grandfather", "grandfather", "n. 祖父；外祖父", "/ˈɡrænfɑːðə/", 0, 0, 31, ""],
+            ["grandmother", "grandmother", "n. 祖母；外祖母", "/ˈɡrænmʌðə/", 0, 0, 31, ""],
+            ["mister", "mister", "n. 先生", "/ˈmɪstə/", 0, 0, 15, ""],
+            ["find", "find", "v. 找到；发现", "/faʊnd/", 0, 0, 31, "v. 觉得；认为|n. 发现物"],
+            ["lost", "lost", "adj. 迷路的；丢失的", "/lɒst/", 0, 0, 31, "adj. 困惑的|v. 丢失"],
+            ["her", "her", "pron. 她（宾格）", "/hɜː/", 0, 0, 31, "det. 她的"],
+            ["million", "million", "num. 一百万", "/ˈmɪljən/", 0, 0, 31, ""],
+            ["quality", "quality", "n. 质量；品质", "/ˈkwɒləti/", 0, 0, 31, "n. 特质；品德|adj. 优质的"],
+            ["hint", "hint", "n. 暗示；提示", "/hɪnt/", 0, 0, 15, "v. 暗示|n. 少许"],
+            ["welcome", "welcome", "v. 欢迎；欣然接受", "/ˈwelkəm/", 0, 0, 31, "adj. 受欢迎的|n. 欢迎"],
+            ["contact", "contact", "n. 联系；接触", "/ˈkɒntækt/", 0, 0, 31, "v. 联系；联络"],
+            ["sigh", "sigh", "v. 叹气；叹息", "/saɪ/", 0, 0, 15, "n. 叹气；叹息"],
+            ["harm", "harm", "n. 伤害；损害", "/hɑːm/", 0, 0, 15, "v. 伤害；损害"],
+            ["atlantic", "Atlantic", "n. 大西洋", "/ətˈlæntɪk/", 0, 0, 15, "adj. 大西洋的"],
+            ["graduate", "graduate", "n. 大学毕业生", "/ˈɡrædʒuət/", 0, 0, 15, "v. 毕业；获得学位"],
+            ["base", "base", "n. 底部；基础", "/beɪs/", 0, 0, 15, "n. 基地|v. 以…为依据"],
+            ["distance", "distance", "n. 距离；间距", "/ˈdɪstəns/", 0, 0, 31, "n. 疏远|v. 使疏远；撇清关系"],
         ],
     }
 
@@ -138,6 +158,52 @@ def test_sense_alignment_positive_negative_and_aliases():
     assert atlas_images.resolve_word_image(
         {"id": "tv", "hw": "TV", "kind": "abbr", "senses": []}, entry(None), idx
     )[0] == "television"
+    assert atlas_images.resolve_word_image(
+        {"id": "dad", "hw": "dad", "senses": [{"pos": "n.", "zh": "爸爸"}]}, entry(None), idx
+    )[0] == "father"
+    assert atlas_images.resolve_word_image(
+        {"id": "grandpa", "hw": "grandpa", "senses": [{"pos": "n.", "zh": "（外）祖父；爷爷；外公；姥爷"}]}, entry(None), idx
+    )[0] == "grandfather"
+    assert atlas_images.resolve_word_image(
+        {"id": "grandma", "hw": "grandma", "senses": [{"pos": "n.", "zh": "（外）祖母；奶奶；外婆；姥姥"}]}, entry(None), idx
+    )[0] == "grandmother"
+    assert atlas_images.resolve_word_image(
+        {"id": "mr", "hw": "Mr.", "kind": "abbr", "senses": [{"pos": "", "zh": "（用于男子的姓氏或姓名前）先生"}]}, entry(None), idx
+    )[0] == "mister"
+
+    # 实图核验后的同义与词性转类正例（arm 胳膊=手臂、contact/sigh/harm/Atlantic/graduate、jh find 跨行截断）
+    assert atlas_images.resolve_word_image(
+        {"id": "arm", "hw": "arm", "senses": [{"pos": "", "zh": "胳膊"}]}, entry("arm"), idx
+    )[0] == "arm"
+    assert atlas_images.resolve_word_image(
+        {"id": "contact", "hw": "contact", "senses": [{"pos": "v.", "zh": "联系，联络"}]}, entry("contact"), idx
+    )[0] == "contact"
+    assert atlas_images.resolve_word_image(
+        {"id": "sigh", "hw": "sigh", "senses": [{"pos": "n.", "zh": "叹气，叹息"}]}, entry("sigh"), idx
+    )[0] == "sigh"
+    assert atlas_images.resolve_word_image(
+        {"id": "harm", "hw": "harm", "senses": [{"pos": "v.", "zh": "伤害，损害"}]}, entry("harm"), idx
+    )[0] == "harm"
+    assert atlas_images.resolve_word_image(
+        {"id": "atlantic", "hw": "Atlantic", "senses": [{"pos": "adj.", "zh": "大西洋的"}]}, entry("atlantic"), idx
+    )[0] == "atlantic"
+    assert atlas_images.resolve_word_image(
+        {"id": "graduate", "hw": "graduate", "senses": [{"pos": "v.", "zh": "毕业"}]}, entry("graduate"), idx
+    )[0] == "graduate"
+    assert atlas_images.resolve_word_image(
+        {"id": "find", "hw": "find", "senses": [{"pos": "v.", "zh": "（过去式、过去分词"}]},
+        entry("find"), idx, book_id="jh-pep-7a"
+    )[0] == "find"
+
+    # resource 实图为从水塘取水：外研高一教学资料义退回无图，其他教材自然资源义仍正常配图
+    assert atlas_images.resolve_word_image(
+        {"id": "resource", "hw": "resource", "senses": [{"pos": "n.", "zh": "资料，（教学）资源"}]},
+        entry("resource"), idx, book_id="sh-wy-b1"
+    )[0] is None
+    assert atlas_images.resolve_word_image(
+        {"id": "resource", "hw": "resource", "senses": [{"pos": "n.", "zh": "自然资源；水资源"}]},
+        entry("resource"), idx, book_id="sh-pep-b2"
+    )[0] == "resource"
 
     # 反例：跨义项、人名/姓氏、多词短语、无词光图 -> 保守回退为 None
     blocked_cases = [
@@ -166,6 +232,14 @@ def test_sense_alignment_positive_negative_and_aliases():
         ({"id": "site", "hw": "site", "senses": [{"pos": "n.", "zh": "网站"}]}, entry("site")),
         ({"id": "pencil_box", "hw": "pencil box", "kind": "phrase", "senses": [{"pos": "", "zh": "铅笔盒"}]}, entry(None)),
         ({"id": "crayon", "hw": "crayon", "senses": [{"pos": "", "zh": "蜡笔"}]}, entry(None)),
+        ({"id": "her", "hw": "her", "senses": [{"pos": "pron.", "zh": "她的"}]}, entry("her")),
+        ({"id": "million", "hw": "million", "senses": [{"pos": "num.", "zh": "许多，无数"}]}, entry("million")),
+        ({"id": "quality", "hw": "quality", "senses": [{"pos": "n.", "zh": "素质，品德"}]}, entry("quality")),
+        ({"id": "hint", "hw": "hint", "senses": [{"pos": "n.", "zh": "有益的建议"}]}, entry("hint")),
+        ({"id": "welcome", "hw": "welcome", "senses": [{"pos": "adj.", "zh": "受欢迎的"}]}, entry("welcome")),
+        ({"id": "lost", "hw": "lost", "senses": []}, entry("lost")),
+        ({"id": "base", "hw": "base", "senses": [{"pos": "v.", "zh": "以……为基础"}]}, entry("base")),
+        ({"id": "distance", "hw": "distance", "senses": [{"pos": "v.", "zh": "使与……保持距离， 撇清和……的关系"}]}, entry("distance")),
     ]
     for word, ent in blocked_cases:
         aid, _ = atlas_images.resolve_word_image(word, ent, idx)
@@ -384,10 +458,11 @@ def test_publish_images_only_reconciles_bits_handles_missing_and_preserves_audio
     )
     assert publish.changed(prev_manifest, pub_dir / "manifest.json") == []
 
-    # 放入真实音频后重跑：保留真实音频位与文件，不回退
+    # 放入真实音频后对 ps-test-3a 执行子集发布：保留真实音频，同时不得误删已发布的另一册 jh-test-7a 与其资源
     uk_audio = media_dir / "audio" / "uk" / "ruler.mp3"
     uk_audio.parent.mkdir(parents=True, exist_ok=True)
     uk_audio.write_bytes(b"ID3fake-mp3-audio")
+    cat_before = json.loads((pub_dir / "data/catalog.json").read_text(encoding="utf-8"))
     manifest_audio = publish.main(
         book_ids=["ps-test-3a"],
         build_dir=build_dir,
@@ -400,5 +475,72 @@ def test_publish_images_only_reconciles_bits_handles_missing_and_preserves_audio
     pub_catalog = json.loads((pub_dir / "data/catalog.json").read_text(encoding="utf-8"))
     assert ps_dict_audio["ruler"]["m"] == (1 | 2)
     assert "media/audio/uk/ruler.mp3" in manifest_audio
-    # 子集发布只含 ps-test-3a
-    assert [b["id"] for s in pub_catalog["stages"] for e in s["editions"] for b in e["books"]] == ["ps-test-3a"]
+    # 已存在的他书 jh-test-7a 及其图片均被保留，catalog.version 随内容变化自动刷新
+    assert [b["id"] for s in pub_catalog["stages"] for e in s["editions"] for b in e["books"]] == ["ps-test-3a", "jh-test-7a"]
+    assert (pub_dir / "data/books/jh-test-7a.json").is_file()
+    assert "media/img/watch.webp" in manifest_audio
+    assert pub_catalog["version"] != cat_before["version"]
+
+    # 干净空目录子集发布：只含选中的 ps-test-3a
+    clean_pub = tmp_path / "clean-publish"
+    publish.main(
+        book_ids=["ps-test-3a"],
+        build_dir=build_dir,
+        publish_dir=clean_pub,
+        atlas_media=media_dir,
+        forge_media=tmp_path / "no-forge",
+        index_path=index_path,
+    )
+    clean_catalog = json.loads((clean_pub / "data/catalog.json").read_text(encoding="utf-8"))
+    assert [b["id"] for s in clean_catalog["stages"] for e in s["editions"] for b in e["books"]] == ["ps-test-3a"]
+
+
+def test_publish_version_refreshes_on_image_install_and_stays_idempotent(tmp_path):
+    build_dir, index_path = _build_fixture(tmp_path)
+    media_dir = tmp_path / "media"
+    pub_dir = tmp_path / "publish"
+
+    # 第一次：同一份 build，本地尚无任何图片
+    publish.main(
+        book_ids=["ps-test-3a"],
+        build_dir=build_dir,
+        publish_dir=pub_dir,
+        atlas_media=media_dir,
+        forge_media=tmp_path / "no-forge",
+        index_path=index_path,
+    )
+    v_no_img = json.loads((pub_dir / "data/catalog.json").read_text(encoding="utf-8"))["version"]
+    d_no_img = json.loads((pub_dir / "data/books/ps-test-3a.dict.json").read_text(encoding="utf-8"))
+    assert d_no_img["ruler"]["m"] == 0
+
+    # 第二次：同一份 build，仅装图后再发布 -> version 必须变化以刷新客户端按版本号缓存
+    (media_dir / "img").mkdir(parents=True)
+    (media_dir / "img/ruler.webp").write_bytes(_make_webp_bytes())
+    (media_dir / "img/mother.webp").write_bytes(_make_webp_bytes())
+    publish.main(
+        book_ids=["ps-test-3a"],
+        build_dir=build_dir,
+        publish_dir=pub_dir,
+        atlas_media=media_dir,
+        forge_media=tmp_path / "no-forge",
+        index_path=index_path,
+    )
+    v_with_img = json.loads((pub_dir / "data/catalog.json").read_text(encoding="utf-8"))["version"]
+    d_with_img = json.loads((pub_dir / "data/books/ps-test-3a.dict.json").read_text(encoding="utf-8"))
+    assert d_with_img["ruler"]["m"] == 1
+    assert v_with_img != v_no_img
+
+    # 第三次：无变化再次发布 -> version 与 manifest 完全幂等
+    prev_m = tmp_path / "m2.json"
+    prev_m.write_text((pub_dir / "manifest.json").read_text(encoding="utf-8"), encoding="utf-8")
+    publish.main(
+        book_ids=["ps-test-3a"],
+        build_dir=build_dir,
+        publish_dir=pub_dir,
+        atlas_media=media_dir,
+        forge_media=tmp_path / "no-forge",
+        index_path=index_path,
+    )
+    v_repeat = json.loads((pub_dir / "data/catalog.json").read_text(encoding="utf-8"))["version"]
+    assert v_repeat == v_with_img
+    assert publish.changed(prev_m, pub_dir / "manifest.json") == []

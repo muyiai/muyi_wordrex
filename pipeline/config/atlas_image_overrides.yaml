@@ -1,0 +1,11 @@
+# 依据词光固定版（7791e1a1d）实图核验的极少量词义覆盖配置。
+# 规则按词义/教材生效，不硬编码整册清单或数组下标。
+overrides:
+  - wordId: resource
+    blockWhenGlossMatches: "教学|资料"
+    reason: "词光 resource.webp 实图为从水塘取水（自然水资源），与教学资料义不符；其他教材自然资源义仍正常配图"
+  - wordId: find
+    bookId: jh-pep-7a
+    allowWhenTruncatedGloss: true
+    aid: find
+    reason: "jh-pep-7a Unit 3 词表跨行导致 find 释义仅剩「v. （过去式、过去分词」，实义为找到/发现，与 find.webp（找钥匙）一致"

@@ -1,10 +1,13 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Cache, DataSource } from '../miniprogram/lib/data'
 import { emptyProgress } from '../miniprogram/lib/progress'
 import { buildSession, quizKind, StudySettings, studyWords } from '../miniprogram/lib/session'
+import { Rating, review } from '../miniprogram/lib/srs'
 import { wordImageUrl } from '../miniprogram/lib/text'
 import { Book, BookDict, BookWord, Catalog, Entry } from '../miniprogram/lib/types'
+import { addBookmark, hasBookmark } from '../miniprogram/lib/vocab'
 
 const ROOT = join(__dirname, '..')
 const readPage = (rel: string) => readFileSync(join(ROOT, 'miniprogram', 'pages', rel), 'utf8')
@@ -296,5 +299,73 @@ describe('页面模板契约与真实交互回退', () => {
     expect(aboutWxml).toContain('https://creativecommons.org/licenses/by/4.0/')
     expect(aboutWxml).toContain('https://github.com/designfuchen/word-atlas')
     expect(aboutWxml).toContain('修改说明')
+  })
+
+  it('同 build 先无图、后仅装图再发布：DataSource 凭新 catalog.version 刷新拿到新图且不丢旧收藏与学习卡片，二次无变化命中缓存', async () => {
+    const store = new Map<string, unknown>()
+    const cache: Cache = {
+      read: <T>(k: string) => store.get(k) as T | undefined,
+      write: (k: string, v: unknown) => { store.set(k, JSON.parse(JSON.stringify(v))) },
+    }
+    const now = Date.UTC(2026, 11, 15, 8)
+    const bookmarks = addBookmark([], 'ruler')
+    const progress = { ...emptyProgress(), cards: { ruler: review(undefined, Rating.Good, now - 86_400_000) } }
+
+    // 阶段 1：同一 build 无图发布（m=0）
+    let currentCatalog: Catalog = { ...catalog, version: '202612150932-11111111' }
+    let currentBook: Book = {
+      ...book,
+      id: 'ps-pep-3a',
+      units: [{ name: 'Unit 1', words: [makeWord('ruler', '尺子', { img: '' }), makeWord('mum', '妈妈')] }],
+    }
+    let currentDict: BookDict = {
+      ruler: makeEntry('ruler', { m: 0 }),
+      mum: { id: 'mum', w: 'mum', kind: 'word', senses: [{ pos: 'n.', zh: '妈妈' }], src: 'ecdict' },
+    }
+    const fetches: string[] = []
+    const fetcher = {
+      getJSON: async <T>(url: string): Promise<T> => {
+        fetches.push(url)
+        if (url.endsWith('/catalog.json')) return JSON.parse(JSON.stringify(currentCatalog)) as T
+        if (url.endsWith('/books/ps-pep-3a.json')) return JSON.parse(JSON.stringify(currentBook)) as T
+        if (url.endsWith('/books/ps-pep-3a.dict.json')) return JSON.parse(JSON.stringify(currentDict)) as T
+        throw new Error(`404 ${url}`)
+      },
+    }
+
+    const ds1 = new DataSource('https://local.invalid/data', fetcher, cache)
+    const [b1, d1] = await Promise.all([ds1.book('ps-pep-3a'), ds1.bookDict('ps-pep-3a')])
+    expect(wordImageUrl('https://local.invalid/media', b1.units[0].words[0], d1.ruler)).toBe('')
+    expect(wordImageUrl('https://local.invalid/media', b1.units[0].words[1], d1.mum)).toBe('')
+
+    // 阶段 2：同 build 仅装图并重新 publish -> catalog.version 指纹更新
+    currentCatalog = { ...catalog, version: '202612150932-22222222' }
+    currentBook = {
+      ...book,
+      id: 'ps-pep-3a',
+      units: [{ name: 'Unit 1', words: [makeWord('ruler', '尺子'), makeWord('mum', '妈妈', { img: 'mother' })] }],
+    }
+    currentDict = {
+      ruler: makeEntry('ruler', { m: 1 }),
+      mum: { id: 'mum', w: 'mum', kind: 'word', senses: [{ pos: 'n.', zh: '妈妈' }], src: 'ecdict' },
+    }
+    const ds2 = new DataSource('https://local.invalid/data', fetcher, cache)
+    const [b2, d2] = await Promise.all([ds2.book('ps-pep-3a'), ds2.bookDict('ps-pep-3a')])
+    expect(wordImageUrl('https://local.invalid/media', b2.units[0].words[0], d2.ruler)).toBe(
+      'https://local.invalid/media/img/ruler.webp',
+    )
+    expect(wordImageUrl('https://local.invalid/media', b2.units[0].words[1], d2.mum)).toBe(
+      'https://local.invalid/media/img/mother.webp',
+    )
+    expect(studyWords(b2, d2, 'https://local.invalid/media').every((w) => w.audio === '')).toBe(true)
+    // 旧收藏与 FSRS 卡片完整保留
+    expect(hasBookmark(bookmarks, 'ruler')).toBe(true)
+    expect(progress.cards.ruler.reps).toBe(1)
+
+    // 阶段 3：二次无变化启动（catalog.version 不变）-> 仅拉 catalog，书和词典全部命中缓存
+    const fetchesBefore = fetches.length
+    const ds3 = new DataSource('https://local.invalid/data', fetcher, cache)
+    await Promise.all([ds3.book('ps-pep-3a'), ds3.bookDict('ps-pep-3a')])
+    expect(fetches.slice(fetchesBefore)).toEqual(['https://local.invalid/data/catalog.json'])
   })
 })

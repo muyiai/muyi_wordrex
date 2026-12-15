@@ -14,15 +14,17 @@ import os
 import re
 import threading
 import time
+from functools import lru_cache
 from pathlib import Path
 
 import requests
+import yaml
 from PIL import Image, UnidentifiedImageError
 
 from . import dicts
 from .enrich import ENRICHED, SPELLING
 from .normalize import NAME_RE, NORMALIZED_DIR
-from .paths import BUILD_DIR
+from .paths import BUILD_DIR, CONFIG
 
 ATLAS_REPO = "designfuchen/word-atlas"
 ATLAS_IMAGE_COMMIT = "7791e1a1d03e1bb314d22c4dc33330f94603c7f9"
@@ -33,15 +35,52 @@ ATLAS_IMAGES_INDEX = ATLAS_VENDOR_DIR / "atlas-images-index.json"
 ATLAS_IMAGES_COMMIT_FILE = ATLAS_VENDOR_DIR / "IMAGES_COMMIT"
 ATLAS_CONTENT_LICENSE = ATLAS_VENDOR_DIR / "CONTENT_LICENSE.md"
 ATLAS_MEDIA_DIR = ATLAS_VENDOR_DIR / "media"
+OVERRIDES_CONFIG = CONFIG / "atlas_image_overrides.yaml"
 
-# 确有来源的保守同义/地区拼写/缩写别名（命中后仍须通过词义对齐核验）
+# 确有来源的保守同义/地区拼写/称谓/缩写别名（命中后仍须通过词义对齐核验）
 IMAGE_ALIASES = {
     "gas": ("petrol",),
     "mum": ("mother",),
     "mom": ("mother",),
+    "dad": ("father",),
+    "grandpa": ("grandfather",),
+    "grandma": ("grandmother",),
+    "mr": ("mister",),
     "math": ("maths",),
     "tv": ("television",),
 }
+
+# 常见教材中文释义与词典中文释义的日常同义等价组（均经词光实图核验，避免因措辞差异误伤）
+ZH_SYNONYM_GROUPS = (
+    frozenset({"胳膊", "手臂"}),
+    frozenset({"得到", "获得", "收到"}),
+    frozenset({"美妙", "极好", "出色"}),
+    frozenset({"没趣", "无聊", "乏味", "令人厌倦"}),
+    frozenset({"以后", "之后", "在以后", "在之后"}),
+    frozenset({"在一起", "一起", "和在一起", "与一起"}),
+    frozenset({"特别喜爱", "最喜欢"}),
+    frozenset({"上午", "中午前", "午夜后至中午前"}),
+    frozenset({"探险", "探索"}),
+    frozenset({"从前", "以前"}),
+    frozenset({"迎新", "入学指导", "入职或入学指导"}),
+    frozenset({"城镇中心区", "闹市区", "市中心", "在城镇中心区", "在闹市区", "在市中心"}),
+    frozenset({"古怪", "奇特", "奇怪"}),
+    frozenset({"聊天", "闲谈", "闲聊"}),
+    frozenset({"尊敬", "敬重", "尊重"}),
+    frozenset({"选择", "选项", "可选方案", "可选择的东西"}),
+    frozenset({"不平常", "异常", "不寻常"}),
+    frozenset({"场景", "场面", "景象"}),
+    frozenset({"不好意思", "感到不好意思", "难为情", "羞愧", "内疚"}),
+    frozenset({"惊人", "令人惊叹"}),
+    frozenset({"破坏", "毁掉", "摧毁", "毁灭"}),
+    frozenset({"专注", "专心", "集中注意力"}),
+    frozenset({"百分比", "百分之"}),
+    frozenset({"相遇", "意外的相遇", "邂逅", "偶遇", "遇到"}),
+    frozenset({"打雷", "雷", "雷声"}),
+    frozenset({"下颌", "颌", "颚"}),
+    frozenset({"毕业", "毕业生", "大学毕业生"}),
+    frozenset({"压力", "心理压力"}),
+)
 
 # 单独出现时不足以证明词义一致的中文虚词/高频字
 STOP_CHARS = set("的地得着了过在以于和与及或有是不人一之某很把被使向从到为对用做作来去")
@@ -67,6 +106,14 @@ COMPAT_POS = {
     ("adj", "num"), ("num", "adj"),
     ("int", "adv"), ("adv", "int"),
 }
+
+
+@lru_cache(maxsize=4)
+def load_overrides(path: Path = OVERRIDES_CONFIG) -> tuple[dict, ...]:
+    if not path or not path.is_file():
+        return ()
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return tuple(raw.get("overrides") or ())
 
 
 def is_valid_webp(path: Path) -> bool:
@@ -209,12 +256,20 @@ def _strip_affix(term: str, pos_set: set[str]) -> str:
     t = term.replace("…", "").strip()
     if len(t) > 2 and t.endswith("运动"):
         t = t[:-2]
-    if len(t) > 1 and t.endswith("的"):
+    # 代词/限定词不剥"的"（"她的"≠"她"）
+    if not (pos_set & {"pron", "det"}) and len(t) > 1 and t.endswith("的"):
         t = t[:-1]
     # 仅副词去"地"，避免把"盆地/场地"等名词误剥成"盆/场"
     if "adv" in pos_set and len(t) > 1 and t.endswith("地"):
         t = t[:-1]
     return t
+
+
+def _synonym_match(a: str, b: str) -> bool:
+    for grp in ZH_SYNONYM_GROUPS:
+        if a in grp and b in grp:
+            return True
+    return False
 
 
 def _term_sim(a: str, b: str, pos_set: set[str]) -> float:
@@ -226,6 +281,8 @@ def _term_sim(a: str, b: str, pos_set: set[str]) -> float:
     if not sa or not sb:
         return 0.0
     if sa == sb:
+        return 0.96
+    if _synonym_match(sa, sb):
         return 0.96
     shorter, longer = (sa, sb) if len(sa) <= len(sb) else (sb, sa)
     if len(shorter) >= 2 and shorter in longer:
@@ -248,9 +305,11 @@ def _term_sim(a: str, b: str, pos_set: set[str]) -> float:
     return 0.0
 
 
-def _sense_score(tb_senses: list[dict], wa_pos: set[str], wa_zh: str) -> tuple[float, bool]:
+def _sense_score(tb_senses: list[dict], wa_pos: set[str], wa_zh: str) -> tuple[float, float, bool]:
+    """返回 (带词性权重得分, 纯词义原始得分, 词性是否兼容)。"""
     wa_terms = _expand_zh_terms(wa_zh)
     best = 0.0
+    best_raw = 0.0
     pos_ok_best = False
     for s in tb_senses:
         tb_pos = _norm_pos(s.get("pos", ""))
@@ -260,11 +319,26 @@ def _sense_score(tb_senses: list[dict], wa_pos: set[str], wa_zh: str) -> tuple[f
         p_factor = 1.0 if p_ok else 0.45
         for tt in tb_terms:
             for wt in wa_terms:
-                sim = _term_sim(tt, wt, pos_union) * p_factor
+                raw = _term_sim(tt, wt, pos_union)
+                if raw > best_raw:
+                    best_raw = raw
+                sim = raw * p_factor
                 if sim > best:
                     best = sim
                     pos_ok_best = p_ok
-    return best, pos_ok_best
+    return best, best_raw, pos_ok_best
+
+
+def _same_concept_as_primary(p_pos: set[str], p_zh: str, s_pos: set[str], s_zh: str) -> bool:
+    """词光次义与首义表达同一核心概念（仅词性转类或精确同义，如 n./v. 伤害、n./adj. 大西洋）时，不视为互斥歧义。"""
+    p_terms = _expand_zh_terms(p_zh)
+    s_terms = _expand_zh_terms(s_zh)
+    pos_union = p_pos | s_pos
+    for pt in p_terms:
+        for st in s_terms:
+            if _term_sim(pt, st, pos_union) >= 0.96:
+                return True
+    return False
 
 
 def is_person_name(word: dict) -> bool:
@@ -278,7 +352,7 @@ def is_person_name(word: dict) -> bool:
 
 
 def matches_primary_sense(word: dict, row: list) -> tuple[bool, str]:
-    """判断课本词条的当前含义是否与词光插画所绘首义一致；歧义或指向次义时返回 False。"""
+    """判断课本词条的当前含义是否与词光插画所绘首义一致；歧义或指向互斥次义时返回 False。"""
     if not (row[6] & 1):
         return False, "no-img-bit"
     if is_person_name(word):
@@ -291,12 +365,24 @@ def matches_primary_sense(word: dict, row: list) -> tuple[bool, str]:
         if not secs:
             return True, "empty-tb-single"
         return False, "empty-tb-ambiguous"
-    p_score, p_pos_ok = _sense_score(tb_senses, p_pos, p_zh)
-    s_score = max((_sense_score(tb_senses, sp, sz)[0] for sp, sz in secs), default=0.0)
-    if s_score > p_score or (s_score >= 0.85 and p_score < 0.85):
-        return False, f"secondary-sense({p_score:.2f}<{s_score:.2f})"
+
+    p_score, p_raw, p_pos_ok = _sense_score(tb_senses, p_pos, p_zh)
+    competing_sec_score = max(
+        (
+            _sense_score(tb_senses, sp, sz)[0]
+            for sp, sz in secs
+            if not _same_concept_as_primary(p_pos, p_zh, sp, sz)
+        ),
+        default=0.0,
+    )
+    effective_p = p_score if p_pos_ok else (p_raw if p_raw >= 0.96 else p_score)
+    if competing_sec_score > effective_p + 0.05 or (competing_sec_score >= 0.85 and effective_p < 0.85):
+        return False, f"secondary-sense({effective_p:.2f}<{competing_sec_score:.2f})"
     if p_score >= 0.65 and p_pos_ok:
         return True, f"primary-match({p_score:.2f})"
+    # 词性转类但中文核心义精确一致（如 contact v./n. 联系、sigh n./v. 叹气、Atlantic adj./n. 大西洋、graduate v./n. 毕业）
+    if not p_pos_ok and p_raw >= 0.96:
+        return True, f"pos-conversion-match({p_raw:.2f})"
     return False, f"primary-mismatch({p_score:.2f},pos={p_pos_ok})"
 
 
@@ -313,7 +399,37 @@ def _spelling_candidates(hw: str, atlas_index: dict[str, list]) -> list[str]:
     return out
 
 
-def resolve_word_image(word: dict, entry: dict | None, atlas_index: dict[str, list]) -> tuple[str | None, str]:
+def _check_overrides(word: dict, book_id: str | None, atlas_index: dict[str, list], overrides: tuple[dict, ...]):
+    """检查 atlas_image_overrides.yaml 中按词义/教材生效的少量人工实图核验覆盖。"""
+    wid = word.get("id")
+    tb_senses = word.get("senses") or []
+    full_zh = "；".join((s.get("zh") or "") for s in tb_senses)
+    for rule in overrides:
+        if rule.get("wordId") != wid:
+            continue
+        if rule.get("bookId") and rule.get("bookId") != book_id:
+            continue
+        pattern = rule.get("blockWhenGlossMatches")
+        if pattern and re.search(pattern, full_zh):
+            return ("block", None, f"override-block({wid})")
+        if rule.get("allowWhenTruncatedGloss"):
+            # 仅当课本原始释义存在未闭合括号导致清洗后为空时放行（如 find 跨行截断），不放宽其他词条
+            cleaned = [t for s in tb_senses for t in _expand_zh_terms(s.get("zh", ""))]
+            if not cleaned and any(("（" in (s.get("zh") or "") and "）" not in (s.get("zh") or "")) for s in tb_senses):
+                aid = rule.get("aid") or wid
+                row = atlas_index.get(aid)
+                if row and (row[6] & 1):
+                    return ("allow", aid, f"override-truncated({aid})")
+    return None
+
+
+def resolve_word_image(
+    word: dict,
+    entry: dict | None,
+    atlas_index: dict[str, list],
+    book_id: str | None = None,
+    overrides: tuple[dict, ...] | None = None,
+) -> tuple[str | None, str]:
     """为一个具体课本单元词条解析应展示的插画 aid（或 None 表示回退不配图）。"""
     if is_person_name(word):
         return None, "name"
@@ -329,6 +445,12 @@ def resolve_word_image(word: dict, entry: dict | None, atlas_index: dict[str, li
         if entry and entry.get("aid") and ((entry.get("m") or 0) & 1):
             return entry["aid"], "fallback-no-index"
         return None, "no-index"
+
+    rules = load_overrides() if overrides is None else overrides
+    override_hit = _check_overrides(word, book_id, atlas_index, rules)
+    if override_hit is not None:
+        action, aid, reason = override_hit
+        return (aid, reason) if action == "allow" else (None, reason)
 
     # 1. 先核验词典条目已关联的词光 aid（或拼写变体）
     direct_candidates = []
@@ -346,8 +468,8 @@ def resolve_word_image(word: dict, entry: dict | None, atlas_index: dict[str, li
             return cand, reason
         last_reason = reason
 
-    # 2. 保守别名回退（如 gas[汽油]->petrol、mum/mom->mother、math->maths、TV->television）
-    hw_key = re.sub(r"\s+", " ", (word.get("hw") or "").strip()).lower()
+    # 2. 保守别名回退（如 gas[汽油]->petrol、mum/mom->mother、dad->father、grandpa/grandma、Mr.->mister、math->maths、TV->television）
+    hw_key = re.sub(r"\s+", " ", (word.get("hw") or "").strip()).lower().rstrip(".")
     if word.get("kind") != "phrase" and hw_key in IMAGE_ALIASES:
         tb_terms = [t for s in (word.get("senses") or []) for t in _expand_zh_terms(s.get("zh", ""))]
         for alt in IMAGE_ALIASES[hw_key]:
@@ -363,7 +485,7 @@ def resolve_word_image(word: dict, entry: dict | None, atlas_index: dict[str, li
     return None, last_reason
 
 
-def plan_book_images(book: dict, book_dict: dict, atlas_index: dict[str, list]) -> dict:
+def plan_book_images(book: dict, book_dict: dict, atlas_index: dict[str, list], overrides=None) -> dict:
     """计算一册书每个单元词条的插画对齐方案与统计口径。"""
     occurrences = []
     matched = 0
@@ -372,11 +494,12 @@ def plan_book_images(book: dict, book_dict: dict, atlas_index: dict[str, list]) 
     blocked = 0
     no_aid = 0
     aids = set()
+    book_id = book.get("id")
 
     for unit in book.get("units", []):
         for word in unit.get("words", []):
             entry = book_dict.get(word["id"])
-            aid, reason = resolve_word_image(word, entry, atlas_index)
+            aid, reason = resolve_word_image(word, entry, atlas_index, book_id=book_id, overrides=overrides)
             occurrences.append({
                 "unit": unit["name"],
                 "id": word["id"],
@@ -397,7 +520,7 @@ def plan_book_images(book: dict, book_dict: dict, atlas_index: dict[str, list]) 
                 no_aid += 1
 
     return {
-        "bookId": book["id"],
+        "bookId": book_id,
         "totalOccurrences": len(occurrences),
         "uniqueWords": len({o["id"] for o in occurrences}),
         "matchedOccurrences": matched,
