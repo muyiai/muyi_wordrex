@@ -1,0 +1,77 @@
+<view wx:if="{{state === 'loading'}}" class="state">加载中…</view>
+
+<view wx:elif="{{state === 'noBook'}}" class="state">
+  <view class="empty-title">还没有选教材</view>
+  <view class="muted">先选择教材，再在单元或单词页收藏生词</view>
+  <button class="btn empty-btn" bindtap="chooseBook">选择教材</button>
+</view>
+
+<view wx:elif="{{state === 'error'}}" class="state">
+  <view>数据加载失败</view>
+  <view class="muted error">{{error}}</view>
+  <button class="btn-plain" bindtap="retry">重试</button>
+</view>
+
+<block wx:else>
+  <view wx:if="{{totalSaved > 0}}" class="toolbar">
+    <view class="filters">
+      <view
+        wx:for="{{tabs}}"
+        wx:key="key"
+        class="filter {{filter === item.key ? 'on' : ''}}"
+        data-filter="{{item.key}}"
+        bindtap="selectFilter"
+      >{{item.label}} {{item.count}}</view>
+    </view>
+  </view>
+
+  <view class="container">
+    <view wx:if="{{totalSaved === 0}}" class="card empty-card">
+      <view class="empty-title">还没有收藏生词</view>
+      <view class="muted">在单元词表、单词详情或练习页点「☆」即可加入生词本</view>
+      <view wx:if="{{otherBookCount > 0}}" class="muted other-hint">另有 {{otherBookCount}} 个收藏词在其他教材中，切换教材后仍可查看</view>
+      <button class="btn-plain empty-btn" bindtap="goHome">返回首页</button>
+    </view>
+
+    <block wx:else>
+      <view wx:if="{{primaryAction || secondaryAction}}" class="actions">
+        <button wx:if="{{primaryAction}}" class="btn action-btn" data-filter="{{primaryAction.filter}}" bindtap="startPractice">
+          {{primaryAction.label}}
+        </button>
+        <button wx:if="{{secondaryAction}}" class="btn-plain action-btn" data-filter="{{secondaryAction.filter}}" bindtap="startPractice">
+          {{secondaryAction.label}}
+        </button>
+      </view>
+
+      <view wx:if="{{words.length === 0}}" class="card empty-card">
+        <view class="empty-title">{{filter === 'due' ? '待复习生词已清空' : '当前分组下没有生词'}}</view>
+        <view class="muted">本教材共收藏 {{totalSaved}} 个生词，可切换分组继续查看或巩固</view>
+        <button class="btn-plain empty-btn" bindtap="showAll">查看全部收藏</button>
+      </view>
+
+      <view wx:else class="card list">
+        <view
+          wx:for="{{words}}"
+          wx:key="id"
+          class="word"
+          data-unit="{{item.unitIndex}}"
+          data-index="{{item.wordIndex}}"
+          bindtap="openWord"
+        >
+          <view class="row">
+            <view class="head">
+              <text class="hw {{item.req ? '' : 'optional'}}">{{item.hw}}</text>
+              <text wx:if="{{item.ipa}}" class="ipa">{{item.ipa}}</text>
+              <text class="status status-{{item.status}}">{{item.statusLabel}}</text>
+            </view>
+            <view class="star on" data-id="{{item.id}}" catchtap="removeWord">★</view>
+          </view>
+          <view class="meaning">{{item.meaning || '（暂无释义）'}}</view>
+          <view class="muted unit-tag">{{item.unitName}}</view>
+        </view>
+      </view>
+
+      <view wx:if="{{otherBookCount > 0}}" class="muted other-footer">另有 {{otherBookCount}} 个收藏词在其他教材中</view>
+    </block>
+  </view>
+</block>

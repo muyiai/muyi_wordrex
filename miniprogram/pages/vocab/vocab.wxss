@@ -1,0 +1,158 @@
+.toolbar {
+  padding: 16rpx 24rpx;
+  background: var(--card);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.filter {
+  font-size: 24rpx;
+  padding: 8rpx 20rpx;
+  border-radius: 999rpx;
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.filter.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.actions {
+  margin-bottom: 24rpx;
+}
+
+.action-btn {
+  margin-bottom: 16rpx;
+}
+
+.action-btn:last-child {
+  margin-bottom: 0;
+}
+
+.list {
+  padding-top: 8rpx;
+  padding-bottom: 8rpx;
+}
+
+.word {
+  padding: 22rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.word:last-child {
+  border-bottom: none;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  flex: 1;
+  padding-right: 16rpx;
+}
+
+.head .hw {
+  font-size: 34rpx;
+  font-weight: 600;
+  margin-right: 12rpx;
+}
+
+.head .hw.optional {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.head .ipa {
+  font-size: 24rpx;
+  margin-right: 12rpx;
+}
+
+.status {
+  display: inline-block;
+  font-size: 22rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+}
+
+.status-due {
+  background: #fff4ed;
+  color: var(--warn);
+}
+
+.status-unseen {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.status-learning {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.status-mastered {
+  background: #ecfdf3;
+  color: #166534;
+}
+
+.star {
+  font-size: 38rpx;
+  line-height: 1;
+  padding: 8rpx 12rpx;
+  color: var(--muted);
+}
+
+.star.on {
+  color: #d97706;
+}
+
+.meaning {
+  font-size: 26rpx;
+  margin-top: 6rpx;
+  color: #4e5562;
+}
+
+.unit-tag {
+  font-size: 22rpx;
+  margin-top: 4rpx;
+}
+
+.empty-card {
+  text-align: center;
+  padding: 64rpx 32rpx;
+}
+
+.empty-title {
+  font-size: 34rpx;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 12rpx;
+}
+
+.empty-btn {
+  margin-top: 32rpx;
+  width: 60%;
+}
+
+.other-hint {
+  margin-top: 12rpx;
+}
+
+.other-footer {
+  text-align: center;
+  margin-top: 16rpx;
+}
+
+.error {
+  margin: 16rpx 0 40rpx;
+  word-break: break-all;
+}

@@ -1,7 +1,10 @@
 import { MEDIA_BASE } from '../../config'
+import { loadProgress } from '../../lib/progress-store'
 import { source } from '../../lib/source'
 import { collocations, examplesFor, mediaUrl, phonetics, sensesText, tagNames } from '../../lib/text'
 import { Example, Sense } from '../../lib/types'
+import { hasBookmark, STATUS_LABELS, wordStatus, WordStatus } from '../../lib/vocab'
+import { loadBookmarks, toggleSavedWord } from '../../lib/vocab-store'
 
 let audio: WechatMiniprogram.InnerAudioContext | undefined
 
@@ -13,6 +16,10 @@ Page({
     unitIndex: 0,
     index: 0,
     count: 0,
+    wordId: '',
+    saved: false,
+    status: '' as WordStatus | '',
+    statusLabel: '',
     hw: '',
     uk: '',
     us: '',
@@ -37,8 +44,26 @@ Page({
     this.load()
   },
 
+  onShow() {
+    if (this.data.state === 'ready' && this.data.wordId) {
+      this.refreshMeta(this.data.wordId)
+    }
+  },
+
   onUnload() {
     audio?.stop()
+  },
+
+  refreshMeta(wordId: string) {
+    const saved = hasBookmark(loadBookmarks(), wordId)
+    const cards = loadProgress().cards
+    const card = Object.prototype.hasOwnProperty.call(cards, wordId) ? cards[wordId] : undefined
+    const status = card ? wordStatus(card, Date.now()) : ''
+    this.setData({
+      saved,
+      status,
+      statusLabel: status ? STATUS_LABELS[status] : '',
+    })
   },
 
   async load() {
@@ -53,6 +78,7 @@ Page({
       this.setData({
         state: 'ready',
         count: unit.words.length,
+        wordId: word.id,
         hw: word.hw,
         uk,
         us,
@@ -71,9 +97,16 @@ Page({
         tip: entry?.tip || '',
         lemma: entry?.lemma || '',
       })
+      this.refreshMeta(word.id)
     } catch (err) {
       this.setData({ state: 'error', error: (err as Error).message })
     }
+  },
+
+  toggleBookmark() {
+    if (!this.data.wordId) return
+    const { saved } = toggleSavedWord(this.data.wordId)
+    this.setData({ saved })
   },
 
   play(e: WechatMiniprogram.TouchEvent) {

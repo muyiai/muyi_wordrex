@@ -1,14 +1,22 @@
+import { MEDIA_BASE } from '../../config'
 import { syncProgress } from '../../lib/cloud-sync'
 import { Progress, QuizKind, Session, Step } from '../../lib/progress'
 import { loadProgress, saveProgress } from '../../lib/progress-store'
-import { advance, answer, buildSession, gradeFor, sessionStats, StudyWord } from '../../lib/session'
+import {
+  advance, allStudyWords, answer, buildSession, buildWordSetSession, gradeFor, sessionStats, StudyWord,
+} from '../../lib/session'
+import { source } from '../../lib/source'
 import { getSettings } from '../../lib/store'
 import { loadStudyWords, studySettings } from '../../lib/study'
+import { filterVocab, hasBookmark, parseVocabFilter, VocabFilter, vocabSummary } from '../../lib/vocab'
+import { loadBookmarks, toggleSavedWord } from '../../lib/vocab-store'
 
 // 词表和进度放在模块里，不进 data（data 只放当前这一题要显示的）
 let words: StudyWord[] = []
 let byId = new Map<string, StudyWord>()
 let progress: Progress
+let scopedMode = false
+let preservedSession: Session | null = null
 let stepStart = 0
 let audio: WechatMiniprogram.InnerAudioContext | undefined
 
@@ -22,12 +30,28 @@ const KIND_TITLES: Record<QuizKind | 'intro', string> = {
   intro: '新词', meaning: '选出意思', cloze: '选词填空', listen: '听音选词', spell: '拼写',
 }
 
+const SCOPE_TITLES: Record<VocabFilter, string> = {
+  all: '生词本练习',
+  due: '复习生词',
+  unseen: '学习生词',
+  learning: '巩固生词',
+  mastered: '自测生词',
+}
+
+function persistProgress(): void {
+  saveProgress(scopedMode ? { ...progress, session: preservedSession } : progress)
+}
+
 Page({
   data: {
     state: 'loading' as 'loading' | 'empty' | 'step' | 'done' | 'error',
     error: '',
+    emptyTitle: '今天没有要学的了 🎉',
+    emptySub: '没有到期要复习的词，新词也学够了今天的量',
     index: 0,
     total: 0,
+    wordId: '',
+    saved: false,
     kind: 'intro' as QuizKind | 'intro',
     kindTitle: '',
     retry: false,
@@ -48,6 +72,42 @@ Page({
 
   async onLoad(query: Record<string, string | undefined>) {
     const settings = getSettings()
+    scopedMode = query.scope === 'bookmarks'
+    preservedSession = null
+    if (!settings.bookId) {
+      this.setData({ state: 'empty', emptyTitle: '还没有选教材', emptySub: '请先回到首页选择教材' })
+      return
+    }
+    if (scopedMode) {
+      const filter = parseVocabFilter(query.filter) || 'all'
+      wx.setNavigationBarTitle({ title: SCOPE_TITLES[filter] })
+      try {
+        const [book, dict] = await Promise.all([source.book(settings.bookId), source.bookDict(settings.bookId)])
+        words = allStudyWords(book, dict, MEDIA_BASE)
+        byId = new Map(words.map((w) => [w.id, w]))
+        progress = loadProgress()
+        preservedSession = progress.session
+        const now = Date.now()
+        const summary = vocabSummary(book, dict, loadBookmarks(), progress, now)
+        const targetIds = filterVocab(summary.items, filter).map((item) => item.id)
+        const session = buildWordSetSession(words, targetIds, settings.bookId, progress, studySettings(settings), now)
+        progress = { ...progress, session }
+      } catch (err) {
+        this.setData({ state: 'error', error: (err as Error).message })
+        return
+      }
+      if (!(progress.session as Session).steps.length) {
+        this.setData({
+          state: 'empty',
+          emptyTitle: filter === 'due' ? '收藏生词都复习完了 🎉' : '没有可练习的收藏生词',
+          emptySub: filter === 'due' ? '当前教材没有到期的收藏生词' : '先去单元或单词页点「☆」收藏生词吧',
+        })
+        return
+      }
+      this.show()
+      return
+    }
+
     try {
       words = await loadStudyWords(settings.bookId)
       byId = new Map(words.map((w) => [w.id, w]))
@@ -62,10 +122,14 @@ Page({
       const now = Date.now()
       const opts = { unit: query.unit !== undefined ? Number(query.unit) : undefined, reviewOnly: !!query.review }
       progress = { ...progress, session: buildSession(words, settings.bookId, progress, studySettings(settings), now, opts) }
-      saveProgress(progress)
+      persistProgress()
     }
     if (!(progress.session as Session).steps.length) {
-      this.setData({ state: 'empty' })
+      this.setData({
+        state: 'empty',
+        emptyTitle: '今天没有要学的了 🎉',
+        emptySub: '没有到期要复习的词，新词也学够了今天的量',
+      })
       return
     }
     this.show()
@@ -87,7 +151,7 @@ Page({
     const w = byId.get(step.id)
     if (!w) {
       progress = advance(progress, 0, Date.now()) // 书的数据更新后这个词没了：跳过
-      saveProgress(progress)
+      persistProgress()
       this.show()
       return
     }
@@ -102,6 +166,8 @@ Page({
       state: 'step',
       index: s.index,
       total: s.steps.length,
+      wordId: w.id,
+      saved: hasBookmark(loadBookmarks(), w.id),
       kind: step.kind,
       kindTitle: KIND_TITLES[step.kind],
       retry: step.kind !== 'intro' && !!step.retry,
@@ -120,6 +186,12 @@ Page({
     })
     if (s.pending) this.reveal(s.pending.correct, s.pending.value)
     else if (step.kind === 'listen' || (step.kind === 'meaning' && w.audio)) this.play()
+  },
+
+  toggleBookmark() {
+    if (!this.data.wordId) return
+    const { saved } = toggleSavedWord(this.data.wordId)
+    this.setData({ saved })
   },
 
   play() {
@@ -166,7 +238,7 @@ Page({
     if (step.kind === 'intro') return
     const grade = gradeFor(step.kind, correct, Date.now() - stepStart, hinted)
     progress = answer(progress, words, step, correct, grade, value, Date.now())
-    saveProgress(progress)
+    persistProgress()
     this.reveal(correct, value)
   },
 
@@ -184,7 +256,7 @@ Page({
 
   next() {
     progress = advance(progress, (Date.now() - stepStart) / 1000, Date.now())
-    saveProgress(progress)
+    persistProgress()
     this.show()
   },
 

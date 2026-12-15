@@ -7,8 +7,8 @@
 </view>
 
 <view wx:elif="{{state === 'empty'}}" class="state">
-  <view class="big">今天没有要学的了 🎉</view>
-  <view class="muted">没有到期要复习的词，新词也学够了今天的量</view>
+  <view class="big">{{emptyTitle}}</view>
+  <view class="muted">{{emptySub}}</view>
   <button class="btn-plain back" bindtap="goHome">返回</button>
 </view>
 
@@ -25,7 +25,10 @@
   <view class="progress-bar"><view class="progress-fill" style="width: {{(index + 1) / total * 100}}%"></view></view>
   <view class="row top">
     <view class="muted">{{kindTitle}}<text wx:if="{{retry}}">（再练一次）</text></view>
-    <view class="muted">{{index + 1}} / {{total}}</view>
+    <view class="top-right">
+      <view class="fav-chip {{saved ? 'on' : ''}}" bindtap="toggleBookmark">{{saved ? '★ 已收藏' : '☆ 收藏'}}</view>
+      <view class="muted">{{index + 1}} / {{total}}</view>
+    </view>
   </view>
 
   <!-- 新词：先认识 -->

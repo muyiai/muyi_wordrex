@@ -43,6 +43,21 @@
       </view>
     </view>
 
+    <view class="card vocab" bindtap="openVocab">
+      <view class="row">
+        <view class="vocab-info">
+          <view class="vocab-title">生词本</view>
+          <view wx:if="{{vocab.total === 0 && vocab.other > 0}}" class="muted">本书暂无收藏（其他教材有 {{vocab.other}} 个）</view>
+          <view wx:elif="{{vocab.total === 0}}" class="muted">在单元或单词页点 ☆ 收藏生词</view>
+          <view wx:elif="{{vocab.due > 0}}" class="muted">已收藏 {{vocab.total}} 个 · <text class="due-text">待复习 {{vocab.due}} 个</text></view>
+          <view wx:elif="{{vocab.unseen > 0}}" class="muted">已收藏 {{vocab.total}} 个 · 未学 {{vocab.unseen}} 个</view>
+          <view wx:else class="muted">已收藏 {{vocab.total}} 个 · 暂无待复习</view>
+        </view>
+        <button wx:if="{{vocab.due > 0}}" class="btn go" size="mini" catchtap="reviewVocab">去复习</button>
+        <view wx:else class="muted">查看 ›</view>
+      </view>
+    </view>
+
     <view class="section-title">单元</view>
     <view class="card units">
       <view wx:for="{{units}}" wx:key="name" class="unit row" data-index="{{index}}" bindtap="openUnit">

@@ -78,3 +78,18 @@
   font-size: 40rpx;
   font-weight: 600;
 }
+
+.vocab-info {
+  flex: 1;
+  padding-right: 16rpx;
+}
+
+.vocab-title {
+  font-size: 32rpx;
+  font-weight: 600;
+}
+
+.due-text {
+  color: var(--warn);
+  font-weight: 500;
+}

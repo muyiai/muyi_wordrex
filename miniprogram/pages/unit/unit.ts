@@ -1,8 +1,10 @@
 import { source } from '../../lib/source'
 import { getSettings, updateSettings } from '../../lib/store'
 import { phonetics, shortMeaning } from '../../lib/text'
+import { loadBookmarks, toggleSavedWord } from '../../lib/vocab-store'
 
 interface WordRow {
+  id: string
   index: number // 在单元里的位置（详情页上一个/下一个用）
   hw: string
   ipa: string
@@ -10,6 +12,7 @@ interface WordRow {
   req: boolean
   core: boolean
   isNew: boolean
+  saved: boolean
 }
 
 Page({
@@ -28,8 +31,19 @@ Page({
 
   onLoad(query: Record<string, string | undefined>) {
     const { hideMeaning, reqOnly } = getSettings()
-    this.setData({ bookId: query.book || '', unitIndex: Number(query.u || 0), hideMeaning, reqOnly })
+    this.setData({
+      bookId: query.book || '',
+      unitIndex: Number(query.u || 0),
+      hideMeaning,
+      reqOnly,
+    })
     this.load()
+  },
+
+  onShow() {
+    if (this.data.state === 'ready') {
+      this.syncSaved(loadBookmarks())
+    }
   },
 
   async load() {
@@ -37,8 +51,10 @@ Page({
     try {
       const [book, dict] = await Promise.all([source.book(this.data.bookId), source.bookDict(this.data.bookId)])
       const unit = book.units[this.data.unitIndex]
+      const savedSet = new Set(loadBookmarks())
       wx.setNavigationBarTitle({ title: unit.name })
       const all = unit.words.map((w, index) => ({
+        id: w.id,
         index,
         hw: w.hw,
         ipa: phonetics(w, dict[w.id]).uk,
@@ -46,12 +62,20 @@ Page({
         req: w.req,
         core: !!w.core,
         isNew: !!w.new,
+        saved: savedSet.has(w.id),
       }))
       this.setData({ state: 'ready', unitName: unit.name, all })
       this.applyFilter()
     } catch (err) {
       this.setData({ state: 'error', error: (err as Error).message })
     }
+  },
+
+  syncSaved(bookmarks: readonly string[]) {
+    const savedSet = new Set(bookmarks)
+    const all = this.data.all.map((w) => ({ ...w, saved: savedSet.has(w.id) }))
+    this.setData({ all })
+    this.applyFilter()
   },
 
   applyFilter() {
@@ -70,6 +94,13 @@ Page({
     updateSettings({ reqOnly })
     this.setData({ reqOnly })
     this.applyFilter()
+  },
+
+  toggleBookmark(e: WechatMiniprogram.TouchEvent) {
+    const id = e.currentTarget.dataset.id as string
+    if (!id) return
+    const { bookmarks } = toggleSavedWord(id)
+    this.syncSaved(bookmarks)
   },
 
   reveal(e: WechatMiniprogram.TouchEvent) {

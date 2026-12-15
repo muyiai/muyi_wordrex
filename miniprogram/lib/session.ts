@@ -62,6 +62,32 @@ export function clozeOf(hw: string, sentence: string): { before: string; after: 
   return { before: sentence.slice(0, m.index), after: sentence.slice(m.index + m[0].length) }
 }
 
+function makeStudyWord(
+  w: Book['units'][number]['words'][number],
+  dict: BookDict,
+  stage: StageCode,
+  unit: number,
+  order: number,
+  mediaBase: string,
+): StudyWord {
+  const entry = dict[w.id]
+  const example = entry ? examplesFor(entry, stage)[0] : undefined
+  return {
+    id: w.id,
+    hw: w.hw,
+    ipa: phonetics(w, entry).uk,
+    meaning: shortMeaning(w, entry),
+    pos: (w.senses[0] && w.senses[0].pos) || (entry && entry.senses[0] ? entry.senses[0].pos : ''),
+    unit,
+    order,
+    isPhrase: /\s/.test(w.hw.trim()),
+    example,
+    cloze: example ? clozeOf(w.hw, example.en) : undefined,
+    image: mediaUrl(mediaBase, 'img', entry),
+    audio: mediaUrl(mediaBase, 'uk', entry),
+  }
+}
+
 export function studyWords(book: Book, dict: BookDict, mediaBase: string): StudyWord[] {
   const out: StudyWord[] = []
   const seen = new Set<string>()
@@ -69,22 +95,26 @@ export function studyWords(book: Book, dict: BookDict, mediaBase: string): Study
     for (const w of unit.words) {
       if (!w.req || seen.has(w.id)) continue
       seen.add(w.id)
-      const entry = dict[w.id]
-      const example = entry ? examplesFor(entry, book.stage as StageCode)[0] : undefined
-      out.push({
-        id: w.id,
-        hw: w.hw,
-        ipa: phonetics(w, entry).uk,
-        meaning: shortMeaning(w, entry),
-        pos: (w.senses[0] && w.senses[0].pos) || (entry && entry.senses[0] ? entry.senses[0].pos : ''),
-        unit: u,
-        order: out.length,
-        isPhrase: /\s/.test(w.hw.trim()),
-        example,
-        cloze: example ? clozeOf(w.hw, example.en) : undefined,
-        image: mediaUrl(mediaBase, 'img', entry),
-        audio: mediaUrl(mediaBase, 'uk', entry),
-      })
+      out.push(makeStudyWord(w, dict, book.stage as StageCode, u, out.length, mediaBase))
+    }
+  })
+  return out
+}
+
+/** 一本书里的全部词（含拓展/非 req 词），按 wordId 去重，供收藏生词定向练习与干扰项池使用。 */
+export function allStudyWords(book: Book, dict: BookDict, mediaBase: string): StudyWord[] {
+  const out: StudyWord[] = []
+  const indexById = new Map<string, { idx: number; req: boolean }>()
+  book.units.forEach((unit, u) => {
+    for (const w of unit.words) {
+      const existing = indexById.get(w.id)
+      if (!existing) {
+        indexById.set(w.id, { idx: out.length, req: w.req })
+        out.push(makeStudyWord(w, dict, book.stage as StageCode, u, out.length, mediaBase))
+      } else if (!existing.req && w.req) {
+        existing.req = true
+        out[existing.idx] = makeStudyWord(w, dict, book.stage as StageCode, u, existing.idx, mediaBase)
+      }
     }
   })
   return out
@@ -172,12 +202,15 @@ export function distractors(words: StudyWord[], target: StudyWord, kind: QuizKin
   return shuffle([target.id, ...picks], seed)
 }
 
-export function buildSession(words: StudyWord[], bookId: string, p: Progress, s: StudySettings, now: number,
-  opts: { unit?: number; reviewOnly?: boolean } = {}): Session {
-  const byId = new Map(words.map((w) => [w.id, w]))
-  const plan = todayPlan(words, p, s, now)
-  const reviewIds = plan.due.slice(0, 120)
-  const newIds = opts.reviewOnly ? [] : opts.unit !== undefined ? nextNew(words, p, Math.max(5, s.dailyNew), opts.unit) : plan.fresh
+function assembleSteps(
+  words: StudyWord[],
+  byId: Map<string, StudyWord>,
+  reviewIds: string[],
+  newIds: string[],
+  p: Progress,
+  s: StudySettings,
+  now: number,
+): Step[] {
   const steps: Step[] = []
   const quiz = (id: string, salt: number): Step => {
     const w = byId.get(id) as StudyWord
@@ -191,6 +224,52 @@ export function buildSession(words: StudyWord[], bookId: string, p: Progress, s:
     group.forEach((id) => steps.push({ id, kind: 'intro' }))
     shuffle(group, now + g).forEach((id, i) => steps.push(quiz(id, 1000 + g + i)))
   }
+  return steps
+}
+
+export function buildSession(words: StudyWord[], bookId: string, p: Progress, s: StudySettings, now: number,
+  opts: { unit?: number; reviewOnly?: boolean } = {}): Session {
+  const byId = new Map(words.map((w) => [w.id, w]))
+  const plan = todayPlan(words, p, s, now)
+  const reviewIds = plan.due.slice(0, 120)
+  const newIds = opts.reviewOnly ? [] : opts.unit !== undefined ? nextNew(words, p, Math.max(5, s.dailyNew), opts.unit) : plan.fresh
+  const steps = assembleSteps(words, byId, reviewIds, newIds, p, s, now)
+  return { id: `s${now}`, bookId, started: now, steps, index: 0, graded: {}, newIds, reviewIds }
+}
+
+/** 按指定词集合（例如收藏生词或其待复习子集）建一轮定向练习，干扰项仍从整本书词池里取。 */
+export function buildWordSetSession(
+  pool: StudyWord[],
+  targetIds: readonly string[],
+  bookId: string,
+  p: Progress,
+  s: StudySettings,
+  now: number,
+): Session {
+  const byId = new Map(pool.map((w) => [w.id, w]))
+  const unique: string[] = []
+  const seen = new Set<string>()
+  for (const id of targetIds) {
+    if (!seen.has(id) && byId.has(id)) {
+      seen.add(id)
+      unique.push(id)
+    }
+  }
+  const cardOf = (id: string) => (Object.prototype.hasOwnProperty.call(p.cards, id) ? p.cards[id] : undefined)
+  const due = unique
+    .filter((id) => {
+      const c = cardOf(id)
+      return !!c && c.due <= now
+    })
+    .sort((a, b) => cardOf(a)!.due - cardOf(b)!.due)
+  const learnedNotDue = unique.filter((id) => {
+    const c = cardOf(id)
+    return !!c && c.due > now
+  })
+  const unseen = unique.filter((id) => !cardOf(id))
+  const reviewIds = [...due, ...learnedNotDue].slice(0, 120)
+  const newIds = unseen.slice(0, 120)
+  const steps = assembleSteps(pool, byId, reviewIds, newIds, p, s, now)
   return { id: `s${now}`, bookId, started: now, steps, index: 0, graded: {}, newIds, reviewIds }
 }
 
@@ -212,15 +291,16 @@ export function answer(p: Progress, words: StudyWord[], step: Step, correct: boo
   const sess = p.session
   if (!sess || step.kind === 'intro') return p
   let next: Progress = { ...p, session: { ...sess, pending: { correct, value } } }
-  const first = !(step.id in sess.graded) && !step.retry
+  const first = !Object.prototype.hasOwnProperty.call(sess.graded, step.id) && !step.retry
   if (first) {
+    const prevCard = Object.prototype.hasOwnProperty.call(p.cards, step.id) ? p.cards[step.id] : undefined
     next = {
       ...next,
-      cards: { ...next.cards, [step.id]: review(p.cards[step.id], grade, now, retention) },
+      cards: { ...next.cards, [step.id]: review(prevCard, grade, now, retention) },
       session: { ...(next.session as Session), graded: { ...sess.graded, [step.id]: grade } },
       mistakes: correct ? next.mistakes : [step.id, ...next.mistakes.filter((x) => x !== step.id)].slice(0, 300),
     }
-    next = bumpDay(next, { r: 1, c: correct ? 1 : 0, n: sess.newIds.includes(step.id) ? 1 : 0 }, dayKey(new Date(now)))
+    next = bumpDay(next, { r: 1, c: correct ? 1 : 0, n: !prevCard && sess.newIds.includes(step.id) ? 1 : 0 }, dayKey(new Date(now)))
   }
   if (!correct) {
     const steps = [...(next.session as Session).steps]
