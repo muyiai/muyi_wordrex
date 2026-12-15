@@ -40,8 +40,7 @@ function firstIpa(raw: string): string {
 
 function stripIpaDecor(ipa: string): string {
   return ipa
-    .replace(/\([^)]*\)/g, '')
-    .replace(/[/ˈˌː:\s.-]/g, '')
+    .replace(/[/ˈˌː:\s.()-]/g, '')
     .replace(/ɡ/g, 'g')
     .toLowerCase()
 }
@@ -53,7 +52,11 @@ function stressedSyllableIndex(ipa: string): number {
   return (before.match(IPA_VOWEL_RUN) || []).length
 }
 
-/** 仅当课本音标与词典英音存在明确同形异音冲突（如 -s/-z、-eɪt/-ət、重音音节位移或完全异读）时优先展示课本音标。 */
+function endsWeakAte(core: string): boolean {
+  return core.endsWith('ət') || (core.endsWith('ɪt') && !core.endsWith('eɪt'))
+}
+
+/** 仅当课本音标与词典英音存在明确同形异音冲突（重音落点位移、-s/-z、-eɪt/-ət 或上午义 am /ˌeɪˈem/ vs /æm/）时优先展示课本音标。 */
 function conflictsWithTextbookIpa(textbookIpa: string, dictUk: string): boolean {
   const tb = firstIpa(textbookIpa)
   const du = firstIpa(dictUk)
@@ -62,7 +65,16 @@ function conflictsWithTextbookIpa(textbookIpa: string, dictUk: string): boolean 
   const duCore = stripIpaDecor(du)
   if (!tbCore || !duCore) return false
 
-  // 1) 末尾清浊对立（如 excuse v. /ɪkskjuːz/ vs n. /ɪkˈskjuːs/）
+  // 1) 双方均标有主重音且重音落点音节不同（如 update n. /ˈʌpdeɪt/ vs v. /ˌʌpˈdeɪt/，content /kənˈtent/ vs /ˈkɒntent/）
+  const tbStress = stressedSyllableIndex(tb)
+  const duStress = stressedSyllableIndex(du)
+  if (tbStress >= 0 && duStress >= 0 && tbStress !== duStress) {
+    return true
+  }
+
+  if (tbCore === duCore) return false
+
+  // 2) 末尾清浊对立（如 excuse v. /ɪkskjuːz/ vs n. /ɪkˈskjuːs/）
   if (
     tbCore.length > 2
     && tbCore.slice(0, -1) === duCore.slice(0, -1)
@@ -71,25 +83,13 @@ function conflictsWithTextbookIpa(textbookIpa: string, dictUk: string): boolean 
     return true
   }
 
-  // 2) -ate 动名/形异读（如 graduate v. /ˈɡrædʒueɪt/ vs n. /ˈɡrædʒuət/）
-  if (
-    (tbCore.endsWith('eɪt') && (duCore.endsWith('ət') || duCore.endsWith('ɪt')))
-    || ((tbCore.endsWith('ət') || tbCore.endsWith('ɪt')) && duCore.endsWith('eɪt'))
-  ) {
+  // 3) -ate 动名/形异读（如 graduate v. /ˈɡrædʒueɪt/ vs n. /ˈɡrædʒuət/；排除 -eɪt 本身含 ɪt 后缀的误判）
+  if ((tbCore.endsWith('eɪt') && endsWeakAte(duCore)) || (endsWeakAte(tbCore) && duCore.endsWith('eɪt'))) {
     return true
   }
 
-  // 3) 双方均标有主重音且重音落点音节不同（如 update n. /ˈʌpdeɪt/ vs v. /ˌʌpˈdeɪt/，content /kənˈtent/ vs /ˈkɒntent/）
-  const tbStress = stressedSyllableIndex(tb)
-  const duStress = stressedSyllableIndex(du)
-  if (tbStress >= 0 && duStress >= 0 && tbStress !== duStress) {
-    return true
-  }
-
-  // 4) 多音节与单音节完全异读（如 sh-wy-b2 午前 am /ˌeɪˈem/ vs /æm/）
-  const tbVowels = (tbCore.match(IPA_VOWEL_RUN) || []).length
-  const duVowels = (duCore.match(IPA_VOWEL_RUN) || []).length
-  if (tbStress >= 0 && tbVowels >= 2 && duVowels === 1 && tbCore !== duCore) {
+  // 4) 上午义 am（如 sh-wy-b2 /ˌeɪˈem/）与动词 am（/æm/）的明确异读
+  if (tbCore === 'eɪem' && duCore === 'æm') {
     return true
   }
 

@@ -161,9 +161,10 @@ def resolve_local_prompts(
             validate_say_prompt(rule.local_us_prompt, context=f"{book_id}:{word_id}:us")
             return rule.local_uk_prompt, rule.local_us_prompt
 
-    # Already covered by verified Word Atlas (non-lemma) or forge audio
+    # Already covered by verified non-local Word Atlas or forge audio
     orig_bits = entry.get("m") or 0
-    if entry.get("aid") and (orig_bits & 2) and (orig_bits & 4):
+    orig_aid = entry.get("aid") or ""
+    if orig_aid and not is_local_only_audio(orig_aid) and (orig_bits & 2) and (orig_bits & 4):
         return None
 
     hw = hws[0] if hws else entry.get("w", "")

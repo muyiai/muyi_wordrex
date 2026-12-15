@@ -297,7 +297,7 @@ def main(
                 bits = entry.get("m") or 0
                 aid = entry.get("aid")
                 hws = hws_map.get(wid, [entry.get("w", "")])
-                # 保留册同样必须执行排除规则（避免旧版发布目录在子集重发时继续残留错词性词音）
+                # 保留册同样必须执行当前规则，防止旧版上游错音与过期本机提示词回流
                 rule = pronunciation.rule_for_entry(bid, wid, hws, rules)
                 new_m = 0
                 final_aid = aid
@@ -312,19 +312,56 @@ def main(
                 if aid and (bits & 8):
                     ex_src = audio_source(f"audio/ex/{aid}.mp3", preserved)
 
-                if not preserved and rule is not None and rule.action == "atlas_alias" and rule.atlas_aid:
+                prompts = (
+                    pronunciation.resolve_local_prompts(bid, wid, entry, hws, rules)
+                    if local_preview
+                    else None
+                )
+
+                if local_preview and prompts is not None:
+                    # 个人本机试用模式：对需要本机补读（含异读纠音与 7 条提示词更新）的条目，
+                    # 严格按当前规则对应 expected_aid 解析（优先保留目录已有已验证文件，其次取当前 local-audio 缓存）
+                    expected_aid = pronunciation.local_aid_for(wid, prompts[0], prompts[1])
+                    uk_src = audio_source(f"audio/uk/{expected_aid}.mp3", preserved)
+                    us_src = audio_source(f"audio/us/{expected_aid}.mp3", preserved)
+                    if uk_src is not None or us_src is not None:
+                        final_aid = expected_aid
+                        if uk_src is not None:
+                            linked_media[f"audio/uk/{expected_aid}.mp3"] = uk_src
+                            new_m |= 2
+                        if us_src is not None:
+                            linked_media[f"audio/us/{expected_aid}.mp3"] = us_src
+                            new_m |= 4
+                        if ex_src is not None:
+                            linked_media[f"audio/ex/{expected_aid}.mp3"] = ex_src
+                            new_m |= 8
+                    else:
+                        # 无当前可信补读缓存：绝不回流过期 wr-local-* 或已排除的 Atlas 错词音，保留合规文字降级与合法非本地例句音
+                        if ex_src is not None and aid and not is_local_only_audio(aid):
+                            linked_media[f"audio/ex/{aid}.mp3"] = ex_src
+                            final_aid = aid
+                            new_m = 8
+                        else:
+                            final_aid = None
+                            new_m = 0
+                elif (
+                    rule is not None
+                    and rule.action == "atlas_alias"
+                    and rule.atlas_aid
+                    and (not preserved or local_preview)
+                ):
                     alias_aid = rule.atlas_aid
                     alias_m = 0
                     for folder, bit in (("audio/uk", 2), ("audio/us", 4)):
                         rel = f"{folder}/{alias_aid}.mp3"
-                        src = audio_source(rel, False)
+                        src = audio_source(rel, preserved)
                         if src is not None:
                             linked_media[rel] = src
                             alias_m |= bit
                     if alias_m:
                         final_aid = alias_aid
                         new_m |= alias_m
-                elif aid and (local_preview or not is_local_only_audio(aid)):
+                elif aid and not is_local_only_audio(aid):
                     allow_word_bits = not (
                         rule is not None and rule.action in ("exclude_atlas_word", "skip_audio")
                     )
@@ -338,31 +375,15 @@ def main(
                         if src is not None:
                             linked_media[rel] = src
                             new_m |= bit
-
-                # Optional personal local-only preview supplement (NEVER runs in default distributable mode)
-                if local_preview and not preserved and not ((new_m & 2) and (new_m & 4)):
-                    prompts = pronunciation.resolve_local_prompts(bid, wid, entry, hws, rules)
-                    if prompts is not None:
-                        l_aid = pronunciation.local_aid_for(wid, prompts[0], prompts[1])
-                        uk_src = audio_source(f"audio/uk/{l_aid}.mp3", False)
-                        us_src = audio_source(f"audio/us/{l_aid}.mp3", False)
-                        if uk_src is not None or us_src is not None:
-                            final_aid = l_aid
-                            new_m = 0
-                            if uk_src is not None:
-                                linked_media[f"audio/uk/{l_aid}.mp3"] = uk_src
-                                new_m |= 2
-                            if us_src is not None:
-                                linked_media[f"audio/us/{l_aid}.mp3"] = us_src
-                                new_m |= 4
-                            if ex_src is not None:
-                                linked_media[f"audio/ex/{l_aid}.mp3"] = ex_src
-                                new_m |= 8
+                else:
+                    # 无有效来源或已失效的旧 wr-local-* 引用
+                    final_aid = None
+                    new_m = 0
 
                 if final_aid and new_m:
                     entry["aid"] = final_aid
                     published_audio_bits[final_aid] = published_audio_bits.get(final_aid, 0) | new_m
-                elif not local_preview and is_local_only_audio(entry.get("aid") or ""):
+                elif is_local_only_audio(entry.get("aid") or ""):
                     entry.pop("aid", None)
 
                 if "m" in entry or new_m:
@@ -377,12 +398,20 @@ def main(
                     merged_entry.pop("aid", None)
                 if prev:
                     if prev.get("aid") == merged_entry.get("aid"):
-                        # Keep conservative intersection when one book excluded a heteronym, otherwise union
                         prev_m = prev.get("m") or 0
-                        if rule is not None and rule.action == "exclude_atlas_word":
+                        if (
+                            rule is not None
+                            and rule.action == "exclude_atlas_word"
+                            and not (local_preview and is_local_only_audio(merged_entry.get("aid") or ""))
+                        ):
                             merged_entry["m"] = prev_m & new_m
                         else:
                             merged_entry["m"] = prev_m | new_m
+                    elif ((prev.get("m") or 0) & (2 | 4)) and (new_m & (2 | 4)):
+                        # 不同教材同一 wordId 存在互斥读音（如动词 am 与上午 am）：全局分块不武断选一边
+                        merged_entry = {**merged_entry, "m": new_m & 8}
+                        if not merged_entry["m"] and is_local_only_audio(merged_entry.get("aid") or ""):
+                            merged_entry.pop("aid", None)
                     elif not (new_m & (2 | 4)) and (prev.get("m") or 0) & (2 | 4):
                         merged_entry = prev
                 merged_dict[wid] = merged_entry

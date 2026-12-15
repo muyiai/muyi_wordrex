@@ -523,6 +523,12 @@ describe('教材异读音标按语境修正、播放超时保护与更新缓存�
     const desertEntry = makeEntry('desert', { uk: '/ˈdezət/', us: '/ˈdezɚt/' })
     const colorEntry = makeEntry('color', { uk: '/ˈkʌlə/', us: '/ˈkʌlər/' })
     const correspondEntry = makeEntry('correspond', { uk: '/ˌkɒrəˈspɒnd/', us: '/ˌkɔːrəˈspɑːnd/' })
+    const amVerbEntry = makeEntry('am', { uk: '/æm/', us: '' })
+    const amAbbrEntry = makeEntry('a.m', { uk: '/ˌeɪ ˈem/', us: '/ˌeɪ ˈem/' })
+    const classmateEntry = makeEntry('classmate', { uk: '/ˈklɑːsmeɪt/', us: '/ˈklæsmeɪt/' })
+    const concentrateEntry = makeEntry('concentrate', { uk: '/ˈkɒnsntreɪt/', us: '/ˈkɑːnsntreɪt/' })
+    const lawyerEntry = makeEntry('lawyer', { uk: '/ˈlɔɪə/', us: '/ˈlɔɪər/' })
+    const presentationEntry = makeEntry('presentation', { uk: '/ˌprezənˈteɪʃən/', us: '/ˌprezənˈteɪʃən/' })
 
     expect(phonetics(makeWord('excuse', 'excuse', '原谅', { ipa: '/ɪkskjuːz/' }), excuseEntry)).toEqual({
       uk: '/ɪkskjuːz/',
@@ -540,13 +546,28 @@ describe('教材异读音标按语境修正、播放超时保护与更新缓存�
       uk: '/kənˈtent/',
       us: '',
     })
+    // sh-wy-b2 上午义 am（/ˌeɪˈem/）与动词词典条目（/æm/）必须按教材语境修正
+    expect(phonetics(makeWord('am', 'am', '午前，上午', { ipa: '/ˌeɪˈem/' }), amVerbEntry)).toEqual({
+      uk: '/ˌeɪˈem/',
+      us: '',
+    })
+    // jh-pep-7a 动词 am 与 A.M. 缩写各自保持准确
+    expect(phonetics(makeWord('am', 'am', '是', { ipa: '/æm/' }), amVerbEntry)).toEqual({
+      uk: '/æm/',
+      us: '',
+    })
+    expect(phonetics(makeWord('a.m', 'A.M.', '上午', { kind: 'abbr', ipa: '/eɪem/' }), amAbbrEntry)).toEqual({
+      uk: '/ˌeɪ ˈem/',
+      us: '/ˌeɪ ˈem/',
+    })
 
     // 通用词典条目本身未被篡改
     expect(excuseEntry.uk).toBe('/ɪkˈskjuːs/')
     expect(gradEntry.uk).toBe('/ˈɡrædʒuət/')
     expect(updateEntry.uk).toBe('/ˌʌpˈdeɪt/')
+    expect(amVerbEntry.uk).toBe('/æm/')
 
-    // 正常英美音标差异与无冲突词保持词典优先
+    // 正常英美音标差异（含 -eɪt 结尾词、lawyer、带括号可选音节的 presentation）绝不误伤
     expect(phonetics(makeWord('desert', 'desert', '沙漠', { ipa: '/ˈdezət/' }), desertEntry)).toEqual({
       uk: '/ˈdezət/',
       us: '/ˈdezɚt/',
@@ -558,6 +579,22 @@ describe('教材异读音标按语境修正、播放超时保护与更新缓存�
     expect(phonetics(makeWord('correspond', 'correspond', '通信', { ipa: '/ˌkɒrɪˈspɒnd/' }), correspondEntry)).toEqual({
       uk: '/ˌkɒrəˈspɒnd/',
       us: '/ˌkɔːrəˈspɑːnd/',
+    })
+    expect(phonetics(makeWord('classmate', 'classmate', '同班同学', { ipa: '/klɑːsmeɪt/, /klæsmeɪt/' }), classmateEntry)).toEqual({
+      uk: '/ˈklɑːsmeɪt/',
+      us: '/ˈklæsmeɪt/',
+    })
+    expect(phonetics(makeWord('concentrate', 'concentrate', '集中', { ipa: '/ˈkɒns(ə)ntreɪt/' }), concentrateEntry)).toEqual({
+      uk: '/ˈkɒnsntreɪt/',
+      us: '/ˈkɑːnsntreɪt/',
+    })
+    expect(phonetics(makeWord('lawyer', 'lawyer', '律师', { ipa: '/ˈlɔːjə/' }), lawyerEntry)).toEqual({
+      uk: '/ˈlɔɪə/',
+      us: '/ˈlɔɪər/',
+    })
+    expect(phonetics(makeWord('presentation', 'presentation', '报告', { ipa: '/ˌprez(ə)nˈteɪʃ(ə)n/' }), presentationEntry)).toEqual({
+      uk: '/ˌprezənˈteɪʃən/',
+      us: '/ˌprezənˈteɪʃən/',
     })
   })
 

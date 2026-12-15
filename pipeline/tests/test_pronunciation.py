@@ -474,3 +474,264 @@ def test_verified_seven_local_prompt_corrections_and_cache_version_bump():
     # 提示词变更必然产出不同的 deterministic aid，驱动 catalog.version 指纹变化
     assert pronunciation.local_aid_for("nba", "N B A", "N B A") != pronunciation.local_aid_for("nba", "N.B.A.", "N.B.A.")
     assert pronunciation.local_aid_for("memorise", "memorise", "memorise") != pronunciation.local_aid_for("memorise", "memorise", "memorize")
+
+
+def _make_three_book_subset_build(tmp_path: Path) -> Path:
+    """构造含三册（ps-pep-3a / jh-pep-7a / sh-wy-b1）及全部 11 个重点词（3 异读 + million + 7 纠音）的 build 夹具。"""
+    bdir = tmp_path / "build3"
+    (bdir / "books").mkdir(parents=True)
+    (bdir / "dict").mkdir(parents=True)
+
+    ps_book = {
+        "id": "ps-pep-3a", "stage": "ps", "edition": "pep", "editionName": "人教版", "publisher": "",
+        "grade": 3, "term": "a", "volume": "三年级上册",
+        "units": [{"name": "Unit 1", "words": [
+            {"id": "ruler", "hw": "ruler", "senses": [{"pos": "", "zh": "尺子"}], "req": True},
+            {"id": "crayon", "hw": "crayon", "senses": [{"pos": "", "zh": "蜡笔"}], "req": True},
+        ]}],
+    }
+    ps_dict = {
+        "ruler": {"id": "ruler", "w": "ruler", "kind": "word", "senses": [{"pos": "n.", "zh": "尺子"}], "src": "atlas", "aid": "ruler", "m": 14},
+        "crayon": {"id": "crayon", "w": "crayon", "kind": "word", "senses": [{"pos": "n.", "zh": "蜡笔"}], "src": "ecdict"},
+    }
+    jh_book = {
+        "id": "jh-pep-7a", "stage": "jh", "edition": "pep", "editionName": "人教版", "publisher": "",
+        "grade": 7, "term": "a", "volume": "七年级上册",
+        "units": [{"name": "Unit 3", "words": [
+            {"id": "excuse", "hw": "excuse", "senses": [{"pos": "v.", "zh": "原谅；宽恕"}], "req": True, "ipa": "/ɪkskjuːz/"},
+            {"id": "nba", "hw": "NBA", "kind": "abbr", "senses": [{"pos": "", "zh": "美职篮"}], "req": False, "ipa": "/enbiːeɪ/"},
+            {"id": "mrs", "hw": "Mrs.", "kind": "abbr", "senses": [{"pos": "", "zh": "太太"}], "req": True, "ipa": "/mɪsɪz/"},
+            {"id": "gina", "hw": "Gina", "kind": "name", "senses": [{"pos": "", "zh": "吉娜（女名）"}], "req": False, "ipa": "/dʒiːnə/"},
+            {"id": "mom", "hw": "mom", "senses": [{"pos": "n.", "zh": "妈妈"}], "req": True, "ipa": "/mɒm/"},
+            {"id": "am", "hw": "am", "senses": [{"pos": "v.", "zh": "是"}], "req": True, "ipa": "/æm/"},
+        ]}],
+    }
+    jh_dict = {
+        "excuse": {"id": "excuse", "w": "excuse", "kind": "word", "senses": [{"pos": "n.", "zh": "借口"}], "src": "atlas", "aid": "excuse", "m": 14},
+        "nba": {"id": "nba", "w": "NBA", "kind": "abbr", "senses": [{"pos": "", "zh": "美职篮"}], "src": "textbook"},
+        "mrs": {"id": "mrs", "w": "Mrs.", "kind": "abbr", "senses": [{"pos": "", "zh": "太太"}], "src": "textbook"},
+        "gina": {"id": "gina", "w": "Gina", "kind": "name", "senses": [{"pos": "", "zh": "吉娜"}], "src": "textbook"},
+        "mom": {"id": "mom", "w": "mom", "kind": "word", "senses": [{"pos": "n.", "zh": "妈妈"}], "src": "ecdict"},
+        "am": {"id": "am", "w": "am", "kind": "word", "senses": [{"pos": "v.", "zh": "是"}], "src": "ecdict"},
+    }
+    sh_book = {
+        "id": "sh-wy-b1", "stage": "sh", "edition": "wy", "editionName": "外研版", "publisher": "",
+        "grade": 10, "term": "b1", "volume": "必修 第一册",
+        "units": [{"name": "UNIT 1", "words": [
+            {"id": "graduate", "hw": "graduate", "senses": [{"pos": "v.", "zh": "毕业"}], "req": True, "ipa": "/ˈɡrædʒueɪt/"},
+            {"id": "update", "hw": "update", "senses": [{"pos": "n.", "zh": "最新消息"}], "req": True, "ipa": "/ˈʌpdeɪt/"},
+            {"id": "million", "hw": "million", "senses": [{"pos": "num.", "zh": "许多"}], "req": True, "ipa": "/ˈmɪljən/"},
+            {"id": "memorise", "hw": "memorise", "senses": [{"pos": "v.", "zh": "记住"}], "req": True, "ipa": "/ˈmeməraɪz/"},
+            {"id": "dynasty", "hw": "dynasty", "senses": [{"pos": "n.", "zh": "朝代"}], "req": True, "ipa": "/ˈdɪnəsti/"},
+            {"id": "excerpt", "hw": "excerpt", "senses": [{"pos": "n.", "zh": "摘录"}], "req": False, "ipa": "/ˈeksɜːpt/"},
+            {"id": "pm", "hw": "pm", "senses": [{"pos": "", "zh": "下午"}], "req": True, "ipa": "/ˌpiːˈem/"},
+        ]}],
+    }
+    sh_dict = {
+        "graduate": {"id": "graduate", "w": "graduate", "kind": "word", "senses": [{"pos": "n.", "zh": "毕业生"}], "src": "atlas", "aid": "graduate", "m": 14},
+        "update": {"id": "update", "w": "update", "kind": "word", "senses": [{"pos": "v.", "zh": "更新"}], "src": "atlas", "aid": "update", "m": 14},
+        "million": {"id": "million", "w": "million", "kind": "word", "senses": [{"pos": "num.", "zh": "百万"}], "src": "atlas", "aid": "million", "m": 14},
+        "memorise": {"id": "memorise", "w": "memorise", "kind": "word", "senses": [{"pos": "v.", "zh": "记住"}], "src": "ecdict"},
+        "dynasty": {"id": "dynasty", "w": "dynasty", "kind": "word", "senses": [{"pos": "n.", "zh": "朝代"}], "src": "ecdict"},
+        "excerpt": {"id": "excerpt", "w": "excerpt", "kind": "word", "senses": [{"pos": "n.", "zh": "摘录"}], "src": "ecdict"},
+        "pm": {"id": "pm", "w": "pm", "kind": "word", "senses": [{"pos": "", "zh": "下午"}], "src": "ecdict"},
+    }
+    cat = {
+        "version": "202612152300", "dictChunks": 1,
+        "stages": [
+            {"code": "ps", "name": "小学", "editions": [{"code": "pep", "name": "人教版", "publisher": "", "books": [
+                {"id": "ps-pep-3a", "title": "三上", "grade": 3, "units": 1, "words": 2, "req": 2, "qa": True}
+            ]}]},
+            {"code": "jh", "name": "初中", "editions": [{"code": "pep", "name": "人教版", "publisher": "", "books": [
+                {"id": "jh-pep-7a", "title": "七上", "grade": 7, "units": 1, "words": 6, "req": 4, "qa": True}
+            ]}]},
+            {"code": "sh", "name": "高中", "editions": [{"code": "wy", "name": "外研版", "publisher": "", "books": [
+                {"id": "sh-wy-b1", "title": "必修一", "grade": 10, "units": 1, "words": 7, "req": 6, "qa": True}
+            ]}]},
+        ],
+    }
+    (bdir / "catalog.json").write_text(json.dumps(cat), encoding="utf-8")
+    for bid, book, bdict in (("ps-pep-3a", ps_book, ps_dict), ("jh-pep-7a", jh_book, jh_dict), ("sh-wy-b1", sh_book, sh_dict)):
+        (bdir / f"books/{bid}.json").write_text(json.dumps(book), encoding="utf-8")
+        (bdir / f"books/{bid}.dict.json").write_text(json.dumps(bdict), encoding="utf-8")
+    (bdir / "dict/0.json").write_text(json.dumps({**ps_dict, **jh_dict, **sh_dict}), encoding="utf-8")
+    return bdir
+
+
+def test_preview_subset_republish_preserves_corrected_recordings_even_without_external_cache(tmp_path):
+    """回归（阻断 1）：三册完整个人预览仅重发小学时，初高中保留册 excuse/graduate/update/million 的正确 wr-local-* 双音与例句必须完整保留（即使外部 local-audio 缓存丢失），支持不同子集顺序和幂等重跑。"""
+    bdir = _make_three_book_subset_build(tmp_path)
+    amedia = tmp_path / "atlas"
+    laudio = tmp_path / "local"
+    prev_dir = tmp_path / "out" / "publish-local-preview"
+
+    for folder in ("audio/uk", "audio/us", "audio/ex"):
+        (amedia / folder).mkdir(parents=True, exist_ok=True)
+        for aid in ("ruler", "excuse", "graduate", "update", "million", "p-m"):
+            (amedia / folder / f"{aid}.mp3").write_bytes(_DECODABLE_MP3)
+
+    plan = pronunciation.plan_local_audio(["ps-pep-3a", "jh-pep-7a", "sh-wy-b1"], build_dir=bdir)
+    for it in plan:
+        for acc in ("uk", "us"):
+            p = laudio / f"audio/{acc}/{it['aid']}.mp3"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(_DECODABLE_MP3)
+
+    # 1) 全量三册预览发布
+    full_manifest = publish.main(
+        ["ps-pep-3a", "jh-pep-7a", "sh-wy-b1"],
+        build_dir=bdir, publish_dir=prev_dir, atlas_media=amedia, forge_media=tmp_path / "no-forge",
+        local_preview=True, local_audio=laudio,
+    )
+    orig_jh_book = (prev_dir / "data/books/jh-pep-7a.json").read_text(encoding="utf-8")
+    orig_sh_book = (prev_dir / "data/books/sh-wy-b1.json").read_text(encoding="utf-8")
+
+    # 2) 仅重发小学册（带缓存）-> 四词保持 m=14 且 manifest 完全一致
+    sub1 = publish.main(
+        ["ps-pep-3a"],
+        build_dir=bdir, publish_dir=prev_dir, atlas_media=amedia, forge_media=tmp_path / "no-forge",
+        local_preview=True, local_audio=laudio,
+    )
+    assert sub1 == full_manifest
+    jh_d = json.loads((prev_dir / "data/books/jh-pep-7a.dict.json").read_text(encoding="utf-8"))
+    sh_d = json.loads((prev_dir / "data/books/sh-wy-b1.dict.json").read_text(encoding="utf-8"))
+    assert jh_d["excuse"]["m"] == 14 and is_local_only_audio(jh_d["excuse"]["aid"])
+    for wid in ("graduate", "update", "million"):
+        assert sh_d[wid]["m"] == 14 and is_local_only_audio(sh_d[wid]["aid"])
+        assert (prev_dir / f"media/audio/uk/{sh_d[wid]['aid']}.mp3").is_file()
+        assert (prev_dir / f"media/audio/us/{sh_d[wid]['aid']}.mp3").is_file()
+        assert (prev_dir / f"media/audio/ex/{sh_d[wid]['aid']}.mp3").is_file()
+    assert (prev_dir / "data/books/jh-pep-7a.json").read_text(encoding="utf-8") == orig_jh_book
+    assert (prev_dir / "data/books/sh-wy-b1.json").read_text(encoding="utf-8") == orig_sh_book
+
+    # 3) 外部 local_audio 缓存缺失时，已验证的保留媒体不得被静默清除（并覆盖不同子集顺序与重复运行）
+    empty_local = tmp_path / "empty-local"
+    for subset in (["ps-pep-3a"], ["sh-wy-b1"], ["jh-pep-7a"], ["ps-pep-3a"]):
+        sub_next = publish.main(
+            subset,
+            build_dir=bdir, publish_dir=prev_dir, atlas_media=amedia, forge_media=tmp_path / "no-forge",
+            local_preview=True, local_audio=empty_local,
+        )
+        jh_d2 = json.loads((prev_dir / "data/books/jh-pep-7a.dict.json").read_text(encoding="utf-8"))
+        sh_d2 = json.loads((prev_dir / "data/books/sh-wy-b1.dict.json").read_text(encoding="utf-8"))
+        assert jh_d2["excuse"]["m"] == 14
+        assert sh_d2["graduate"]["m"] == 14 and sh_d2["update"]["m"] == 14 and sh_d2["million"]["m"] == 14
+        assert sub_next == full_manifest
+
+    # 4) 交叉输入：把个人预览目录转作默认常规子集重发 -> 0 个人文件、0 个人引用（含全局分块）
+    publish.main(
+        ["ps-pep-3a"],
+        build_dir=bdir, publish_dir=prev_dir, atlas_media=amedia, forge_media=tmp_path / "no-forge",
+        local_preview=False, local_audio=laudio,
+    )
+    assert pronunciation.validate_distributable_dir(prev_dir) == []
+
+
+def test_old_preview_subset_migrates_eight_reviewed_items_and_safe_fallback_without_cache(tmp_path):
+    """回归（阻断 2）：旧版 6f30f15 个人预览仅重发小学册时，有新缓存则 8 个调整词与 3 个排除词全部与干净全量包一致；无新缓存时绝不回流过期旧音或旧 Atlas 错音。"""
+    import shutil
+
+    bdir = _make_three_book_subset_build(tmp_path)
+    amedia = tmp_path / "atlas"
+    laudio = tmp_path / "local"
+    clean_prev = tmp_path / "out" / "clean-preview"
+    old_prev = tmp_path / "out" / "old-preview"
+
+    for folder in ("audio/uk", "audio/us", "audio/ex"):
+        (amedia / folder).mkdir(parents=True, exist_ok=True)
+        for aid in ("ruler", "excuse", "graduate", "update", "million", "p-m"):
+            (amedia / folder / f"{aid}.mp3").write_bytes(_DECODABLE_MP3)
+
+    plan = {it["word_id"]: it for it in pronunciation.plan_local_audio(["ps-pep-3a", "jh-pep-7a", "sh-wy-b1"], build_dir=bdir)}
+    for it in plan.values():
+        for acc in ("uk", "us"):
+            p = laudio / f"audio/{acc}/{it['aid']}.mp3"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(_DECODABLE_MP3)
+
+    # 先打一份干净最新全量预览作为真值对照
+    publish.main(
+        ["ps-pep-3a", "jh-pep-7a", "sh-wy-b1"],
+        build_dir=bdir, publish_dir=clean_prev, atlas_media=amedia, forge_media=tmp_path / "no-forge",
+        local_preview=True, local_audio=laudio,
+    )
+
+    # 构造 6f30f15 形态旧预览目录：7 词用旧提示词 aid，million 用旧 Atlas aid=million m=14
+    shutil.copytree(clean_prev, old_prev)
+    stale_prompts = {
+        ("jh-pep-7a", "nba"): ("N B A", "N B A"),
+        ("jh-pep-7a", "mrs"): ("Missus", "Missus"),
+        ("jh-pep-7a", "gina"): ("Gina", "Gina"),
+        ("jh-pep-7a", "mom"): ("mom", "mom"),
+        ("sh-wy-b1", "memorise"): ("memorise", "memorise"),
+        ("sh-wy-b1", "dynasty"): ("dynasty", "dynasty"),
+        ("sh-wy-b1", "excerpt"): ("excerpt", "excerpt"),
+    }
+    for (bid, wid), (old_uk, old_us) in stale_prompts.items():
+        old_aid = pronunciation.local_aid_for(wid, old_uk, old_us)
+        dp = old_prev / f"data/books/{bid}.dict.json"
+        d = json.loads(dp.read_text(encoding="utf-8"))
+        # 删除新 aid 文件，换回旧 aid 文件
+        cur_aid = d[wid]["aid"]
+        for acc in ("uk", "us"):
+            (old_prev / f"media/audio/{acc}/{cur_aid}.mp3").unlink(missing_ok=True)
+            (old_prev / f"media/audio/{acc}/{old_aid}.mp3").write_bytes(_DECODABLE_MP3)
+        d[wid]["aid"] = old_aid
+        d[wid]["m"] = 6
+        dp.write_text(json.dumps(d), encoding="utf-8")
+
+    # million 退回旧 Atlas aid=million m=14
+    sh_dp = old_prev / "data/books/sh-wy-b1.dict.json"
+    sh_d = json.loads(sh_dp.read_text(encoding="utf-8"))
+    cur_mil = sh_d["million"]["aid"]
+    for acc in ("uk", "us", "ex"):
+        (old_prev / f"media/audio/{acc}/{cur_mil}.mp3").unlink(missing_ok=True)
+        (old_prev / f"media/audio/{acc}/million.mp3").write_bytes(_DECODABLE_MP3)
+    sh_d["million"]["aid"] = "million"
+    sh_d["million"]["m"] = 14
+    sh_dp.write_text(json.dumps(sh_d), encoding="utf-8")
+
+    # 拷贝一份测“无外部缓存时的安全降级”
+    old_prev_nocache = tmp_path / "out" / "old-preview-nocache"
+    shutil.copytree(old_prev, old_prev_nocache)
+
+    # 场景 A：有当前 local_audio 缓存，仅重发小学 -> 8 个调整词与 3 个排除词全部与干净包一致
+    publish.main(
+        ["ps-pep-3a"],
+        build_dir=bdir, publish_dir=old_prev, atlas_media=amedia, forge_media=tmp_path / "no-forge",
+        local_preview=True, local_audio=laudio,
+    )
+    for bid, wids in (
+        ("jh-pep-7a", ("excuse", "nba", "mrs", "gina", "mom")),
+        ("sh-wy-b1", ("graduate", "update", "million", "memorise", "dynasty", "excerpt")),
+    ):
+        got = json.loads((old_prev / f"data/books/{bid}.dict.json").read_text(encoding="utf-8"))
+        want = json.loads((clean_prev / f"data/books/{bid}.dict.json").read_text(encoding="utf-8"))
+        for wid in wids:
+            assert got[wid]["aid"] == want[wid]["aid"], f"{bid}:{wid} aid 未迁移"
+            assert got[wid]["m"] == want[wid]["m"], f"{bid}:{wid} m 不一致"
+
+    # 场景 B：无当前 local_audio 缓存 -> 过期 7 词与旧 Atlas million 不得回流，已验证的 excuse/graduate/update 仍保留
+    publish.main(
+        ["ps-pep-3a"],
+        build_dir=bdir, publish_dir=old_prev_nocache, atlas_media=amedia, forge_media=tmp_path / "no-forge",
+        local_preview=True, local_audio=tmp_path / "missing-cache",
+    )
+    jh_nc = json.loads((old_prev_nocache / "data/books/jh-pep-7a.dict.json").read_text(encoding="utf-8"))
+    sh_nc = json.loads((old_prev_nocache / "data/books/sh-wy-b1.dict.json").read_text(encoding="utf-8"))
+    assert jh_nc["excuse"]["m"] == 14
+    assert sh_nc["graduate"]["m"] == 14 and sh_nc["update"]["m"] == 14
+    for wid in ("nba", "mrs", "gina", "mom"):
+        assert jh_nc[wid].get("m", 0) == 0
+        assert not is_local_only_audio(jh_nc[wid].get("aid") or "")
+    for wid in ("memorise", "dynasty", "excerpt"):
+        assert sh_nc[wid].get("m", 0) == 0
+        assert not is_local_only_audio(sh_nc[wid].get("aid") or "")
+    assert sh_nc["million"]["m"] == 8 and sh_nc["million"]["aid"] == "million"
+
+
+def test_sh_wy_b2_am_rule_never_falls_back_to_verb_am():
+    """八册规则回归：sh-wy-b2 上午义 am (atlas_alias -> a-m) 在本机补读计划中绝不回退到动词 am 录音。"""
+    entry = {"id": "am", "w": "am", "kind": "word", "senses": [{"pos": "", "zh": "午前，上午"}], "src": "ecdict"}
+    assert pronunciation.resolve_local_prompts("sh-wy-b2", "am", entry, ["am"]) is None
+    assert pronunciation.resolve_local_prompts("jh-pep-7a", "am", entry, ["am"]) == ("am", "am")
