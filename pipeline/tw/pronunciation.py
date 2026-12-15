@@ -355,6 +355,61 @@ def pronounce_local(
     return items
 
 
+def validate_distributable_dir(publish_dir: Path) -> list[str]:
+    """Strict preflight check for distributable packages (books dicts, global dict chunks incl. m=0, manifest, media, markers)."""
+    errors: list[str] = []
+    if (publish_dir / LOCAL_PREVIEW_MARKER).exists():
+        errors.append(f"可分发目录包含禁止的试用标记 {LOCAL_PREVIEW_MARKER}")
+
+    media_dir = publish_dir / "media"
+    for legacy in ("img", "thumb"):
+        if (media_dir / legacy).exists():
+            errors.append(f"可分发目录存在禁止的旧图片目录: media/{legacy}")
+
+    if (media_dir / "audio").is_dir():
+        for mp3 in sorted((media_dir / "audio").rglob("*.mp3")):
+            if is_local_only_audio(mp3):
+                errors.append(f"可分发目录混入本地补读音频文件: {mp3.relative_to(publish_dir)}")
+
+    manifest_path = publish_dir / "manifest.json"
+    if manifest_path.is_file():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+            errors.append(f"manifest.json 无法解析: {exc}")
+        else:
+            for k in manifest:
+                if k == LOCAL_PREVIEW_MARKER or is_local_only_audio(k):
+                    errors.append(f"manifest.json 包含禁止的个人试用条目: {k}")
+
+    data_dir = publish_dir / "data"
+    if data_dir.is_dir():
+        dict_files = sorted(
+            [*(data_dir / "books").glob("*.dict.json")] if (data_dir / "books").is_dir() else []
+        ) + sorted(
+            [*(data_dir / "dict").glob("*.json")] if (data_dir / "dict").is_dir() else []
+        )
+        for doc in dict_files:
+            try:
+                entries = json.loads(doc.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+                errors.append(f"词典文件无法解析 {doc.relative_to(publish_dir)}: {exc}")
+                continue
+            if not isinstance(entries, dict):
+                errors.append(f"词典文件结构无效 {doc.relative_to(publish_dir)}")
+                continue
+            rel = doc.relative_to(publish_dir)
+            for wid, entry in entries.items():
+                if not isinstance(entry, dict):
+                    continue
+                aid = entry.get("aid") or ""
+                if is_local_only_audio(aid):
+                    errors.append(f"词典 {rel} 条目 {wid} 残留本地补读引用 aid={aid} (m={entry.get('m', 0)})")
+                if (entry.get("m") or 0) & 1:
+                    errors.append(f"词典 {rel} 条目 {wid} 包含已废弃的图片位 bit 1")
+    return errors
+
+
 def verify_publish(
     publish_dir: Path,
     book_ids: list[str] | None = None,
@@ -375,19 +430,15 @@ def verify_publish(
     selected = list(dict.fromkeys(book_ids)) if book_ids else all_ids
 
     errors: list[str] = []
-    marker_exists = (publish_dir / LOCAL_PREVIEW_MARKER).exists()
-    if not expect_local_preview and marker_exists:
-        errors.append(f"可分发目录不应包含 {LOCAL_PREVIEW_MARKER}")
-
-    # Forbidden legacy image dirs
-    for legacy in ("img", "thumb"):
-        if (media_dir / legacy).exists():
-            errors.append(f"发布目录存在禁止的旧图片目录: media/{legacy}")
+    if not expect_local_preview:
+        errors.extend(validate_distributable_dir(publish_dir))
+    else:
+        for legacy in ("img", "thumb"):
+            if (media_dir / legacy).exists():
+                errors.append(f"发布目录存在禁止的旧图片目录: media/{legacy}")
 
     mp3_files = sorted((media_dir / "audio").rglob("*.mp3")) if (media_dir / "audio").is_dir() else []
     local_mp3s = [p for p in mp3_files if is_local_only_audio(p)]
-    if not expect_local_preview and local_mp3s:
-        errors.append(f"可分发目录混入 {len(local_mp3s)} 个本地补读音频（如 {local_mp3s[0].name}）")
 
     # Decode & silence-verify EVERY MP3 file on disk
     with cf.ThreadPoolExecutor(max_workers=max(1, workers)) as pool:

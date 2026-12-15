@@ -32,8 +32,75 @@ export function unitStats(unit: Unit): { total: number; req: number } {
   return { total: unit.words.length, req: unit.words.filter((w) => w.req).length }
 }
 
-/** 音标：词光（带重音、英美两种）优先，其次课本。 */
+const IPA_VOWEL_RUN = /[aeiouɑɒæɔəɜɛɪʊʌɚ]+/g
+
+function firstIpa(raw: string): string {
+  return raw.split(/[,;]/)[0].trim()
+}
+
+function stripIpaDecor(ipa: string): string {
+  return ipa
+    .replace(/\([^)]*\)/g, '')
+    .replace(/[/ˈˌː:\s.-]/g, '')
+    .replace(/ɡ/g, 'g')
+    .toLowerCase()
+}
+
+function stressedSyllableIndex(ipa: string): number {
+  const idx = ipa.indexOf('ˈ')
+  if (idx < 0) return -1
+  const before = stripIpaDecor(ipa.slice(0, idx))
+  return (before.match(IPA_VOWEL_RUN) || []).length
+}
+
+/** 仅当课本音标与词典英音存在明确同形异音冲突（如 -s/-z、-eɪt/-ət、重音音节位移或完全异读）时优先展示课本音标。 */
+function conflictsWithTextbookIpa(textbookIpa: string, dictUk: string): boolean {
+  const tb = firstIpa(textbookIpa)
+  const du = firstIpa(dictUk)
+  if (!tb || !du) return false
+  const tbCore = stripIpaDecor(tb)
+  const duCore = stripIpaDecor(du)
+  if (!tbCore || !duCore) return false
+
+  // 1) 末尾清浊对立（如 excuse v. /ɪkskjuːz/ vs n. /ɪkˈskjuːs/）
+  if (
+    tbCore.length > 2
+    && tbCore.slice(0, -1) === duCore.slice(0, -1)
+    && ((tbCore.endsWith('z') && duCore.endsWith('s')) || (tbCore.endsWith('s') && duCore.endsWith('z')))
+  ) {
+    return true
+  }
+
+  // 2) -ate 动名/形异读（如 graduate v. /ˈɡrædʒueɪt/ vs n. /ˈɡrædʒuət/）
+  if (
+    (tbCore.endsWith('eɪt') && (duCore.endsWith('ət') || duCore.endsWith('ɪt')))
+    || ((tbCore.endsWith('ət') || tbCore.endsWith('ɪt')) && duCore.endsWith('eɪt'))
+  ) {
+    return true
+  }
+
+  // 3) 双方均标有主重音且重音落点音节不同（如 update n. /ˈʌpdeɪt/ vs v. /ˌʌpˈdeɪt/，content /kənˈtent/ vs /ˈkɒntent/）
+  const tbStress = stressedSyllableIndex(tb)
+  const duStress = stressedSyllableIndex(du)
+  if (tbStress >= 0 && duStress >= 0 && tbStress !== duStress) {
+    return true
+  }
+
+  // 4) 多音节与单音节完全异读（如 sh-wy-b2 午前 am /ˌeɪˈem/ vs /æm/）
+  const tbVowels = (tbCore.match(IPA_VOWEL_RUN) || []).length
+  const duVowels = (duCore.match(IPA_VOWEL_RUN) || []).length
+  if (tbStress >= 0 && tbVowels >= 2 && duVowels === 1 && tbCore !== duCore) {
+    return true
+  }
+
+  return false
+}
+
+/** 音标：词光（带重音、英美两种）优先，其次课本；若课本标注明确异读（如 excuse v. / graduate v. / update n.），按教材语境修正。 */
 export function phonetics(word: BookWord, entry?: Entry): { uk: string; us: string } {
+  if (word.ipa && entry?.uk && conflictsWithTextbookIpa(word.ipa, entry.uk)) {
+    return { uk: word.ipa, us: '' }
+  }
   return { uk: entry?.uk || word.ipa || '', us: entry?.us || '' }
 }
 

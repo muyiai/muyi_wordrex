@@ -1,14 +1,16 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAudioPlayer } from '../miniprogram/lib/audio'
+import { Cache, DataSource } from '../miniprogram/lib/data'
 import { emptyProgress } from '../miniprogram/lib/progress'
 import {
   distractors, quizKind, repairUnavailableListenStep, StudySettings, studyWords,
 } from '../miniprogram/lib/session'
 import { Rating, review } from '../miniprogram/lib/srs'
-import { primaryAudioUrl } from '../miniprogram/lib/text'
+import { phonetics, primaryAudioUrl } from '../miniprogram/lib/text'
 import { Book, BookDict, BookWord, Catalog, Entry } from '../miniprogram/lib/types'
+import { addBookmark, hasBookmark } from '../miniprogram/lib/vocab'
 
 const ROOT = join(__dirname, '..')
 const readPage = (rel: string) => readFileSync(join(ROOT, 'miniprogram', 'pages', rel), 'utf8')
@@ -213,6 +215,33 @@ describe('首选音频、同音词防干扰与斜杠多拼法保护', () => {
       expect(k).not.toBe('listen')
       expect(k).not.toBe('spell')
     }
+  })
+
+  it('听音题完整覆盖 8 组同音词且不误滤 bed/bread 等正常近形词', () => {
+    const pairs: [string, string][] = [
+      ['to', 'two'], ['to', 'too'], ['for', 'four'], ['no', 'know'],
+      ['bye', 'buy'], ['their', 'there'], ['our', 'hour'], ['pear', 'pair'], ['sight', 'site'],
+    ]
+    const allWords = [
+      'to', 'too', 'two', 'for', 'four', 'no', 'know', 'bye', 'buy',
+      'their', 'there', 'our', 'hour', 'pear', 'pair', 'sight', 'site',
+      'bed', 'bread', 'pen', 'bag', 'cat',
+    ]
+    const b: Book = {
+      id: 'hom-test', stage: 'jh', edition: 'pep', editionName: '测试', publisher: '', grade: 7, term: 'a', volume: '七上',
+      units: [{ name: 'U1', words: allWords.map((w) => makeWord(w, w, w)) }],
+    }
+    const d: BookDict = Object.fromEntries(allWords.map((w) => [w, makeEntry(w, { uk: '' })]))
+    const sw = studyWords(b, d, 'https://cdn.x')
+    for (const [a, bWord] of pairs) {
+      const target = sw.find((x) => x.id === a)!
+      for (let seed = 0; seed < 25; seed++) {
+        expect(distractors(sw, target, 'listen', seed)).not.toContain(bWord)
+      }
+    }
+    // bed 与 bread 不应被误过滤
+    const bedOnly = sw.filter((x) => ['bed', 'bread', 'pen', 'bag'].includes(x.id))
+    expect(distractors(bedOnly, bedOnly[0], 'listen', 1)).toContain('bread')
   })
 })
 
@@ -478,5 +507,227 @@ describe('页面音频交互：听音题损坏降级不困人、防泄题、切�
 
     const unitWxml = readPage('unit/unit.wxml')
     expect(unitWxml).toContain('catchtap="playAudio"')
+  })
+})
+
+describe('教材异读音标按语境修正、播放超时保护与更新缓存刷新', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('excuse/graduate/update/content 按教材语境修正音标，同时保留通用词典原对象与正常英美音标差异', () => {
+    const excuseEntry = makeEntry('excuse', { uk: '/ɪkˈskjuːs/', us: '/ɪkˈskjuːs/' })
+    const gradEntry = makeEntry('graduate', { uk: '/ˈɡrædʒuət/', us: '/ˈɡrædʒuət/' })
+    const updateEntry = makeEntry('update', { uk: '/ˌʌpˈdeɪt/', us: '/ˌʌpˈdeɪt/' })
+    const contentEntry = makeEntry('content', { uk: '/ˈkɒntent/; /kənˈtent/', us: '/ˈkɑːntent/; /kənˈtent/' })
+    const desertEntry = makeEntry('desert', { uk: '/ˈdezət/', us: '/ˈdezɚt/' })
+    const colorEntry = makeEntry('color', { uk: '/ˈkʌlə/', us: '/ˈkʌlər/' })
+    const correspondEntry = makeEntry('correspond', { uk: '/ˌkɒrəˈspɒnd/', us: '/ˌkɔːrəˈspɑːnd/' })
+
+    expect(phonetics(makeWord('excuse', 'excuse', '原谅', { ipa: '/ɪkskjuːz/' }), excuseEntry)).toEqual({
+      uk: '/ɪkskjuːz/',
+      us: '',
+    })
+    expect(phonetics(makeWord('graduate', 'graduate', '毕业', { ipa: '/ˈɡrædʒueɪt/' }), gradEntry)).toEqual({
+      uk: '/ˈɡrædʒueɪt/',
+      us: '',
+    })
+    expect(phonetics(makeWord('update', 'update', '最新消息', { ipa: '/ˈʌpdeɪt/' }), updateEntry)).toEqual({
+      uk: '/ˈʌpdeɪt/',
+      us: '',
+    })
+    expect(phonetics(makeWord('content', 'content', '满意', { ipa: '/kənˈtent/' }), contentEntry)).toEqual({
+      uk: '/kənˈtent/',
+      us: '',
+    })
+
+    // 通用词典条目本身未被篡改
+    expect(excuseEntry.uk).toBe('/ɪkˈskjuːs/')
+    expect(gradEntry.uk).toBe('/ˈɡrædʒuət/')
+    expect(updateEntry.uk).toBe('/ˌʌpˈdeɪt/')
+
+    // 正常英美音标差异与无冲突词保持词典优先
+    expect(phonetics(makeWord('desert', 'desert', '沙漠', { ipa: '/ˈdezət/' }), desertEntry)).toEqual({
+      uk: '/ˈdezət/',
+      us: '/ˈdezɚt/',
+    })
+    expect(phonetics(makeWord('color', 'color', '颜色', { ipa: '/kʌlə(r)/' }), colorEntry)).toEqual({
+      uk: '/ˈkʌlə/',
+      us: '/ˈkʌlər/',
+    })
+    expect(phonetics(makeWord('correspond', 'correspond', '通信', { ipa: '/ˌkɒrɪˈspɒnd/' }), correspondEntry)).toEqual({
+      uk: '/ˌkɒrəˈspɒnd/',
+      us: '/ˌkɔːrəˈspɑːnd/',
+    })
+  })
+
+  it('AudioPlayer 长时间无 onPlay/onError 触发最小化超时保护，销毁挂起实例并拦截过期事件；正常 onPlay 则取消超时', () => {
+    vi.useFakeTimers()
+    const audioMock = makeMockAudioFactory()
+    const player = createAudioPlayer(audioMock.factory)
+    const states: string[] = []
+    const errors: string[] = []
+
+    // 场景 1：挂起请求，永不触发 onPlay/onError -> 超时释放并报错
+    player.play('https://hang.invalid/a.mp3', {
+      onState: (s) => states.push(s),
+      onError: (u) => errors.push(u),
+    })
+    expect(audioMock.contexts).toHaveLength(1)
+    vi.advanceTimersByTime(8000)
+    expect(errors).toEqual(['https://hang.invalid/a.mp3'])
+    expect(audioMock.contexts[0].stopCount).toBe(1)
+    expect(audioMock.contexts[0].destroyCount).toBe(1)
+    expect(player.currentSrc()).toBe('')
+
+    // 超时后过期 onPlay / onError / onEnded 均不得污染状态或重复报错
+    audioMock.contexts[0].triggerPlay()
+    audioMock.contexts[0].triggerError({ errMsg: 'late-err' })
+    audioMock.contexts[0].triggerEnded()
+    expect(errors).toEqual(['https://hang.invalid/a.mp3'])
+    expect(player.currentSrc()).toBe('')
+
+    // 场景 2：正常触发 onPlay 后，即使播放超过 8 秒也不会被误杀
+    player.play('https://ok.invalid/long.mp3', {
+      onState: (s) => states.push(s),
+      onError: (u) => errors.push(u),
+    })
+    audioMock.contexts[1].triggerPlay()
+    vi.advanceTimersByTime(15000)
+    expect(errors).toEqual(['https://hang.invalid/a.mp3'])
+    expect(audioMock.contexts[1].stopCount).toBe(0)
+    expect(player.currentSrc()).toBe('https://ok.invalid/long.mp3')
+    player.stop()
+  })
+
+  it('学习页听音题网络挂起无回调时，超时自动降级为文字题且迟到回调不串台', async () => {
+    vi.useFakeTimers()
+    vi.resetModules()
+    const audioMock = makeMockAudioFactory()
+    const storage: Record<string, unknown> = {
+      'wordrex:settings': { bookId: 'jh-pep-7a', hideMeaning: false, reqOnly: false, dailyNew: 5, spell: true },
+      'wordrex:progress': {
+        ...emptyProgress(),
+        session: {
+          id: 's-hang-listen',
+          bookId: 'jh-pep-7a',
+          started: 1000,
+          index: 0,
+          graded: {},
+          newIds: ['ruler'],
+          reviewIds: [],
+          steps: [{ id: 'ruler', kind: 'listen', options: ['ruler', 'bag'] }],
+        },
+      },
+    }
+    const catalog: Catalog = {
+      version: 'hang-v1', dictChunks: 1, stages: [],
+    }
+    const book: Book = {
+      id: 'jh-pep-7a', stage: 'jh', edition: 'pep', editionName: '人教', publisher: '', grade: 7, term: 'a', volume: '七上',
+      units: [{ name: 'Unit 1', words: [makeWord('ruler', 'ruler', '尺子'), makeWord('bag', 'bag', '书包')] }],
+    }
+    const dict: BookDict = {
+      ruler: makeEntry('ruler', { m: 2 | 4 }),
+      bag: makeEntry('bag', { m: 2 | 4 }),
+    }
+    let captured: { data: Record<string, unknown>; [k: string]: unknown } | undefined
+    const fsFiles = new Map<string, string>()
+    ;(globalThis as unknown as { wx: unknown; Page: (d: unknown) => void }).wx = {
+      env: { USER_DATA_PATH: '/mock' },
+      getStorageSync: (k: string) => (k in storage ? JSON.parse(JSON.stringify(storage[k])) : ''),
+      setStorageSync: (k: string, v: unknown) => { storage[k] = JSON.parse(JSON.stringify(v)) },
+      setNavigationBarTitle: () => {},
+      navigateBack: () => {},
+      reLaunch: () => {},
+      createInnerAudioContext: audioMock.factory,
+      getFileSystemManager: () => ({
+        accessSync: () => {},
+        mkdirSync: () => {},
+        readFileSync: (p: string) => {
+          const hit = fsFiles.get(p)
+          if (hit === undefined) throw new Error('ENOENT')
+          return hit
+        },
+        writeFileSync: (p: string, d: string) => { fsFiles.set(p, d) },
+      }),
+      request: ({ url, success, fail }: { url: string; success?: (r: unknown) => void; fail?: (e: unknown) => void }) => {
+        if (url.endsWith('/catalog.json')) success?.({ statusCode: 200, data: catalog })
+        else if (url.endsWith('/books/jh-pep-7a.json')) success?.({ statusCode: 200, data: book })
+        else if (url.endsWith('/books/jh-pep-7a.dict.json')) success?.({ statusCode: 200, data: dict })
+        else fail?.({ errMsg: `404 ${url}` })
+      },
+    }
+    ;(globalThis as unknown as { Page: (d: typeof captured) => void }).Page = (d) => { captured = d }
+
+    const learnPath = '../miniprogram/pages/learn/learn'
+    await import(learnPath)
+    const def = captured!
+    const page: Record<string, unknown> & { data: Record<string, unknown>; setData(p: Record<string, unknown>): void } = {
+      ...def,
+      data: JSON.parse(JSON.stringify(def.data)),
+      setData(patch: Record<string, unknown>) { Object.assign(this.data, patch) },
+    }
+    for (const [k, v] of Object.entries(def)) {
+      if (typeof v === 'function') page[k] = (v as (...args: unknown[]) => unknown).bind(page)
+    }
+
+    await (page.onLoad as (q: Record<string, string>) => Promise<void>)({})
+    expect(page.data.kind).toBe('listen')
+    expect(audioMock.contexts).toHaveLength(1)
+
+    // 音频一直无回调 -> 到达超时阈值自动降级为可作答文字题
+    vi.advanceTimersByTime(8000)
+    expect(page.data.kind).not.toBe('listen')
+    expect(page.data.audioNotice).toBe('发音暂不可用，已切换为文字题')
+    // 迟到的旧上下文 onPlay/onError 不得再把页面切回 playingAudio=true
+    audioMock.contexts[0].triggerPlay()
+    expect(page.data.playingAudio).toBe(false)
+  })
+
+  it('音频提示词更新后 aid 与 catalog.version 同步变化，DataSource 刷新缓存拿到新音频且保留旧收藏与学习进度', async () => {
+    const store = new Map<string, unknown>()
+    const cache: Cache = {
+      read: <T>(k: string) => store.get(k) as T | undefined,
+      write: (k: string, v: unknown) => { store.set(k, JSON.parse(JSON.stringify(v))) },
+    }
+    const bookmarks = addBookmark([], 'nba')
+    const prog = { ...emptyProgress(), cards: { nba: review(undefined, Rating.Good, Date.UTC(2026, 11, 15)) } }
+
+    let currentCatalog: Catalog = { version: '20261215-11111111', dictChunks: 1, stages: [] }
+    const currentBook: Book = {
+      id: 'jh-pep-7a', stage: 'jh', edition: 'pep', editionName: '人教', publisher: '', grade: 7, term: 'a', volume: '七上',
+      units: [{ name: 'Starter Unit 2', words: [makeWord('nba', 'NBA', '全美篮球协会', { kind: 'abbr', req: true })] }],
+    }
+    let currentDict: BookDict = {
+      nba: makeEntry('nba', { w: 'NBA', aid: 'wr-local-nba-old1111111', m: 6 }),
+    }
+    const fetcher = {
+      getJSON: async <T>(url: string): Promise<T> => {
+        if (url.endsWith('/catalog.json')) return JSON.parse(JSON.stringify(currentCatalog)) as T
+        if (url.endsWith('/books/jh-pep-7a.json')) return JSON.parse(JSON.stringify(currentBook)) as T
+        if (url.endsWith('/books/jh-pep-7a.dict.json')) return JSON.parse(JSON.stringify(currentDict)) as T
+        throw new Error(`404 ${url}`)
+      },
+    }
+
+    const ds1 = new DataSource('https://local.invalid/data', fetcher, cache)
+    const [b1, d1] = await Promise.all([ds1.book('jh-pep-7a'), ds1.bookDict('jh-pep-7a')])
+    expect(studyWords(b1, d1, 'https://local.invalid/media')[0].audio).toBe(
+      'https://local.invalid/media/audio/uk/wr-local-nba-old1111111.mp3',
+    )
+
+    // 更新 NBA 提示词 -> 新 aid 与新 catalog.version
+    currentCatalog = { version: '20261215-22222222', dictChunks: 1, stages: [] }
+    currentDict = {
+      nba: makeEntry('nba', { w: 'NBA', aid: 'wr-local-nba-new2222222', m: 6 }),
+    }
+    const ds2 = new DataSource('https://local.invalid/data', fetcher, cache)
+    const [b2, d2] = await Promise.all([ds2.book('jh-pep-7a'), ds2.bookDict('jh-pep-7a')])
+    expect(studyWords(b2, d2, 'https://local.invalid/media')[0].audio).toBe(
+      'https://local.invalid/media/audio/uk/wr-local-nba-new2222222.mp3',
+    )
+    expect(hasBookmark(bookmarks, 'nba')).toBe(true)
+    expect(prog.cards.nba.reps).toBe(1)
   })
 })

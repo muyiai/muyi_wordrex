@@ -297,10 +297,16 @@ def main(
                 bits = entry.get("m") or 0
                 aid = entry.get("aid")
                 hws = hws_map.get(wid, [entry.get("w", "")])
-                rule = None if preserved else pronunciation.rule_for_entry(bid, wid, hws, rules)
+                # 保留册同样必须执行排除规则（避免旧版发布目录在子集重发时继续残留错词性词音）
+                rule = pronunciation.rule_for_entry(bid, wid, hws, rules)
                 new_m = 0
                 final_aid = aid
                 ex_src: Path | None = None
+
+                # 默认可分发模式彻底清除来自混用 build / 旧预览目录的本地补读 aid
+                if not local_preview and is_local_only_audio(aid or ""):
+                    aid = None
+                    final_aid = None
 
                 # Preserve valid example audio if present
                 if aid and (bits & 8):
@@ -320,7 +326,7 @@ def main(
                         new_m |= alias_m
                 elif aid and (local_preview or not is_local_only_audio(aid)):
                     allow_word_bits = not (
-                        not preserved and rule is not None and rule.action in ("exclude_atlas_word", "skip_audio")
+                        rule is not None and rule.action in ("exclude_atlas_word", "skip_audio")
                     )
                     for folder, bit in AUDIO_FILES:
                         if not bits & bit:
@@ -367,11 +373,13 @@ def main(
 
                 prev = merged_dict.get(wid)
                 merged_entry = {**entry, "m": new_m}
+                if not local_preview and is_local_only_audio(merged_entry.get("aid") or ""):
+                    merged_entry.pop("aid", None)
                 if prev:
                     if prev.get("aid") == merged_entry.get("aid"):
                         # Keep conservative intersection when one book excluded a heteronym, otherwise union
                         prev_m = prev.get("m") or 0
-                        if not preserved and rule is not None and rule.action == "exclude_atlas_word":
+                        if rule is not None and rule.action == "exclude_atlas_word":
                             merged_entry["m"] = prev_m & new_m
                         else:
                             merged_entry["m"] = prev_m | new_m
@@ -385,20 +393,28 @@ def main(
 
         catalog = _merge_catalog(build_catalog, prev_catalog, set(selected_ids), set(preserved_books))
 
-        # 3. 词典分块：全量发布沿用 build/dict 块数并同步 m；子集/合并发布按最终全部词条重新分块
+        # 3. 词典分块：全量发布沿用 build/dict 块数并同步 m 与 aid；子集/合并发布按最终全部词条重新分块
         build_dict_dir = bdir / "dict"
         if not book_ids and not preserved_books and build_dict_dir.is_dir():
             for chunk_file in sorted(build_dict_dir.glob("*.json")):
                 chunk = json.loads(chunk_file.read_text(encoding="utf-8"))
                 for wid, entry in chunk.items():
                     if wid in merged_dict:
-                        entry["m"] = merged_dict[wid].get("m", 0)
-                        if merged_dict[wid].get("aid"):
-                            entry["aid"] = merged_dict[wid]["aid"]
+                        m_entry = merged_dict[wid]
+                        entry["m"] = m_entry.get("m", 0)
+                        m_aid = m_entry.get("aid")
+                        if m_aid and (local_preview or not is_local_only_audio(m_aid)):
+                            entry["aid"] = m_aid
+                        elif not local_preview and is_local_only_audio(entry.get("aid") or ""):
+                            entry.pop("aid", None)
                     else:
                         aid = entry.get("aid")
                         orig_m = entry.get("m") or 0
-                        if aid and (local_preview or not is_local_only_audio(aid)):
+                        if not local_preview and is_local_only_audio(aid or ""):
+                            entry.pop("aid", None)
+                            if "m" in entry:
+                                entry["m"] = 0
+                        elif aid:
                             entry["m"] = orig_m & published_audio_bits.get(aid, 0)
                         elif "m" in entry:
                             entry["m"] = 0
@@ -434,6 +450,11 @@ def main(
         files = sorted(p for p in staging.rglob("*") if p.is_file())
         manifest = {str(p.relative_to(staging)): {"size": p.stat().st_size, "sha1": sha1(p)} for p in files}
         (staging / "manifest.json").write_text(json.dumps(manifest, indent=0), encoding="utf-8")
+
+        if not local_preview:
+            dist_errors = pronunciation.validate_distributable_dir(staging)
+            if dist_errors:
+                raise RuntimeError(f"安全拦截：可分发包自检失败（{len(dist_errors)} 项），首项：{dist_errors[0]}")
 
         # 6. 完整就绪后再通过备份回滚安全替换目标发布目录，避免部分失败损坏原目录
         backup = pdir.with_name(f".{pdir.name}.{os.getpid()}.old")
@@ -488,12 +509,9 @@ def upload(env_id, dry_run=False):
     用 CloudBase CLI，先登录一次：npx -p @cloudbase/cli@3 tcb login"""
     import subprocess
 
-    if (PUBLISH / pronunciation.LOCAL_PREVIEW_MARKER).exists():
-        raise RuntimeError(f"安全拦截：{PUBLISH} 包含 {pronunciation.LOCAL_PREVIEW_MARKER}，禁止上传")
-    pub_manifest = json.loads((PUBLISH / "manifest.json").read_text(encoding="utf-8"))
-    local_files = [k for k in pub_manifest if is_local_only_audio(k)]
-    if local_files:
-        raise RuntimeError(f"安全拦截：{PUBLISH} 包含 {len(local_files)} 个本地补读音频（如 {local_files[0]}），禁止上传")
+    dist_errors = pronunciation.validate_distributable_dir(PUBLISH)
+    if dist_errors:
+        raise RuntimeError(f"安全拦截：{PUBLISH} 未通过可分发预检（{len(dist_errors)} 项，如 {dist_errors[0]}），禁止上传")
 
     todo = changed(UPLOADED)
     size = sum((PUBLISH / k).stat().st_size for k in todo)

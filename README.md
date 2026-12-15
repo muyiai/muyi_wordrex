@@ -62,7 +62,8 @@ bookId 形如 `jh-pep-7a`（初中·人教·七年级上册）、`sh-pep-b1`（�
 发音资源按授权边界分为两套物理隔离目录，均位于 git 忽略的 `pipeline/out/` 下：
 
 1. **可分发发布目录 `pipeline/out/publish/`（默认，可用于云存储上传）**：仅使用固定版词光 Word Atlas（`0f1bae41fe5428f0f44781e60282525407b5ae46`，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，英音 Alice / 美音 Sarah 与例句朗读）已验证的成品 MP3，严禁下载词光插图。`pipeline/config/pronunciation.tsv` 显式核对多义异读词（如动词 `excuse`、动词 `graduate`、名词 `update`）与精确别名（如 `sh-wy-b1` 下午 `pm` -> `p-m`），缺音词条保留文字与音标回退。
-2. **个人本机试用目录 `pipeline/out/publish-local-preview/`（仅限本机预览，禁止分发或上传）**：依据 macOS Sonoma 许可协议第 2.F 节，仅在显式执行 `pronounce` 与 `publish --local-preview` 时用本机 `say`（`Daniel` `en_GB` / `Samantha` `en_US`，`-r 155`，44.1kHz 单声道 64kbps MP3）补齐缺音词条到 `pipeline/out/local-audio/` 与 `pipeline/out/publish-local-preview/`。普通 `publish` 与 `upload` 均在代码中硬拦截 `wr-local-*` 文件与试用标记，不会污染可分发包。
+2. **个人本机试用目录 `pipeline/out/publish-local-preview/`（仅限本机预览，禁止分发或上传）**：依据 macOS Sonoma 许可协议第 2.F 节，仅在显式执行 `pronounce` 与 `publish --local-preview` 时用本机 `say`（`Daniel` `en_GB` / `Samantha` `en_US`，`-r 155`，44.1kHz 单声道 64kbps MP3）补齐缺音词条到 `pipeline/out/local-audio/` 与 `pipeline/out/publish-local-preview/`。本版普通 `publish` 与 `upload` 均在代码中遍历书词典、全局分块词典（含 `m=0`）、清单与试用标记硬拦截 `wr-local-*`，不会污染可分发包。
+   > **上传安全边界**：云端上传**只能**使用本版经预检的 `run.py upload` 且仅限默认目录 `pipeline/out/publish/`；早期分支或旧工作区中的旧版上传脚本不含本机试用防护，**严禁**用旧版上传工具或通用同步工具上传 `pipeline/out/publish-local-preview/`。
 
 ```bash
 cd pipeline

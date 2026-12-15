@@ -203,6 +203,7 @@ const HOMOPHONE_GROUPS: readonly (readonly string[])[] = [
   ['some', 'sum'],
   ['way', 'weigh'],
   ['sale', 'sail'],
+  ['sight', 'site'],
   ['tail', 'tale'],
   ['through', 'threw'],
   ['its', "it's"],

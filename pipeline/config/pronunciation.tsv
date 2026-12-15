@@ -11,14 +11,16 @@ jh-pep-7a	us	us	local_prompt		us	us	代词 us /ʌs/，绝不套用 U.S.
 jh-pep-7a	kg	kg	local_prompt		K G	K G	课本音标 /keɪdʒiː/ 按字母读
 jh-pep-7a	p.e	P.E.	local_prompt		P E	P E	课本音标 /piːiː/ 按字母读
 jh-pep-7a	mr	Mr.	local_prompt		Mister	Mister	称谓 Mr. 明确读作 Mister
-jh-pep-7a	mrs	Mrs.	local_prompt		Missus	Missus	称谓 Mrs. 明确读作 Missus
+jh-pep-7a	mrs	Mrs.	local_prompt		Mrs.	Mrs.	直接读作 Mrs.，避免读成 miss us
 jh-pep-7a	ms	Ms.	local_prompt		Mizz	Mizz	称谓 Ms. 明确读作 Mizz
 jh-pep-7a	ok	OK	local_prompt		okay	okay	缩略词明确读作 okay
 jh-pep-7a	bbc	BBC	local_prompt		B B C	B B C	逐字母清晰拼读
 jh-pep-7a	cctv	CCTV	local_prompt		C C T V	C C T V	逐字母清晰拼读
 jh-pep-7a	cd	CD	local_prompt		C D	C D	逐字母清晰拼读
 jh-pep-7a	hb	HB	local_prompt		H B	H B	逐字母清晰拼读
-jh-pep-7a	nba	NBA	local_prompt		N B A	N B A	逐字母清晰拼读
+jh-pep-7a	nba	NBA	local_prompt		N.B.A.	N.B.A.	按 N.B.A. 朗读，修正末尾 A 弱读
+jh-pep-7a	gina	Gina	local_prompt		Gina	Geena	美音用 Geena 修正长元音 /iː/，英音保持原状
+jh-pep-7a	mom	mom	local_prompt		momm	mom	英音用 momm 与 mum 区分，美音保持原状
 jh-pep-7a	tv	TV	local_prompt		T V	T V	逐字母清晰拼读
 jh-pep-7a	ufo	UFO	local_prompt		U F O	U F O	逐字母清晰拼读
 jh-pep-7a	id_card	ID card	local_prompt		I D card	I D card	修正 Daniel 直接念 ID 成 /ɪd/ 的问题
@@ -36,6 +38,11 @@ sh-wy-b1	pm	pm	atlas_alias	p-m			课本为下午 /ˌpiːˈem/，与词光 p-m �
 sh-wy-b1	wind_up	wind up	local_prompt		wined up	wined up	修正双声线误读为 /wɪnd/ 的问题，读作 /waɪnd ʌp/
 sh-wy-b1	graduate	graduate	exclude_atlas_word		gradjooate	gradjooate	课本教动词 /ˈɡrædʒueɪt/，词光录音为名词 /ˈɡrædʒuət/；可分发版不启错音，本地试用按实听核音读作 gradjooate
 sh-wy-b1	update	update	exclude_atlas_word		updayt	updayt	课本教名词 /ˈʌpdeɪt/，词光标注动词 /ˌʌpˈdeɪt/；可分发版不启错音，本地试用按实听核音读作 updayt
+sh-wy-b1	million	million	exclude_atlas_word		million	million	词光原版双音均误读为复数 millions；可分发版不启错音仅保留例句，本地试用按单数 million 合成
+sh-wy-b1	memorise	memorise	local_prompt		memorise	memorize	美音用 memorize 避免误读成 memories，英音保持原状
+sh-wy-b1	dynasty	dynasty	local_prompt		dinnasty	dynasty	英音用 dinnasty 贴合 /ˈdɪnəsti/，美音保持原状
+sh-wy-b1	excerpt	excerpt	local_prompt		eksurpt	excerpt	英音用 eksurpt 去掉错读末尾 s，美音保持原状
 sh-pep-b1	graduate	graduate	exclude_atlas_word		gradjooate	gradjooate	课本音标 /ˈgrædʒueɪt/，避免套用词光名词读音，本地试用按实听核音读作 gradjooate
+sh-pep-b1	million	million	exclude_atlas_word		million	million	词光原版双音均误读为复数 millions；可分发版不启错音仅保留例句，本地试用按单数 million 合成
 sh-wy-b2	content	content	exclude_atlas_word				课本为满意 /kənˈtent/，词光录音为内容 /ˈkɒntent/
 sh-wy-b2	am	am	atlas_alias	a-m			课本为午前 /ˌeɪˈem/，与词光 a-m 一致

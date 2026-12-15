@@ -64,6 +64,7 @@ def _make_mini_build(tmp_path: Path) -> Path:
                 "words": [
                     {"id": "pm", "hw": "pm", "senses": [{"pos": "", "zh": "下午"}], "req": True, "ipa": "/ˌpiːˈem/"},
                     {"id": "graduate", "hw": "graduate", "senses": [{"pos": "v.", "zh": "毕业"}], "req": True, "ipa": "/ˈɡrædʒueɪt/"},
+                    {"id": "million", "hw": "million", "senses": [{"pos": "num.", "zh": "许多，无数"}], "req": True, "ipa": "/ˈmɪljən/"},
                     {"id": "wind_up", "hw": "wind up", "kind": "phrase", "senses": [{"pos": "", "zh": "上发条；结束"}], "req": True},
                 ],
             }
@@ -72,6 +73,7 @@ def _make_mini_build(tmp_path: Path) -> Path:
     sh_dict = {
         "pm": {"id": "pm", "w": "pm", "kind": "word", "senses": [{"pos": "", "zh": "下午"}], "src": "ecdict"},
         "graduate": {"id": "graduate", "w": "graduate", "kind": "word", "senses": [{"pos": "n.", "zh": "毕业生"}], "src": "atlas", "aid": "graduate", "m": 14},
+        "million": {"id": "million", "w": "million", "kind": "word", "senses": [{"pos": "num.", "zh": "一百万"}], "src": "atlas", "aid": "million", "m": 14},
         "wind_up": {"id": "wind_up", "w": "wind up", "kind": "phrase", "senses": [{"pos": "", "zh": "上发条"}], "src": "ecdict"},
     }
     catalog = {
@@ -82,7 +84,7 @@ def _make_mini_build(tmp_path: Path) -> Path:
                 {"id": "jh-pep-7a", "title": "七上", "grade": 7, "units": 1, "words": 5, "req": 5, "qa": True}
             ]}]},
             {"code": "sh", "name": "高中", "editions": [{"code": "wy", "name": "外研版", "publisher": "", "books": [
-                {"id": "sh-wy-b1", "title": "必修一", "grade": 10, "units": 1, "words": 3, "req": 3, "qa": True}
+                {"id": "sh-wy-b1", "title": "必修一", "grade": 10, "units": 1, "words": 4, "req": 4, "qa": True}
             ]}]},
         ],
     }
@@ -120,6 +122,9 @@ def test_pronunciation_tsv_validates_all_prompts_and_special_cases():
     assert rules[("jh-pep-7a", "excuse", "excuse")].action == "exclude_atlas_word"
     assert rules[("sh-wy-b1", "graduate", "graduate")].action == "exclude_atlas_word"
     assert rules[("sh-wy-b1", "update", "update")].action == "exclude_atlas_word"
+    assert rules[("sh-wy-b1", "million", "million")].action == "exclude_atlas_word"
+    assert rules[("sh-wy-b1", "million", "million")].local_uk_prompt == "million"
+    assert rules[("sh-wy-b1", "million", "million")].local_us_prompt == "million"
     assert rules[("jh-pep-7a", "telephone/phone_number", "telephone/phone number")].local_uk_prompt == "telephone number||phone number"
     assert rules[("jh-pep-7a", "ask_..._for", "ask ... for ...")].local_uk_prompt == "ask||for"
     assert rules[("jh-pep-7a", "from_..._to", "from ... to ...")].local_uk_prompt == "from||to"
@@ -169,10 +174,10 @@ def test_distributable_and_local_preview_are_physically_isolated_and_upload_guar
     dist_dir = tmp_path / "out" / "publish"
     prev_dir = tmp_path / "out" / "publish-local-preview"
 
-    # Seed verified Word Atlas MP3s for ruler, excuse, graduate, p-m, and a-m (am must NEVER steal a-m!)
+    # Seed verified Word Atlas MP3s for ruler, excuse, graduate, million, p-m, and a-m (am must NEVER steal a-m!)
     for folder in ("audio/uk", "audio/us", "audio/ex"):
         (amedia / folder).mkdir(parents=True, exist_ok=True)
-        for aid in ("ruler", "excuse", "graduate", "p-m", "a-m"):
+        for aid in ("ruler", "excuse", "graduate", "million", "p-m", "a-m"):
             (amedia / folder / f"{aid}.mp3").write_bytes(_DECODABLE_MP3)
 
     # Seed local-only MP3s for planned local preview items
@@ -215,8 +220,9 @@ def test_distributable_and_local_preview_are_physically_isolated_and_upload_guar
     # sh-wy-b1 pm ("下午") uses verified Word Atlas alias p-m (uk+us = 6, no ex)
     assert sh_dist["pm"]["aid"] == "p-m"
     assert sh_dist["pm"]["m"] == 6
-    # graduate (v.) excludes Word Atlas noun uk+us, keeps ex (8)
+    # graduate (v.) & million (误读复数) exclude Word Atlas uk+us, keep ex (8)
     assert sh_dist["graduate"]["m"] == 8
+    assert sh_dist["million"]["m"] == 8
     # wind_up has no distributable audio -> 0
     assert sh_dist["wind_up"].get("m", 0) == 0
 
@@ -242,6 +248,7 @@ def test_distributable_and_local_preview_are_physically_isolated_and_upload_guar
     assert jh_prev["telephone/phone_number"]["m"] == 6
     assert sh_prev["pm"]["aid"] == "p-m" and sh_prev["pm"]["m"] == 6  # keeps CC BY 4.0 Atlas alias
     assert sh_prev["graduate"]["m"] == 14 and is_local_only_audio(sh_prev["graduate"]["aid"])
+    assert sh_prev["million"]["m"] == 14 and is_local_only_audio(sh_prev["million"]["aid"])
     assert sh_prev["wind_up"]["m"] == 6 and is_local_only_audio(sh_prev["wind_up"]["aid"])
     # Headwords and IDs are NEVER altered
     jh_prev_book = json.loads((prev_dir / "data/books/jh-pep-7a.json").read_text(encoding="utf-8"))
@@ -303,3 +310,167 @@ def test_verify_audio_file_rejects_silent_and_corrupt_mp3(tmp_path):
     )
     res_tone = verify_audio_file(tone)
     assert res_tone["ok"] is True and res_tone["duration"] >= 0.35
+
+
+def test_mixed_full_default_publish_strips_global_dict_local_refs_and_upload_rejects_stale_refs(tmp_path, monkeypatch):
+    """回归：混用 build（书词典与全局分块均含 wr-local-*）做全量默认发布时，必须清除所有书词典与全局分块的个人 aid（含 m=0），且上传预检必须拒绝残留引用。"""
+    bdir = _make_mini_build(tmp_path)
+    amedia = tmp_path / "atlas_media"
+    dist_dir = tmp_path / "out" / "publish"
+    # 生成 0.3s 可听 MP3 供真实 ffmpeg verify_publish 校验
+    tone = tmp_path / "tone_fixture.mp3"
+    subprocess.run(
+        ["ffmpeg", "-hide_banner", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=0.3",
+         "-ac", "1", "-ar", "44100", "-b:a", "64k", str(tone)],
+        check=True,
+    )
+    tone_bytes = tone.read_bytes()
+    for folder in ("audio/uk", "audio/us", "audio/ex"):
+        (amedia / folder).mkdir(parents=True, exist_ok=True)
+        for aid in ("ruler", "p-m"):
+            (amedia / folder / f"{aid}.mp3").write_bytes(tone_bytes)
+
+    # 污染 build：给 jh-pep-7a.dict.json 与 dict/0.json 注入 wr-local-*（含仅出现在全局分块的孤立词条）
+    jh_dict = json.loads((bdir / "books/jh-pep-7a.dict.json").read_text(encoding="utf-8"))
+    jh_dict["am"]["aid"] = f"{LOCAL_AUDIO_PREFIX}am-deadbeef"
+    jh_dict["am"]["m"] = 6
+    (bdir / "books/jh-pep-7a.dict.json").write_text(json.dumps(jh_dict), encoding="utf-8")
+
+    global_chunk = json.loads((bdir / "dict/0.json").read_text(encoding="utf-8"))
+    global_chunk["am"]["aid"] = f"{LOCAL_AUDIO_PREFIX}am-deadbeef"
+    global_chunk["am"]["m"] = 6
+    global_chunk["orphan_local"] = {
+        "id": "orphan_local", "w": "orphan", "kind": "word", "senses": [], "src": "ecdict",
+        "aid": f"{LOCAL_AUDIO_PREFIX}orphan-123456", "m": 0,
+    }
+    (bdir / "dict/0.json").write_text(json.dumps(global_chunk), encoding="utf-8")
+
+    # 1) 全量默认发布（book_ids=None）
+    publish.main(
+        book_ids=None,
+        build_dir=bdir,
+        publish_dir=dist_dir,
+        atlas_media=amedia,
+        forge_media=tmp_path / "no-forge",
+        local_preview=False,
+    )
+
+    # 书词典与全局分块均不得残留任何 wr-local-* aid（包括 m=0）
+    for doc in sorted((dist_dir / "data").rglob("*.json")):
+        if doc.name.endswith(".dict.json") or doc.parent.name == "dict":
+            data = json.loads(doc.read_text(encoding="utf-8"))
+            for wid, entry in data.items():
+                assert not is_local_only_audio(entry.get("aid") or ""), f"{doc.name}:{wid} 残留个人 aid={entry.get('aid')}"
+
+    # verify_publish 默认通过
+    rep = pronunciation.verify_publish(dist_dir, expect_local_preview=False)
+    assert rep["ok"] is True
+
+    # 2) 人为往全局分块塞入一个 m=0 的 wr-local-* 引用（无 marker、无 MP3 文件），verify_publish 与 upload 均必须拦截
+    bad_chunk_path = dist_dir / "data/dict/0.json"
+    bad_chunk = json.loads(bad_chunk_path.read_text(encoding="utf-8"))
+    bad_chunk["am"]["aid"] = f"{LOCAL_AUDIO_PREFIX}stale-ref"
+    bad_chunk["am"]["m"] = 0
+    bad_chunk_path.write_text(json.dumps(bad_chunk), encoding="utf-8")
+
+    rep_bad = pronunciation.verify_publish(dist_dir, expect_local_preview=False)
+    assert rep_bad["ok"] is False
+    assert any("wr-local-" in err or "dict/0.json" in err for err in rep_bad["errors"])
+
+    monkeypatch.setattr(publish, "PUBLISH", dist_dir)
+    monkeypatch.setattr(publish, "UPLOADED", tmp_path / "uploaded.json")
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: pytest.fail("不应执行真实上传"))
+    with pytest.raises(RuntimeError, match="禁止上传"):
+        publish.upload("env-test", dry_run=True)
+
+
+def test_subset_republish_from_legacy_release_applies_heteronym_exclusions_to_preserved_books(tmp_path):
+    """回归：旧版发布目录含 excuse/graduate m=14，仅子集重发小学时，保留的初高中教材也必须剥离错词性词音并保全正文、插图、目录和合法例句音。"""
+    bdir = _make_mini_build(tmp_path)
+    # 补充小学册 ps-pep-3a 到 mini build
+    ps_book = {
+        "id": "ps-pep-3a", "stage": "ps", "edition": "pep", "editionName": "人教版", "publisher": "",
+        "grade": 3, "term": "a", "volume": "三年级上册",
+        "units": [{"name": "Unit 1", "words": [{"id": "ruler", "hw": "ruler", "senses": [{"pos": "", "zh": "尺子"}], "req": True}]}],
+    }
+    ps_dict = {
+        "ruler": {"id": "ruler", "w": "ruler", "kind": "word", "senses": [{"pos": "n.", "zh": "尺子"}], "src": "atlas", "aid": "ruler", "m": 14},
+    }
+    cat = json.loads((bdir / "catalog.json").read_text(encoding="utf-8"))
+    cat["stages"].insert(0, {
+        "code": "ps", "name": "小学", "editions": [{"code": "pep", "name": "人教版", "publisher": "", "books": [
+            {"id": "ps-pep-3a", "title": "三上", "grade": 3, "units": 1, "words": 1, "req": 1, "qa": True}
+        ]}]
+    })
+    (bdir / "catalog.json").write_text(json.dumps(cat), encoding="utf-8")
+    (bdir / "books/ps-pep-3a.json").write_text(json.dumps(ps_book), encoding="utf-8")
+    (bdir / "books/ps-pep-3a.dict.json").write_text(json.dumps(ps_dict), encoding="utf-8")
+
+    amedia = tmp_path / "atlas_media"
+    pub_dir = tmp_path / "out" / "publish"
+    for folder in ("audio/uk", "audio/us", "audio/ex"):
+        (amedia / folder).mkdir(parents=True, exist_ok=True)
+        for aid in ("ruler", "excuse", "graduate", "million", "p-m"):
+            (amedia / folder / f"{aid}.mp3").write_bytes(_DECODABLE_MP3)
+
+    # 先发全量，再模拟旧版发布产物（excuse / graduate / million 仍带旧的 m=14 与对应 uk/us mp3）
+    publish.main(build_dir=bdir, publish_dir=pub_dir, atlas_media=amedia, forge_media=tmp_path / "no-forge")
+    orig_jh_book = (pub_dir / "data/books/jh-pep-7a.json").read_text(encoding="utf-8")
+    orig_sh_book = (pub_dir / "data/books/sh-wy-b1.json").read_text(encoding="utf-8")
+
+    for bid, wid in (("jh-pep-7a", "excuse"), ("sh-wy-b1", "graduate"), ("sh-wy-b1", "million")):
+        p = pub_dir / f"data/books/{bid}.dict.json"
+        d = json.loads(p.read_text(encoding="utf-8"))
+        d[wid]["m"] = 14
+        p.write_text(json.dumps(d), encoding="utf-8")
+        for acc in ("uk", "us"):
+            dst = pub_dir / f"media/audio/{acc}/{wid}.mp3"
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(_DECODABLE_MP3)
+
+    # 仅重发小学 ps-pep-3a
+    publish.main(
+        book_ids=["ps-pep-3a"],
+        build_dir=bdir,
+        publish_dir=pub_dir,
+        atlas_media=amedia,
+        forge_media=tmp_path / "no-forge",
+    )
+
+    # 保留册正文、ID、插图完全不变；错词性/复数错音 word bits (2|4) 已清除，仅保留合法例句音 (m=8)
+    assert (pub_dir / "data/books/jh-pep-7a.json").read_text(encoding="utf-8") == orig_jh_book
+    assert (pub_dir / "data/books/sh-wy-b1.json").read_text(encoding="utf-8") == orig_sh_book
+    jh_after = json.loads((pub_dir / "data/books/jh-pep-7a.dict.json").read_text(encoding="utf-8"))
+    sh_after = json.loads((pub_dir / "data/books/sh-wy-b1.dict.json").read_text(encoding="utf-8"))
+    assert jh_after["excuse"]["m"] == 8
+    assert sh_after["graduate"]["m"] == 8
+    assert sh_after["million"]["m"] == 8
+    assert not (pub_dir / "media/audio/uk/excuse.mp3").exists()
+    assert not (pub_dir / "media/audio/uk/graduate.mp3").exists()
+    assert not (pub_dir / "media/audio/uk/million.mp3").exists()
+    assert (pub_dir / "media/audio/ex/excuse.mp3").is_file()
+    assert (pub_dir / "media/audio/ex/graduate.mp3").is_file()
+    assert (pub_dir / "media/audio/ex/million.mp3").is_file()
+
+
+def test_verified_seven_local_prompt_corrections_and_cache_version_bump():
+    """回归：实听核验的 7 条本机补读提示词准确无误，且提示词变更会生成新 aid 以触发版本缓存刷新。"""
+    rules = pronunciation.load_rules()
+    assert rules[("jh-pep-7a", "nba", "NBA")].local_uk_prompt == "N.B.A."
+    assert rules[("jh-pep-7a", "nba", "NBA")].local_us_prompt == "N.B.A."
+    assert rules[("jh-pep-7a", "mrs", "Mrs.")].local_uk_prompt == "Mrs."
+    assert rules[("jh-pep-7a", "mrs", "Mrs.")].local_us_prompt == "Mrs."
+    assert rules[("sh-wy-b1", "memorise", "memorise")].local_uk_prompt == "memorise"
+    assert rules[("sh-wy-b1", "memorise", "memorise")].local_us_prompt == "memorize"
+    assert rules[("jh-pep-7a", "gina", "Gina")].local_uk_prompt == "Gina"
+    assert rules[("jh-pep-7a", "gina", "Gina")].local_us_prompt == "Geena"
+    assert rules[("sh-wy-b1", "dynasty", "dynasty")].local_uk_prompt == "dinnasty"
+    assert rules[("sh-wy-b1", "dynasty", "dynasty")].local_us_prompt == "dynasty"
+    assert rules[("jh-pep-7a", "mom", "mom")].local_uk_prompt == "momm"
+    assert rules[("jh-pep-7a", "mom", "mom")].local_us_prompt == "mom"
+    assert rules[("sh-wy-b1", "excerpt", "excerpt")].local_uk_prompt == "eksurpt"
+    assert rules[("sh-wy-b1", "excerpt", "excerpt")].local_us_prompt == "excerpt"
+
+    # 提示词变更必然产出不同的 deterministic aid，驱动 catalog.version 指纹变化
+    assert pronunciation.local_aid_for("nba", "N B A", "N B A") != pronunciation.local_aid_for("nba", "N.B.A.", "N.B.A.")
+    assert pronunciation.local_aid_for("memorise", "memorise", "memorise") != pronunciation.local_aid_for("memorise", "memorise", "memorize")
