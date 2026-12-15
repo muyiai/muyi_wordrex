@@ -79,7 +79,7 @@ Page({
       const word = unit.words[this.data.index]
       const entry = dict[word.id]
       const { uk, us } = phonetics(word, entry)
-      const image = wordImageUrl(MEDIA_BASE, word, entry)
+      const image = wordImageUrl(MEDIA_BASE, word)
       const imageToken = this.data.imageToken + 1
       wx.setNavigationBarTitle({ title: word.hw })
       this.setData({

@@ -83,7 +83,7 @@ function makeStudyWord(
     isPhrase: /\s/.test(w.hw.trim()),
     example,
     cloze: example ? clozeOf(w.hw, example.en) : undefined,
-    image: wordImageUrl(mediaBase, w, entry),
+    image: wordImageUrl(mediaBase, w),
     audio: mediaUrl(mediaBase, 'uk', entry),
   }
 }

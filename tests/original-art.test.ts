@@ -5,7 +5,7 @@ import { Cache, DataSource } from '../miniprogram/lib/data'
 import { emptyProgress } from '../miniprogram/lib/progress'
 import { buildSession, quizKind, StudySettings, studyWords } from '../miniprogram/lib/session'
 import { Rating, review } from '../miniprogram/lib/srs'
-import { wordImageUrl } from '../miniprogram/lib/text'
+import { mediaUrl, wordImageUrl } from '../miniprogram/lib/text'
 import { Book, BookDict, BookWord, Catalog, Entry } from '../miniprogram/lib/types'
 import { addBookmark, hasBookmark } from '../miniprogram/lib/vocab'
 
@@ -21,7 +21,7 @@ const makeEntry = (id: string, patch: Partial<Entry> = {}): Entry => ({
   ex: [{ en: `I have a ${id} here.`, zh: '例句。' }],
   src: 'atlas',
   aid: id,
-  m: 1, // 仅插画，无音频
+  m: 1, // 旧数据带有图片位，无音频
   ...patch,
 })
 
@@ -33,38 +33,51 @@ const makeWord = (id: string, zh: string, patch: Partial<BookWord> = {}): BookWo
   ...patch,
 })
 
-describe('wordImageUrl 按教材词义与资源回退', () => {
+const rulerArt = 'wr1-111111111111111111111111'
+const petrolArt = 'wr1-222222222222222222222222'
+const watchArt = 'wr1-333333333333333333333333'
+const mumArt = 'wr1-444444444444444444444444'
+
+describe('只展示按教材词义绘制的原创插图', () => {
   const base = 'https://cdn.example/media'
 
-  it('未设置 word.img 时保持旧版兼容，沿用 entry.aid 与媒体位', () => {
-    expect(wordImageUrl(base, makeWord('ruler', '尺子'), makeEntry('ruler', { m: 1 }))).toBe(
-      'https://cdn.example/media/img/ruler.webp',
-    )
-    expect(wordImageUrl(base, makeWord('ruler', '尺子'), makeEntry('ruler', { m: 0 }))).toBe('')
+  it('忽略旧图片字段、目录路径和无效的内容标识', () => {
+    const old = { ...makeWord('ruler', '尺子'), img: 'ruler' }
+    expect(wordImageUrl(base, old)).toBe('')
+    for (const art of ['', 'ruler', '../img/ruler', 'wr1-f', rulerArt + '1', 'https://other.invalid/img']) {
+      expect(wordImageUrl(base, { ...old, art })).toBe('')
+    }
   })
 
-  it('显式空串 word.img 抑制同词多义或跨册歧义配图，不影响同书另一匹配单元', () => {
-    const watchEntry = makeEntry('watch', { m: 1 })
-    const watchNoun = makeWord('watch', '表；手表', { img: '' })
-    const watchVerb = makeWord('watch', '注视；观看', { senses: [{ pos: 'v.', zh: '注视；观看' }] })
-    expect(wordImageUrl(base, watchNoun, watchEntry)).toBe('')
-    expect(wordImageUrl(base, watchVerb, watchEntry)).toBe('https://cdn.example/media/img/watch.webp')
+  it('同一个 word ID 的不同词义可以使用独立画稿', () => {
+    const a = makeWord('watch', '表；手表', { art: rulerArt })
+    const b = makeWord('watch', '注视；观看', { art: watchArt })
+    expect(wordImageUrl(base + '/', a)).toBe(base + '/art/' + rulerArt + '.webp')
+    expect(wordImageUrl(base, b)).toBe(base + '/art/' + watchArt + '.webp')
   })
 
-  it('支持显式别名 word.img（如 gas[汽油] -> petrol），不改动词条 id', () => {
-    const gasWord = makeWord('gas', '汽油', { img: 'petrol' })
-    const gasEntry = makeEntry('gas', { m: 0 })
-    expect(wordImageUrl(base, gasWord, gasEntry)).toBe('https://cdn.example/media/img/petrol.webp')
+  it('词典图片位和旧缩略图地址始终失效，同一条目中的录音不受影响', () => {
+    const legacy = makeEntry('green', { m: 15 })
+    expect(mediaUrl(base, 'img', legacy)).toBe('')
+    expect(mediaUrl(base, 'thumb', legacy)).toBe('')
+    expect(mediaUrl(base, 'uk', legacy)).toBe(base + '/audio/uk/green.mp3')
+    expect(mediaUrl(base, 'us', legacy)).toBe(base + '/audio/us/green.mp3')
+    expect(mediaUrl(base, 'ex', legacy)).toBe(base + '/audio/ex/green.mp3')
   })
 
-  it('人名/姓氏始终不配图，即使同 wordId 在词典中存在普通词 aid', () => {
-    const greenEntry = makeEntry('green', { m: 1 | 2 })
-    expect(wordImageUrl(base, makeWord('green', '格林（姓）', { hw: 'Green', kind: 'name' }), greenEntry)).toBe('')
+  it('姓氏的姓名牌和颜色卡不互相代用', () => {
+    const nameArt = 'wr1n-abc0123456789abc01234567'
+    const person = makeWord('green', '格林（姓）', { hw: 'Green', kind: 'name', art: nameArt })
+    const colour = makeWord('green', '绿色', { art: watchArt })
+    expect(wordImageUrl(base, person)).toBe(base + '/art/' + nameArt + '.webp')
+    expect(wordImageUrl(base, colour)).toBe(base + '/art/' + watchArt + '.webp')
+    expect(wordImageUrl(base, { ...colour, art: nameArt })).toBe('')
+    expect(wordImageUrl(base, { ...person, art: watchArt })).toBe('')
   })
 
-  it('无媒体模式（base 为空）全部返回空串', () => {
-    expect(wordImageUrl('', makeWord('ruler', '尺子'), makeEntry('ruler', { m: 1 }))).toBe('')
-    expect(wordImageUrl('', makeWord('gas', '汽油', { img: 'petrol' }), makeEntry('gas', { m: 0 }))).toBe('')
+  it('无媒体地址或名字被错误绑定到普通图时仅显示文字', () => {
+    expect(wordImageUrl(base, makeWord('green', '格林', { kind: 'name', art: watchArt }))).toBe('')
+    expect(wordImageUrl('', makeWord('ruler', '尺子', { art: rulerArt }))).toBe('')
   })
 })
 
@@ -84,15 +97,26 @@ describe('只装图与真实音频模式下的出题逻辑', () => {
       {
         name: 'Unit 1',
         words: [
-          makeWord('ruler', '尺子'),
-          makeWord('orange', '橙色', { img: '' }),
-          makeWord('gas', '汽油', { img: 'petrol' }),
+          makeWord('ruler', '尺子', { art: rulerArt }),
+          makeWord('orange', '橙色', {}),
+          makeWord('gas', '汽油', { art: petrolArt }),
           makeWord('green', '格林（姓）', { hw: 'Green', kind: 'name' }),
           makeWord('book', '书'),
         ],
       },
     ],
   }
+
+  it('无词典条目时仍能显示教材插图，同一个词的释义和画稿来自同一行', () => {
+    const first = makeWord('watch', '手表', { art: rulerArt })
+    const second = makeWord('watch', '观看', { art: watchArt, senses: [{ pos: 'v.', zh: '观看' }] })
+    const units = [{ name: 'Unit 3', words: [first] }, { name: 'Unit 5', words: [second] }]
+    const words = studyWords({ ...book, units }, {}, 'media')
+    expect(words).toHaveLength(1)
+    expect(words[0]).toMatchObject({ id: 'watch', meaning: 'n. 手表', image: 'media/art/' + rulerArt + '.webp', audio: '' })
+    const next = studyWords({ ...book, units: [units[1]] }, {}, 'media')
+    expect(next[0]).toMatchObject({ id: 'watch', meaning: 'v. 观看', image: 'media/art/' + watchArt + '.webp' })
+  })
 
   it('只装图（音频位为 0）时不产生音频地址，也不生成听音题', () => {
     const dictImageOnly: BookDict = {
@@ -103,9 +127,9 @@ describe('只装图与真实音频模式下的出题逻辑', () => {
       book: makeEntry('book', { m: 1 }),
     }
     const words = studyWords(book, dictImageOnly, 'https://cdn.example/media')
-    expect(words.find((w) => w.id === 'ruler')?.image).toBe('https://cdn.example/media/img/ruler.webp')
+    expect(words.find((w) => w.id === 'ruler')?.image).toBe('https://cdn.example/media/art/wr1-111111111111111111111111.webp')
     expect(words.find((w) => w.id === 'orange')?.image).toBe('')
-    expect(words.find((w) => w.id === 'gas')?.image).toBe('https://cdn.example/media/img/petrol.webp')
+    expect(words.find((w) => w.id === 'gas')?.image).toBe('https://cdn.example/media/art/wr1-222222222222222222222222.webp')
     expect(words.find((w) => w.id === 'green')?.image).toBe('')
     expect(words.every((w) => w.audio === '')).toBe(true)
 
@@ -160,7 +184,7 @@ describe('页面模板契约与真实交互回退', () => {
   const flush = () => new Promise((r) => setTimeout(r, 0))
 
   const catalog: Catalog = {
-    version: 'atlas-v1',
+    version: 'art-v1',
     dictChunks: 1,
     stages: [{ code: 'jh', name: '初中', editions: [{ code: 't', name: '测试', publisher: '', books: [
       { id: 'jh-t-7a', title: '七上', grade: 7, units: 2, words: 4, req: 4, qa: true },
@@ -172,21 +196,21 @@ describe('页面模板契约与真实交互回退', () => {
       {
         name: 'Unit 3',
         words: [
-          makeWord('watch', '表；手表', { img: '' }),
-          makeWord('ruler', '尺子'),
+          makeWord('watch', '表；手表', {}),
+          makeWord('ruler', '尺子', { art: rulerArt }),
         ],
       },
       {
         name: 'Unit 5',
         words: [
-          makeWord('watch', '注视；观看', { senses: [{ pos: 'v.', zh: '注视；观看' }] }),
-          makeWord('gas', '汽油', { img: 'petrol' }),
+          makeWord('watch', '注视；观看', { art: watchArt, senses: [{ pos: 'v.', zh: '注视；观看' }] }),
+          makeWord('gas', '汽油', { art: petrolArt }),
         ],
       },
     ],
   }
   const dict: BookDict = {
-    watch: makeEntry('watch', { m: 1 }), // 仅插画，无音频
+    watch: makeEntry('watch', { m: 1 }), // 旧数据带有图片位，无音频
     ruler: makeEntry('ruler', { m: 1 | 2 | 4 | 8 }), // 同时含真实音频
     gas: makeEntry('gas', { m: 0 }),
   }
@@ -249,7 +273,7 @@ describe('页面模板契约与真实交互回退', () => {
     // Unit 5 watch（观看）展示配图，使用单元素 wx:for key 槽位，且当前图真错回调后 imageFailed=true
     ;(page.onLoad as (q: Record<string, string>) => void)({ book: 'jh-t-7a', u: '1', i: '0' })
     await flush()
-    expect(String(page.data.image)).toMatch(/\/img\/watch\.webp$/)
+    expect(String(page.data.image)).toMatch(/\/art\/wr1-333333333333333333333333\.webp$/)
     expect(page.data.imageSlots).toEqual([{ token: page.data.imageToken, src: page.data.image }])
     expect(page.data.imageFailed).toBe(false)
     expect(page.data.ukAudio).toBe('')
@@ -266,7 +290,7 @@ describe('页面模板契约与真实交互回退', () => {
     ;(page.onLoad as (q: Record<string, string>) => void)({ book: 'jh-t-7a', u: '0', i: '1' })
     await flush()
     expect(page.data.imageFailed).toBe(false)
-    expect(String(page.data.image)).toMatch(/\/img\/ruler\.webp$/)
+    expect(String(page.data.image)).toMatch(/\/art\/wr1-111111111111111111111111\.webp$/)
     expect(page.data.imageSlots).toEqual([{ token: page.data.imageToken, src: page.data.image }])
     expect(page.data.imageToken).not.toBe(watchToken)
     ;(page.onImageError as (e: unknown) => void)({ currentTarget: { dataset: { token: watchToken, src: watchSrc } } })
@@ -308,7 +332,7 @@ describe('页面模板契约与真实交互回退', () => {
     expect(page.data.wordId).toBe('ruler')
     const a1Token = page.data.imageToken
     const a1Src = page.data.image
-    expect(String(a1Src)).toMatch(/\/img\/ruler\.webp$/)
+    expect(String(a1Src)).toMatch(/\/art\/wr1-111111111111111111111111\.webp$/)
     expect(page.data.imageSlots).toEqual([{ token: a1Token, src: a1Src }])
 
     // A -> B：切到 gas，节点槽位更换为新 token；
@@ -318,7 +342,7 @@ describe('页面模板契约与真实交互回退', () => {
     expect(page.data.wordId).toBe('gas')
     const bToken = page.data.imageToken
     const bSrc = page.data.image
-    expect(String(bSrc)).toMatch(/\/img\/petrol\.webp$/)
+    expect(String(bSrc)).toMatch(/\/art\/wr1-222222222222222222222222\.webp$/)
     expect(page.data.imageSlots).toEqual([{ token: bToken, src: bSrc }])
     expect(bToken).not.toBe(a1Token)
     ;(page.onImageError as (e: unknown) => void)({ currentTarget: { dataset: { token: a1Token, src: a1Src } } })
@@ -448,6 +472,8 @@ describe('页面模板契约与真实交互回退', () => {
     expect(aboutWxml).toContain('https://creativecommons.org/licenses/by/4.0/')
     expect(aboutWxml).toContain('https://github.com/designfuchen/word-atlas')
     expect(aboutWxml).toContain('修改说明')
+    expect(aboutWxml).toContain('Wordrex 原创插图')
+    expect(aboutWxml).not.toContain('插画原图')
   })
 
   it('同 build 先无图、后仅装图再发布：DataSource 凭新 catalog.version 刷新拿到新图且不丢旧收藏与学习卡片，二次无变化命中缓存', async () => {
@@ -465,7 +491,7 @@ describe('页面模板契约与真实交互回退', () => {
     let currentBook: Book = {
       ...book,
       id: 'ps-pep-3a',
-      units: [{ name: 'Unit 1', words: [makeWord('ruler', '尺子', { img: '' }), makeWord('mum', '妈妈')] }],
+      units: [{ name: 'Unit 1', words: [makeWord('ruler', '尺子', {}), makeWord('mum', '妈妈')] }],
     }
     let currentDict: BookDict = {
       ruler: makeEntry('ruler', { m: 0 }),
@@ -484,15 +510,16 @@ describe('页面模板契约与真实交互回退', () => {
 
     const ds1 = new DataSource('https://local.invalid/data', fetcher, cache)
     const [b1, d1] = await Promise.all([ds1.book('ps-pep-3a'), ds1.bookDict('ps-pep-3a')])
-    expect(wordImageUrl('https://local.invalid/media', b1.units[0].words[0], d1.ruler)).toBe('')
-    expect(wordImageUrl('https://local.invalid/media', b1.units[0].words[1], d1.mum)).toBe('')
+    expect(studyWords(b1, d1, 'https://local.invalid/media').every((w) => w.image === '')).toBe(true)
+    expect(wordImageUrl('https://local.invalid/media', b1.units[0].words[0])).toBe('')
+    expect(wordImageUrl('https://local.invalid/media', b1.units[0].words[1])).toBe('')
 
     // 阶段 2：同 build 仅装图并重新 publish -> catalog.version 指纹更新
     currentCatalog = { ...catalog, version: '202612150932-22222222' }
     currentBook = {
       ...book,
       id: 'ps-pep-3a',
-      units: [{ name: 'Unit 1', words: [makeWord('ruler', '尺子'), makeWord('mum', '妈妈', { img: 'mother' })] }],
+      units: [{ name: 'Unit 1', words: [makeWord('ruler', '尺子', { art: rulerArt }), makeWord('mum', '妈妈', { art: mumArt })] }],
     }
     currentDict = {
       ruler: makeEntry('ruler', { m: 1 }),
@@ -500,11 +527,11 @@ describe('页面模板契约与真实交互回退', () => {
     }
     const ds2 = new DataSource('https://local.invalid/data', fetcher, cache)
     const [b2, d2] = await Promise.all([ds2.book('ps-pep-3a'), ds2.bookDict('ps-pep-3a')])
-    expect(wordImageUrl('https://local.invalid/media', b2.units[0].words[0], d2.ruler)).toBe(
-      'https://local.invalid/media/img/ruler.webp',
+    expect(wordImageUrl('https://local.invalid/media', b2.units[0].words[0])).toBe(
+      'https://local.invalid/media/art/wr1-111111111111111111111111.webp',
     )
-    expect(wordImageUrl('https://local.invalid/media', b2.units[0].words[1], d2.mum)).toBe(
-      'https://local.invalid/media/img/mother.webp',
+    expect(wordImageUrl('https://local.invalid/media', b2.units[0].words[1])).toBe(
+      'https://local.invalid/media/art/wr1-444444444444444444444444.webp',
     )
     expect(studyWords(b2, d2, 'https://local.invalid/media').every((w) => w.audio === '')).toBe(true)
     // 旧收藏与 FSRS 卡片完整保留

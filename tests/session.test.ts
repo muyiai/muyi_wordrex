@@ -43,7 +43,7 @@ describe('studyWords', () => {
 
   it('例句挖空、媒体按位标记判断', () => {
     expect(words[0].cloze).toEqual({ before: 'I have a long ', after: '.' })
-    expect(words[0].image).toBe('https://cdn.example/atlas/img/tw-ruler.webp')
+    expect(words[0].image).toBe('') // 旧词典图片 ID 不会回退成图片地址
     expect(words[0].audio).toBe('https://cdn.example/atlas/audio/uk/tw-ruler.mp3')
     expect(words[1].image).toBe('')
     expect(words.find((w) => w.id === 'pencil_box')!.cloze).toEqual({ before: 'My ', after: ' are blue.' })

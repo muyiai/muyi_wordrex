@@ -1,16 +1,8 @@
-"""07 发布：把要上云存储或本机联调的文件整理到 out/publish/，布局和云上一致，小程序按这个布局拼地址。
+"""Prepare data and local assets under out/publish, then swap them in together.
 
-  out/publish/data/catalog.json、data/books/<id>.json、data/books/<id>.dict.json、data/dict/<n>.json
-  out/publish/media/img/<aid>.webp、media/thumb/<aid>.webp、media/audio/{uk,us,ex}/<aid>.mp3
-  out/publish/manifest.json  每个文件的大小和 sha1：重新发布时只上传变化的（见 changed()）
-
-媒体只放课本里实际用得到且本地校验有效的文件：词光的（vendor/word-atlas/media）和生成的（out/forge/media）。
-发布时会按教材词义核验插画（见 tw/atlas_images.py），并按本地实际有效文件同步修正词条媒体位 m，
-避免只装图时暴露不可用音频控件或生成缺音频的听音题，也不破坏已安装真实音频与无媒体模式。
-按子集发布（publish [book_id ...]）时若目标目录已有其他已发布教材与资源，会自动保留其他书的数据、
-目录项与已有有效媒体，避免误删他书；并基于发布数据内容生成确定性 catalog.version 指纹，确保小程序
-运行时按版本号缓存（path@version）在媒体位或插画变化时同步刷新且重复发布保持幂等。
-文件用硬链接，不重复占磁盘。上传用 CloudBase CLI，见 README。
+Images are rendered solely from Wordrex source drawings. Audio is independent:
+preserve verified existing recordings and handle subset republishing without
+changing the textbook, dictionary or catalog metadata of an unselected edition.
 """
 import hashlib
 import json
@@ -20,7 +12,8 @@ import re
 import shutil
 from pathlib import Path
 
-from . import atlas_images
+from . import illustrations
+from .audio_files import is_valid_audio
 from .build import CHUNK_SIZE, chunk_of
 from .dicts import VENDOR
 from .forge import MEDIA_DIR as FORGE_MEDIA
@@ -147,55 +140,6 @@ def _merge_catalog(
     return {**build_catalog, "stages": stages}
 
 
-def _collect_existing_book_media(book: dict, bdict: dict, existing_media: Path,
-                                 amedia: Path, fmedia: Path) -> tuple[dict[str, Path], set[str], dict[str, int]]:
-    """收集已有已发布教材引用的有效媒体文件，避免子集发布时丢失其他书的图片或音频。"""
-    linked: dict[str, Path] = {}
-    img_aids: set[str] = set()
-    audio_bits: dict[str, int] = {}
-
-    def find_existing(rel: str, is_image: bool) -> Path | None:
-        validator = atlas_images.is_valid_webp if is_image else atlas_images.is_valid_audio
-        return next((p for p in (existing_media / rel, amedia / rel, fmedia / rel) if validator(p)), None)
-
-    for unit in book.get("units", []):
-        for word in unit.get("words", []):
-            if word.get("kind") == "name":
-                continue
-            entry = bdict.get(word["id"])
-            if "img" in word:
-                aid = word["img"]
-            elif entry and entry.get("aid") and ((entry.get("m") or 0) & 1):
-                aid = entry["aid"]
-            else:
-                aid = ""
-            if not aid:
-                continue
-            rel = f"img/{aid}.webp"
-            src = find_existing(rel, is_image=True)
-            if src is not None:
-                linked[rel] = src
-                img_aids.add(aid)
-                thumb_rel = f"thumb/{aid}.webp"
-                thumb_src = find_existing(thumb_rel, is_image=True)
-                if thumb_src is not None:
-                    linked[thumb_rel] = thumb_src
-
-    for entry in bdict.values():
-        aid = entry.get("aid")
-        m = entry.get("m") or 0
-        if not aid or not m:
-            continue
-        for folder, bit in AUDIO_FILES:
-            if m & bit:
-                rel = f"{folder}/{aid}.mp3"
-                src = find_existing(rel, is_image=False)
-                if src is not None:
-                    linked[rel] = src
-                    audio_bits[aid] = audio_bits.get(aid, 0) | bit
-    return linked, img_aids, audio_bits
-
-
 def _content_signature(data_dir: Path) -> str:
     """对发布数据目录下的全部教材与词典 JSON 计算确定性内容指纹（排除 catalog.json 自身）。"""
     h = hashlib.sha1()
@@ -208,16 +152,6 @@ def _content_signature(data_dir: Path) -> str:
         h.update(p.read_bytes())
         h.update(b"\0")
     return h.hexdigest()[:8]
-
-
-def media_aids():
-    """打包好的词条里用到的媒体：aid -> 媒体位。"""
-    entries = json.loads((OUT / "enriched.json").read_text(encoding="utf-8"))
-    out = {}
-    for e in entries.values():
-        if e.get("aid") and e.get("m"):
-            out[e["aid"]] = out.get(e["aid"], 0) | e["m"]
-    return out
 
 
 def _load_and_validate_preserved_books(pdir: Path, selected_set: set[str]) -> tuple[dict | None, dict[str, tuple[dict, dict]]]:
@@ -274,53 +208,12 @@ def _load_and_validate_preserved_books(pdir: Path, selected_set: set[str]) -> tu
     return prev_catalog, preserved_books
 
 
-def _selected_has_existing_published_images(pdir: Path, selected_ids: list[str]) -> list[str]:
-    """检查本次选中的教材在既有发布目录中是否已存在有效配图（缺固定索引时避免静默清空）。"""
-    books_dir = pdir / "data" / "books"
-    if not books_dir.is_dir():
-        return []
-    hits = []
-    for bid in selected_ids:
-        bf = books_dir / f"{bid}.json"
-        df = books_dir / f"{bid}.dict.json"
-        if not (bf.is_file() and df.is_file()):
-            continue
-        try:
-            book = json.loads(bf.read_text(encoding="utf-8"))
-            bdict = json.loads(df.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
-            continue
-        has_img = False
-        for unit in book.get("units", []):
-            for word in unit.get("words", []):
-                if word.get("kind") == "name":
-                    continue
-                entry = bdict.get(word["id"])
-                if entry and entry.get("src") == "gen":
-                    continue
-                aid = word["img"] if "img" in word else (entry.get("aid") if entry and ((entry.get("m") or 0) & 1) else "")
-                if aid:
-                    has_img = True
-                    break
-            if has_img:
-                break
-        if has_img:
-            hits.append(bid)
-    return hits
-
-
-def _has_local_atlas_images(amedia: Path) -> bool:
-    img_dir = amedia / "img"
-    return img_dir.is_dir() and any(img_dir.glob("*.webp"))
-
-
 def main(
     book_ids=None,
     build_dir: Path | None = None,
     publish_dir: Path | None = None,
     atlas_media: Path | None = None,
     forge_media: Path | None = None,
-    index_path: Path | None = None,
 ):
     bdir = build_dir or BUILD_DIR
     pdir = publish_dir or PUBLISH
@@ -347,44 +240,15 @@ def main(
     if book_ids:
         prev_catalog, preserved_books = _load_and_validate_preserved_books(pdir, set(selected_ids))
 
-    atlas_index = atlas_images.load_image_index(index_path)
-
-    # 缺少有效固定版插画索引时的兼容保护：
-    # 1) 若目标发布目录对本次教材已存在合法配图，fail closed 拒绝静默覆盖；
-    # 2) 若本地存在旧版词光图片，保守无图回退（绝不配未核验图）并明确提示 --images 迁移命令；
-    # 3) 若纯无媒体离线模式（无索引且无本地图），静默正常完成。
-    if not atlas_index:
-        cmd_hint = (
-            f"python run.py vendor --images {' '.join(selected_ids)}"
-            if book_ids
-            else "python run.py vendor --images [book_id ...]"
-        )
-        existing_img_books = _selected_has_existing_published_images(pdir, selected_ids)
-        if existing_img_books:
-            raise ValueError(
-                f"缺少固定版本（{atlas_images.ATLAS_IMAGE_COMMIT[:9]}）有效词光插画索引或 IMAGES_COMMIT，"
-                f"为防止清空既有已发布配图（{', '.join(existing_img_books)}）已中止发布；"
-                f"请先执行 `{cmd_hint}` 再重新 publish。"
-            )
-        if _has_local_atlas_images(amedia):
-            print(
-                f"publish: 检测到 {amedia / 'img'} 存在词光图片，但缺少固定版本（{atlas_images.ATLAS_IMAGE_COMMIT[:9]}）"
-                f"有效插画索引或 IMAGES_COMMIT；为避免跨义项错图已安全回退为无图。"
-                f"请先执行 `{cmd_hint}` 准备固定版索引后再重新 publish。"
-            )
-
     existing_media = pdir / "media"
-    media_roots = (amedia, fmedia, existing_media) if existing_media.is_dir() else (amedia, fmedia)
-    media_cache: dict[tuple[str, bool], Path | None] = {}
+    audio_sources: dict[tuple[str, bool], Path | None] = {}
 
-    def find_valid(rel: str, is_image: bool) -> Path | None:
-        key = (rel, is_image)
-        if key in media_cache:
-            return media_cache[key]
-        validator = atlas_images.is_valid_webp if is_image else atlas_images.is_valid_audio
-        hit = next((p for root in media_roots if validator(p := root / rel)), None)
-        media_cache[key] = hit
-        return hit
+    def audio_source(rel: str, preserved: bool) -> Path | None:
+        key = (rel, preserved)
+        if key not in audio_sources:
+            roots = (existing_media, amedia, fmedia) if preserved else (amedia, fmedia, existing_media)
+            audio_sources[key] = next((root / rel for root in roots if is_valid_audio(root / rel)), None)
+        return audio_sources[key]
 
     staging = pdir.with_name(f".{pdir.name}.{os.getpid()}.staging")
     if staging.exists():
@@ -394,113 +258,47 @@ def main(
 
     try:
         linked_media: dict[str, Path] = {}
-        published_img_aids: set[str] = set()
         published_audio_bits: dict[str, int] = {}
-        missing_images: set[str] = set()
         merged_dict: dict[str, dict] = {}
         book_reports = []
 
-        # 1. 先保留未在本次子集内的既有已发布教材与其引用的有效媒体
-        for other_id, (obook, odict) in preserved_books.items():
-            olinks, oimgs, oaudio = _collect_existing_book_media(
-                obook, odict, pdir / "media", amedia, fmedia
-            )
-            linked_media.update(olinks)
-            published_img_aids |= oimgs
-            for aid, bits in oaudio.items():
-                published_audio_bits[aid] = published_audio_bits.get(aid, 0) | bits
-            for wid, entry in odict.items():
-                prev = merged_dict.get(wid)
-                if prev is None:
-                    merged_dict[wid] = dict(entry)
-                else:
-                    merged_dict[wid] = {**prev, "m": (prev.get("m") or 0) | (entry.get("m") or 0)}
-            _write_json(staging / "data" / "books" / f"{other_id}.json", obook)
-            _write_json(staging / "data" / "books" / f"{other_id}.dict.json", odict)
-
-        # 2. 对本次目标教材执行词义对齐、有效文件校验与媒体位同步
-        for bid in selected_ids:
-            book_file = bdir / "books" / f"{bid}.json"
-            dict_file = bdir / "books" / f"{bid}.dict.json"
-            book = json.loads(book_file.read_text(encoding="utf-8"))
-            bdict = json.loads(dict_file.read_text(encoding="utf-8"))
-
-            entry_aid_used_for_img: set[str] = set()
-            occ_total = 0
-            occ_aligned = 0
-            occ_published_img = 0
-            occ_missing_img = 0
-            occ_suppressed = 0
-
-            for unit in book.get("units", []):
-                for word in unit.get("words", []):
-                    occ_total += 1
-                    entry = bdict.get(word["id"])
-                    aid, _ = atlas_images.resolve_word_image(word, entry, atlas_index, book_id=bid)
-                    if aid:
-                        occ_aligned += 1
-                        rel = f"img/{aid}.webp"
-                        src = find_valid(rel, is_image=True)
-                        if src is not None:
-                            occ_published_img += 1
-                            linked_media[rel] = src
-                            published_img_aids.add(aid)
-                            thumb_rel = f"thumb/{aid}.webp"
-                            thumb_src = find_valid(thumb_rel, is_image=True)
-                            if thumb_src is not None:
-                                linked_media[thumb_rel] = thumb_src
-                            if entry and entry.get("aid") == aid:
-                                entry_aid_used_for_img.add(word["id"])
-                                word.pop("img", None)
-                            else:
-                                word["img"] = aid
-                        else:
-                            occ_missing_img += 1
-                            missing_images.add(rel)
-                            word["img"] = ""
-                    else:
-                        if entry and entry.get("aid"):
-                            occ_suppressed += 1
-                            word["img"] = ""
-                        else:
-                            word.pop("img", None)
-
+        # Always rebuild image links from the exact book being kept, never from
+        # the newer build of an unselected book or any legacy media folder.
+        for bid in [*preserved_books, *selected_ids]:
+            preserved = bid in preserved_books
+            if preserved:
+                book, bdict = preserved_books[bid]
+            else:
+                docs = bdir / "books"
+                book = json.loads((docs / f"{bid}.json").read_text(encoding="utf-8"))
+                bdict = json.loads((docs / f"{bid}.dict.json").read_text(encoding="utf-8"))
+            if book.get("id") != bid:
+                raise ValueError(f"教材文件与目录不匹配 {bid}")
+            report = illustrations.illustrate(book, staging / "media" / "art")
             for wid, entry in bdict.items():
-                orig_m = entry.get("m") or 0
+                bits = entry.get("m") or 0
                 aid = entry.get("aid")
-                if not aid:
-                    if "m" in entry:
-                        entry["m"] = 0
-                    merged_dict[wid] = dict(entry)
-                    continue
                 new_m = 0
-                if wid in entry_aid_used_for_img and aid in published_img_aids:
-                    new_m |= 1
-                for folder, bit in AUDIO_FILES:
-                    if orig_m & bit:
+                if aid:
+                    for folder, bit in AUDIO_FILES:
+                        if not bits & bit:
+                            continue
                         rel = f"{folder}/{aid}.mp3"
-                        src = find_valid(rel, is_image=False)
+                        src = audio_source(rel, preserved)
                         if src is not None:
                             linked_media[rel] = src
                             new_m |= bit
-                            published_audio_bits[aid] = published_audio_bits.get(aid, 0) | bit
-                entry["m"] = new_m
+                    published_audio_bits[aid] = published_audio_bits.get(aid, 0) | new_m
+                if "m" in entry or new_m:
+                    entry["m"] = new_m
                 prev = merged_dict.get(wid)
-                if prev is None:
-                    merged_dict[wid] = dict(entry)
-                else:
-                    merged_dict[wid] = {**prev, "m": (prev.get("m") or 0) | new_m}
+                if prev and prev.get("aid") == aid:
+                    new_m |= prev.get("m") or 0
+                merged_dict[wid] = {**entry, "m": new_m}
 
             _write_json(staging / "data" / "books" / f"{bid}.json", book)
             _write_json(staging / "data" / "books" / f"{bid}.dict.json", bdict)
-            book_reports.append({
-                "bookId": bid,
-                "occurrences": occ_total,
-                "aligned": occ_aligned,
-                "publishedImages": occ_published_img,
-                "missingImages": occ_missing_img,
-                "suppressed": occ_suppressed,
-            })
+            book_reports.append((bid, sum(bool(r["art"]) for r in report), len(report)))
 
         catalog = _merge_catalog(build_catalog, prev_catalog, set(selected_ids), set(preserved_books))
 
@@ -516,9 +314,7 @@ def main(
                         aid = entry.get("aid")
                         orig_m = entry.get("m") or 0
                         if aid:
-                            new_m = (1 if (orig_m & 1) and aid in published_img_aids else 0)
-                            new_m |= orig_m & published_audio_bits.get(aid, 0)
-                            entry["m"] = new_m
+                            entry["m"] = orig_m & published_audio_bits.get(aid, 0)
                         elif "m" in entry:
                             entry["m"] = 0
                 _write_json(staging / "data" / "dict" / chunk_file.name, chunk)
@@ -568,21 +364,15 @@ def main(
 
     total = sum(v["size"] for v in manifest.values())
     data_sz = sum(v["size"] for k, v in manifest.items() if k.startswith("data/"))
-    img_count = sum(1 for k in manifest if k.startswith("media/img/"))
+    img_count = sum(1 for k in manifest if k.startswith("media/art/"))
     audio_count = sum(1 for k in manifest if k.startswith("media/audio/"))
     preserved_note = f"，保留他书 {len(preserved_books)} 册" if preserved_books else ""
     print(
         f"publish: {len(manifest)} 个文件，{total / 1e6:.1f} MB"
         f"（数据 {data_sz / 1e6:.1f} MB，插画 {img_count} 张，音频 {audio_count} 个{preserved_note}）-> {pdir}"
     )
-    for r in book_reports:
-        print(
-            f"  {r['bookId']}: 词条 {r['occurrences']}，语义对齐 {r['aligned']}，"
-            f"已发布有图 {r['publishedImages']}，缺图回退 {r['missingImages']}，语义抑制 {r['suppressed']}"
-        )
-    if missing_images:
-        sample = sorted(missing_images)[:3]
-        print(f"publish: 缺或无效 {len(missing_images)} 张插画（已回退为无图），例如 {sample}")
+    for bid, illustrated, total in book_reports:
+        print(f"  {bid} 原创插图覆盖 {illustrated}/{total}")
     return manifest
 
 

@@ -1,7 +1,8 @@
 """管线入口：python run.py <step> [book_id ...]
 
 steps: vendor [--images [book_id ...]] [--media] [--refresh] | manifest | fetch | ocr | extract | normalize | qa | enrich | build | all
-       forge text|images|audio [--limit N] [--dry-run]  生成词光没有的词条（见 tw/forge.py）
+       illustrate [book_id ...]  离线绘制 Wordrex 插图和清单，无模型调用
+       forge text|audio [--limit N] [--dry-run]  生成词光没有的词条（见 tw/forge.py）
        publish [book_id ...]  整理要上云存储或本机联调的数据和媒体到 out/publish/
        upload --env <环境ID> [--dry-run]  把 out/publish/ 里变化的文件传到云存储
 """
@@ -26,6 +27,9 @@ def main(argv):
             images="--images" in ids,
             book_ids=book_ids or None,
         )
+    elif step == "illustrate":
+        from tw import illustrations
+        illustrations.main([x for x in ids if x != "--dry-run"], dry_run="--dry-run" in ids)
     elif step == "manifest":
         manifest.main(refresh="--refresh" in ids)
     elif step == "fetch":

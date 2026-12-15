@@ -6,7 +6,7 @@
 // 数据域名要加到小程序后台的 request 合法域名；媒体只用在 <image>、音频，不受合法域名限制。
 export const DATA_BASE = 'http://localhost:8787/data'
 
-// 词光和生成的插画、录音（img/<aid>.webp、audio/uk/<aid>.mp3 ……）所在地址。为空时不显示图片和播放按钮。
+// Wordrex 原创插图 art/<内容标识>.webp 和录音 audio/uk/<aid>.mp3。为空时只展示文字。
 export const MEDIA_BASE = 'http://localhost:8787/media'
 
 // 云开发环境 ID（学习进度云同步）。为空时进度只存在本机。

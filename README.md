@@ -3,7 +3,8 @@
 从小学到高中、按教材版本和年级单元背英语单词的微信小程序。
 
 - 单词来源：[ChinaTextbook](https://github.com/TapXWorld/ChinaTextbook) 里的英语教材 PDF（书后的按单元单词表）。
-- 词条与插画内容：[词光 Word Atlas](https://github.com/designfuchen/word-atlas)（署名：`Word Atlas contributors — CC BY 4.0`，授权：[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)；插画原图画面未作修改，仅按教材词义筛选匹配后展示，词条内容按教材学习场景整理）+ [ECDICT](https://github.com/skywind3000/ECDICT)（MIT）。
+- 词典释义、例句、搭配和可选录音来自 [词光 Word Atlas](https://github.com/designfuchen/word-atlas)，按教材学习场景整理。署名为 Word Atlas contributors，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。[ECDICT](https://github.com/skywind3000/ECDICT)（MIT）补充释义和音标。
+- 插图由 Wordrex 按单元词义绘制，本地离线生成。
 - 本仓库不包含教材 PDF，也不再分发 PDF，只发布从中整理出的单词列表。
 
 ## 数据管线 `pipeline/`
@@ -30,21 +31,31 @@ cd pipeline
 
 bookId 形如 `jh-pep-7a`（初中·人教·七年级上册）、`sh-pep-b1`（高中·人教·必修第一册）。
 
-### 词光单词插画配置（按教材增量、只装图）
+### Wordrex 原创单词插图
 
-词典文本继续固定在 `ATLAS_COMMIT`，插画单独固定到上游 [Word Atlas](https://github.com/designfuchen/word-atlas) 提交 `7791e1a1d03e1bb314d22c4dc33330f94603c7f9`（见 `pipeline/tw/atlas_images.py`），不改动既有词典释义、学习进度与 `wordId`。可只下载所选教材且经课本词义核验通过的 WebP 插画（不下载音频、不进 git 与小程序包，支持断点续传与损坏重下）：
+画稿由 `tw/art/` 中的矢量路径、形状和配色组成。`tw/illustrations.py` 在本机把它们渲染成 640 × 400 的无损 WebP。配图过程可断网运行，无需模型、API 密钥、外部图片或系统字体。词典中的旧图片标志和本机旧图库都不会用于配图。
+
+| 教材 | 编号 | 已配图的单元词条 |
+|---|---|---:|
+| 人教三年级上册 | `ps-pep-3a` | 64 / 64 |
+| 人教七年级上册 | `jh-pep-7a` | 433 / 433 |
+| 外研高中必修第一册 | `sh-wy-b1` | 411 / 411 |
+
+三册共 908 条，复用后为 844 张独立画稿，含 28 张虚构姓名人物卡。其他教材及尚未核定的新释义保持文字学习。小学 `orange` 表示橙色，初中对应橙子。七年级 Unit 3 的 `watch` 是手表，Unit 5 的 `watch` 是观看。
+
+安装管线依赖并生成对应的 `out/build` 以后，在 `pipeline/` 目录执行以下命令。
 
 ```bash
-cd pipeline
-# 1. 仅下载所选教材对齐后的词光插画到 vendor/word-atlas/media/img/（不传 book_id 则覆盖全部已打包教材）
-../.venv/bin/python run.py vendor --images ps-pep-3a jh-pep-7a sh-wy-b1
-# 2. 按教材词义生成发布目录 out/publish/（仅对本地真实有效的图片/音频保留对应媒体位 m）
+# 可选。单独导出画稿和 out/original-art/inventory.json 供核对
+../.venv/bin/python run.py illustrate ps-pep-3a jh-pep-7a sh-wy-b1
+# 编制本地数据目录。自动渲染原图，不会联网或上传
 ../.venv/bin/python run.py publish ps-pep-3a jh-pep-7a sh-wy-b1
 ```
 
-发布时按单元词条核验课本释义与词光首义是否一致（如小学 `orange`=橙色不配橙子图、初中 `orange`=橙子配图，`watch` 手表/观看、`found` 找到/创立、`bat` 球棒、姓氏/人名与多词短语均保守回退）；只装图时会自动清空缺失音频的媒体位，不显示不可用音频控件也不生成听音题，已有真实音频或无媒体模式（`MEDIA_BASE = ''`）保持原行为。
-
-旧版 `run.py vendor --media` 用户迁移说明：新版本 `vendor --media` 会一并准备固定版插画索引（`atlas-images-index.json` 与 `IMAGES_COMMIT`）；若本机已提前用旧命令下载过媒体而缺少该索引，只需运行一次 `python run.py vendor --images [book_id ...]` 补齐索引（无需重下音频）后再执行 `publish` 即可保留已校验配图与既有音频。
+- `config/illustrations.tsv` 以教材、单元、词条 ID、拼写和词性释义指纹匹配画稿。新增词义时，先核对画稿与语义，再登记对应行。姓名和普通词分开匹配。
+- `out/publish/data/books/` 中的单元词条用 `art` 引用 `out/publish/media/art/` 下的内容哈希文件。原有词条 ID、收藏、复习记录保持不变。仅重建部分教材也会保留其他教材原有的目录和词条，按保留的实际词义更新插图。
+- 运行新版客户端并更新本地数据后，目录版本变化会触发缓存刷新。旧数据、未匹配的词义、无法加载的图片或留空的 `MEDIA_BASE` 均回退到文字。新词卡和单词详情直接展示插图，复习题作答后才展示。
+- 旧命令 `vendor --images` 和 `forge images` 仍可导出本机画稿。单独执行 `vendor --media` 只为词典准备可选录音。没有可用录音时隐藏相应控件，不出听音题。
 
 ## 小程序 `miniprogram/`
 
@@ -61,15 +72,15 @@ npm run dev:data    # 在 http://localhost:8787 提供 pipeline/out/publish（�
 用微信开发者工具「导入项目」选择仓库根目录（`project.config.json` 指向 `miniprogram/`），AppID 先用测试号；
 第一次打开先点「工具 → 构建 npm」（把根目录 `package.json` 的 `dependencies`，即 `ts-fsrs`，构建到 `miniprogram/miniprogram_npm/`）。
 开发时数据从本机读取：工具里「详情 → 本地设置」勾选「不校验合法域名」；真机预览需把 `miniprogram/config.ts`
-的 `DATA_BASE` 改成电脑的局域网 IP。上线前换成云存储 / CDN 地址（M4）。
+的 `DATA_BASE` 和 `MEDIA_BASE` 一并改用电脑的局域网 IP。上线前换成云存储 / CDN 地址（M4）。
 
 | 页面 | 内容 |
 |---|---|
 | `pages/home` | 当前教材、今日学习（待复习、新词、已学、记得牢、连续天数）、单元列表；没选教材时引导去选 |
 | `pages/select` | 学段 → 版本 → 册 |
 | `pages/unit` | 单元单词：音标、释义（课本释义优先），遮住释义、只看要求掌握 |
-| `pages/word` | 单词详情：英美音标、课本释义、词典释义、例句（小学初中只给短句）、搭配、词族、提示，上一个/下一个 |
-| `pages/learn` | 学习：先复习到期的词，再按课本顺序学新词（5 个一组，先认识再回忆）；题型：选义、例句填空（有插画配图）、听音（有音频时）、拼写；FSRS 安排复习 |
+| `pages/word` | 单词详情：英美音标、课本释义、原创插图、词典释义、例句（小学初中只给短句）、搭配、词族、提示，上一个/下一个 |
+| `pages/learn` | 学习：先复习到期的词，再按课本顺序学新词（5 个一组，先认识再回忆）；题型：选义、例句填空、听音（有音频时）、拼写；FSRS 安排复习 |
 | `pages/settings` | 每天新学几个词、拼写题开关 |
 | `pages/about` | 数据来源与授权署名 |
 
@@ -90,8 +101,8 @@ npm run dev:data    # 在 http://localhost:8787 提供 pipeline/out/publish（�
 4. 数据和媒体：
    ```bash
    cd pipeline
-   ../.venv/bin/python run.py vendor --media   # 词光媒体（课本用到的约 2 万个文件）
-   ../.venv/bin/python run.py publish          # 整理到 out/publish/（约 2.8 万个文件、620 MB）
+   ../.venv/bin/python run.py vendor --media   # 可选，下载录音
+   ../.venv/bin/python run.py publish          # 整理数据、原创插图和可用录音到 out/publish/
    npx -p @cloudbase/cli@3 tcb login           # 登录一次
    ../.venv/bin/python run.py upload --env <环境ID>   # 只传新增或变化的文件
    ```
@@ -106,10 +117,11 @@ npm run dev:data    # 在 http://localhost:8787 提供 pipeline/out/publish（�
   - 未通过的 7 本：沪教高中 6 本书后没有总表可核对（已人工抽查，中文释义字体损坏，改用词典释义）；外研小学五下 97.98%（差的 3 个词来自课外阅读词表）
 - [x] 词条补全：词光没有的单词和短语按词光的做法生成（`run.py forge text`，gpt-6.2-sol），3,617 条；
   要求掌握的单词有例句和用法的：小学 98.8%、初中 99.3%、高中 99.0%；短语：小学 92.7%、初中 90.0%、高中 80.3%。
-  插画（`forge images`，gpt-image-2.5-flare）3,611 张已生成，6 张被安全审核拒绝；发音和例句朗读（`forge audio`，需 ElevenLabs key）尚未生成。模型标出的问题见 `out/forge/flags.md`
+  发音和例句朗读（`forge audio`，需 ElevenLabs key）尚未生成。词条标记见 `out/forge/flags.md`。
+- [x] 原创插图首批三册共 908 条单元词条，详情与学习流程均已接入本地画稿。
 - [x] M2 小程序骨架（选教材 / 单元 / 单词浏览）：代码完成，类型检查和单测通过，待在微信开发者工具里实际运行
 - [x] M3 FSRS 复习与题型：代码完成，单测（含用真实课本组题）通过，待在开发者工具里实际运行；
-  学习进度存在本地，复习只覆盖当前这本书的词；听音题和插画要等 M4 配好媒体地址后启用
+  学习进度存在本地，复习只覆盖当前这本书的词；听音题需要实际可用的录音和媒体地址
 - [x] M4 云开发同步与资源上云：代码完成（云函数 sync 及合并规则、小程序端同步、publish / upload 命令），
   测试通过；待填 AppID、云开发环境 ID 后部署云函数、上传数据和媒体
 - [ ] M5 提审

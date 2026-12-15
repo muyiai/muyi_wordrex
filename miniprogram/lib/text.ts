@@ -38,22 +38,19 @@ export function phonetics(word: BookWord, entry?: Entry): { uk: string; us: stri
 }
 
 export type MediaKind = 'img' | 'thumb' | 'uk' | 'us' | 'ex'
-const MEDIA_BIT: Record<MediaKind, number> = { img: 1, thumb: 1, uk: 2, us: 4, ex: 8 }
+const MEDIA_BIT: Record<MediaKind, number> = { img: 0, thumb: 0, uk: 2, us: 4, ex: 8 }
 
-/** 词光媒体文件地址；没有这个文件（媒体位为 0）或没配置地址时返回空串。 */
+/** 词典媒体只提供录音。保留旧接口的参数，但不再按词典 ID 拼出插图 URL。 */
 export function mediaUrl(base: string, kind: MediaKind, entry?: Entry): string {
   if (!base || !entry?.aid || !((entry.m || 0) & MEDIA_BIT[kind])) return ''
-  const path = kind === 'img' || kind === 'thumb' ? `${kind}/${entry.aid}.webp` : `audio/${kind}/${entry.aid}.mp3`
-  return `${base.replace(/\/$/, '')}/${path}`
+  return `${base.replace(/\/$/, '')}/audio/${kind}/${entry.aid}.mp3`
 }
 
-/** 当前教材词条的插画地址：人名不配图；word.img 显式指定对齐后的 aid（空串表示当前词义不配图）；缺省沿用 entry。 */
-export function wordImageUrl(base: string, word: BookWord, entry?: Entry): string {
-  if (!base || word.kind === 'name') return ''
-  if (word.img !== undefined) {
-    return word.img ? `${base.replace(/\/$/, '')}/img/${word.img}.webp` : ''
-  }
-  return mediaUrl(base, 'img', entry)
+/** 只接受当前教材词义绑定的原创画稿。未升级的缓存没有 art 字段，会显示纯文字。 */
+export function wordImageUrl(base: string, word: BookWord): string {
+  const pattern = word.kind === 'name' ? /^wr1n-[0-9a-f]{24}$/ : /^wr1-[0-9a-f]{24}$/
+  if (!base || typeof word.art !== 'string' || !pattern.test(word.art)) return ''
+  return `${base.replace(/\/$/, '')}/art/${word.art}.webp`
 }
 
 export interface ImageSlot {
