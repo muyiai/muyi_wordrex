@@ -1,0 +1,300 @@
+import { readFileSync } from 'fs'
+import { join } from 'path'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { emptyProgress } from '../miniprogram/lib/progress'
+import { buildSession, quizKind, StudySettings, studyWords } from '../miniprogram/lib/session'
+import { wordImageUrl } from '../miniprogram/lib/text'
+import { Book, BookDict, BookWord, Catalog, Entry } from '../miniprogram/lib/types'
+
+const ROOT = join(__dirname, '..')
+const readPage = (rel: string) => readFileSync(join(ROOT, 'miniprogram', 'pages', rel), 'utf8')
+
+const makeEntry = (id: string, patch: Partial<Entry> = {}): Entry => ({
+  id,
+  w: id,
+  kind: 'word',
+  uk: '/test/',
+  senses: [{ pos: 'n.', zh: '释义' }],
+  ex: [{ en: `I have a ${id} here.`, zh: '例句。' }],
+  src: 'atlas',
+  aid: id,
+  m: 1, // 仅插画，无音频
+  ...patch,
+})
+
+const makeWord = (id: string, zh: string, patch: Partial<BookWord> = {}): BookWord => ({
+  id,
+  hw: id,
+  senses: [{ pos: 'n.', zh }],
+  req: true,
+  ...patch,
+})
+
+describe('wordImageUrl 按教材词义与资源回退', () => {
+  const base = 'https://cdn.example/media'
+
+  it('未设置 word.img 时保持旧版兼容，沿用 entry.aid 与媒体位', () => {
+    expect(wordImageUrl(base, makeWord('ruler', '尺子'), makeEntry('ruler', { m: 1 }))).toBe(
+      'https://cdn.example/media/img/ruler.webp',
+    )
+    expect(wordImageUrl(base, makeWord('ruler', '尺子'), makeEntry('ruler', { m: 0 }))).toBe('')
+  })
+
+  it('显式空串 word.img 抑制同词多义或跨册歧义配图，不影响同书另一匹配单元', () => {
+    const watchEntry = makeEntry('watch', { m: 1 })
+    const watchNoun = makeWord('watch', '表；手表', { img: '' })
+    const watchVerb = makeWord('watch', '注视；观看', { senses: [{ pos: 'v.', zh: '注视；观看' }] })
+    expect(wordImageUrl(base, watchNoun, watchEntry)).toBe('')
+    expect(wordImageUrl(base, watchVerb, watchEntry)).toBe('https://cdn.example/media/img/watch.webp')
+  })
+
+  it('支持显式别名 word.img（如 gas[汽油] -> petrol），不改动词条 id', () => {
+    const gasWord = makeWord('gas', '汽油', { img: 'petrol' })
+    const gasEntry = makeEntry('gas', { m: 0 })
+    expect(wordImageUrl(base, gasWord, gasEntry)).toBe('https://cdn.example/media/img/petrol.webp')
+  })
+
+  it('人名/姓氏始终不配图，即使同 wordId 在词典中存在普通词 aid', () => {
+    const greenEntry = makeEntry('green', { m: 1 | 2 })
+    expect(wordImageUrl(base, makeWord('green', '格林（姓）', { hw: 'Green', kind: 'name' }), greenEntry)).toBe('')
+  })
+
+  it('无媒体模式（base 为空）全部返回空串', () => {
+    expect(wordImageUrl('', makeWord('ruler', '尺子'), makeEntry('ruler', { m: 1 }))).toBe('')
+    expect(wordImageUrl('', makeWord('gas', '汽油', { img: 'petrol' }), makeEntry('gas', { m: 0 }))).toBe('')
+  })
+})
+
+describe('只装图与真实音频模式下的出题逻辑', () => {
+  const settings: StudySettings = { dailyNew: 10, retention: 0.9, spell: true }
+
+  const book: Book = {
+    id: 'jh-test-7a',
+    stage: 'jh',
+    edition: 'test',
+    editionName: '测试版',
+    publisher: '',
+    grade: 7,
+    term: 'a',
+    volume: '七年级上册',
+    units: [
+      {
+        name: 'Unit 1',
+        words: [
+          makeWord('ruler', '尺子'),
+          makeWord('orange', '橙色', { img: '' }),
+          makeWord('gas', '汽油', { img: 'petrol' }),
+          makeWord('green', '格林（姓）', { hw: 'Green', kind: 'name' }),
+          makeWord('book', '书'),
+        ],
+      },
+    ],
+  }
+
+  it('只装图（音频位为 0）时不产生音频地址，也不生成听音题', () => {
+    const dictImageOnly: BookDict = {
+      ruler: makeEntry('ruler', { m: 1 }),
+      orange: makeEntry('orange', { m: 0 }),
+      gas: makeEntry('gas', { m: 0 }),
+      green: makeEntry('green', { m: 1 }),
+      book: makeEntry('book', { m: 1 }),
+    }
+    const words = studyWords(book, dictImageOnly, 'https://cdn.example/media')
+    expect(words.find((w) => w.id === 'ruler')?.image).toBe('https://cdn.example/media/img/ruler.webp')
+    expect(words.find((w) => w.id === 'orange')?.image).toBe('')
+    expect(words.find((w) => w.id === 'gas')?.image).toBe('https://cdn.example/media/img/petrol.webp')
+    expect(words.find((w) => w.id === 'green')?.image).toBe('')
+    expect(words.every((w) => w.audio === '')).toBe(true)
+
+    const p = emptyProgress()
+    for (const w of words) {
+      for (let salt = 0; salt < 100; salt++) {
+        expect(quizKind(w, p, settings, salt)).not.toBe('listen')
+      }
+    }
+    const sess = buildSession(words, book.id, p, settings, Date.UTC(2026, 11, 15))
+    expect(sess.steps.some((s) => s.kind === 'listen')).toBe(false)
+  })
+
+  it('已装真实音频（含 bit 2）时保留音频地址并正常可出听音题', () => {
+    const dictWithAudio: BookDict = {
+      ruler: makeEntry('ruler', { m: 1 | 2 }),
+      orange: makeEntry('orange', { m: 2 }),
+      gas: makeEntry('gas', { m: 0 }),
+      green: makeEntry('green', { m: 1 | 2 }),
+      book: makeEntry('book', { m: 1 | 2 }),
+    }
+    const words = studyWords(book, dictWithAudio, 'https://cdn.example/media')
+    const ruler = words.find((w) => w.id === 'ruler')!
+    expect(ruler.audio).toBe('https://cdn.example/media/audio/uk/ruler.mp3')
+    const kinds = new Set(Array.from({ length: 100 }, (_, i) => quizKind(ruler, emptyProgress(), settings, i)))
+    expect(kinds.has('listen')).toBe(true)
+  })
+})
+
+describe('页面模板契约与真实交互回退', () => {
+  interface PageDef {
+    data: Record<string, unknown>
+    [key: string]: unknown
+  }
+  type PageInstance = PageDef & { setData(patch: Record<string, unknown>): void }
+
+  function createPage(def: PageDef): PageInstance {
+    const inst: PageInstance = {
+      ...def,
+      data: JSON.parse(JSON.stringify(def.data)),
+      setData(patch: Record<string, unknown>) {
+        Object.assign(this.data, patch)
+      },
+    }
+    for (const [k, v] of Object.entries(def)) {
+      if (typeof v === 'function') inst[k] = (v as (...args: unknown[]) => unknown).bind(inst)
+    }
+    return inst
+  }
+
+  let captured: PageDef | undefined
+  const flush = () => new Promise((r) => setTimeout(r, 0))
+
+  const catalog: Catalog = {
+    version: 'atlas-v1',
+    dictChunks: 1,
+    stages: [{ code: 'jh', name: '初中', editions: [{ code: 't', name: '测试', publisher: '', books: [
+      { id: 'jh-t-7a', title: '七上', grade: 7, units: 2, words: 4, req: 4, qa: true },
+    ] }] }],
+  }
+  const book: Book = {
+    id: 'jh-t-7a', stage: 'jh', edition: 't', editionName: '测试', publisher: '', grade: 7, term: 'a', volume: '七上',
+    units: [
+      {
+        name: 'Unit 3',
+        words: [
+          makeWord('watch', '表；手表', { img: '' }),
+          makeWord('ruler', '尺子'),
+        ],
+      },
+      {
+        name: 'Unit 5',
+        words: [
+          makeWord('watch', '注视；观看', { senses: [{ pos: 'v.', zh: '注视；观看' }] }),
+          makeWord('gas', '汽油', { img: 'petrol' }),
+        ],
+      },
+    ],
+  }
+  const dict: BookDict = {
+    watch: makeEntry('watch', { m: 1 }), // 仅插画，无音频
+    ruler: makeEntry('ruler', { m: 1 | 2 | 4 | 8 }), // 同时含真实音频
+    gas: makeEntry('gas', { m: 0 }),
+  }
+
+  beforeEach(() => {
+    vi.resetModules()
+    const storage: Record<string, unknown> = {
+      'wordrex:settings': { bookId: 'jh-t-7a', hideMeaning: false, reqOnly: false, dailyNew: 5, spell: true },
+    }
+    const fsFiles = new Map<string, string>()
+    const fakeWx = {
+      env: { USER_DATA_PATH: '/mock' },
+      getStorageSync: (k: string) => (k in storage ? JSON.parse(JSON.stringify(storage[k])) : ''),
+      setStorageSync: (k: string, v: unknown) => { storage[k] = JSON.parse(JSON.stringify(v)) },
+      setNavigationBarTitle: () => {},
+      navigateBack: () => {},
+      reLaunch: () => {},
+      redirectTo: () => {},
+      createInnerAudioContext: () => ({ stop: () => {}, play: () => {}, src: '' }),
+      getFileSystemManager: () => ({
+        accessSync: () => {},
+        mkdirSync: () => {},
+        readFileSync: (p: string) => {
+          const hit = fsFiles.get(p)
+          if (hit === undefined) throw new Error('ENOENT')
+          return hit
+        },
+        writeFileSync: (p: string, d: string) => { fsFiles.set(p, d) },
+      }),
+      request: ({ url, success, fail }: { url: string; success?: (r: unknown) => void; fail?: (e: unknown) => void }) => {
+        if (url.endsWith('/catalog.json')) success?.({ statusCode: 200, data: catalog })
+        else if (url.endsWith('/books/jh-t-7a.json')) success?.({ statusCode: 200, data: book })
+        else if (url.endsWith('/books/jh-t-7a.dict.json')) success?.({ statusCode: 200, data: dict })
+        else fail?.({ errMsg: `404 ${url}` })
+      },
+    }
+    ;(globalThis as unknown as { wx: unknown; Page: (d: PageDef) => void }).wx = fakeWx
+    ;(globalThis as unknown as { Page: (d: PageDef) => void }).Page = (d: PageDef) => { captured = d }
+  })
+
+  async function loadPageModule(path: string): Promise<PageInstance> {
+    captured = undefined
+    await import(path)
+    return createPage(captured!)
+  }
+
+  it('单词详情页按单元区分 watch 词义配图、只装图不暴露音频、破图回退隐藏', async () => {
+    const page = await loadPageModule('../miniprogram/pages/word/word')
+
+    // Unit 3 watch（手表）抑制配图且无音频
+    ;(page.onLoad as (q: Record<string, string>) => void)({ book: 'jh-t-7a', u: '0', i: '0' })
+    await flush()
+    expect(page.data.image).toBe('')
+    expect(page.data.ukAudio).toBe('')
+    expect(page.data.usAudio).toBe('')
+    expect(page.data.exAudio).toBe('')
+
+    // Unit 5 watch（观看）展示配图，且破图回调后 imageFailed=true
+    ;(page.onLoad as (q: Record<string, string>) => void)({ book: 'jh-t-7a', u: '1', i: '0' })
+    await flush()
+    expect(String(page.data.image)).toMatch(/\/img\/watch\.webp$/)
+    expect(page.data.imageFailed).toBe(false)
+    expect(page.data.ukAudio).toBe('')
+    ;(page.onImageError as () => void)()
+    expect(page.data.imageFailed).toBe(true)
+
+    // 切到 Unit 1 ruler（含真实音频）：重置 imageFailed 且保留真实音频地址
+    ;(page.onLoad as (q: Record<string, string>) => void)({ book: 'jh-t-7a', u: '0', i: '1' })
+    await flush()
+    expect(page.data.imageFailed).toBe(false)
+    expect(String(page.data.image)).toMatch(/\/img\/ruler\.webp$/)
+    expect(String(page.data.ukAudio)).toMatch(/\/audio\/uk\/ruler\.mp3$/)
+    expect(String(page.data.usAudio)).toMatch(/\/audio\/us\/ruler\.mp3$/)
+    expect(String(page.data.exAudio)).toMatch(/\/audio\/ex\/ruler\.mp3$/)
+  })
+
+  it('学习页破图回调隐藏并在进入下一步时重置', async () => {
+    const page = await loadPageModule('../miniprogram/pages/learn/learn')
+    await (page.onLoad as (q: Record<string, string>) => Promise<void>)({})
+    expect(page.data.state).toBe('step')
+    expect(page.data.kind).toBe('intro')
+    expect(page.data.imageFailed).toBe(false)
+    ;(page.onImageError as () => void)()
+    expect(page.data.imageFailed).toBe(true)
+    ;(page.next as () => void)()
+    expect(page.data.imageFailed).toBe(false)
+  })
+
+  it('WXML 模板布局与防剧透、版权署名契约', () => {
+    const wordWxml = readPage('word/word.wxml')
+    expect(wordWxml.indexOf('illustration-card')).toBeGreaterThan(wordWxml.indexOf('课本释义'))
+    expect(wordWxml.indexOf('illustration-card')).toBeLessThan(wordWxml.indexOf('词典释义'))
+    expect(wordWxml).toContain('wx:if="{{image && !imageFailed}}"')
+    expect(wordWxml).toContain('mode="aspectFit"')
+    expect(wordWxml).toContain('binderror="onImageError"')
+
+    const learnWxml = readPage('learn/learn.wxml')
+    const beforeFeedback = learnWxml.split('answered && kind !== \'intro\'')[0]
+    const afterIntroBeforeFeedback = beforeFeedback.split("kind === 'meaning'")[1]
+    // 回忆题型（meaning / cloze / listen / spell）作答前绝不出现 <image
+    expect(afterIntroBeforeFeedback).not.toContain('<image')
+    // 新词与作答后揭晓块均带破图隐藏与完整比例展示
+    expect(learnWxml).toContain('mode="aspectFit"')
+    expect(learnWxml).toContain('binderror="onImageError"')
+    const feedbackBlock = learnWxml.split('answered && kind !== \'intro\'')[1]
+    expect(feedbackBlock).toContain('wx:if="{{image && !imageFailed}}"')
+
+    const aboutWxml = readPage('about/about.wxml')
+    expect(aboutWxml).toContain('Word Atlas contributors — CC BY 4.0')
+    expect(aboutWxml).toContain('https://creativecommons.org/licenses/by/4.0/')
+    expect(aboutWxml).toContain('https://github.com/designfuchen/word-atlas')
+    expect(aboutWxml).toContain('修改说明')
+  })
+})

@@ -1,8 +1,8 @@
 """管线入口：python run.py <step> [book_id ...]
 
-steps: vendor [--media] | manifest | fetch | ocr | extract | normalize | qa | enrich | build | all
+steps: vendor [--images [book_id ...]] [--media] [--refresh] | manifest | fetch | ocr | extract | normalize | qa | enrich | build | all
        forge text|images|audio [--limit N] [--dry-run]  生成词光没有的词条（见 tw/forge.py）
-       publish  整理要上云存储的数据和媒体到 out/publish/
+       publish [book_id ...]  整理要上云存储或本机联调的数据和媒体到 out/publish/
        upload --env <环境ID> [--dry-run]  把 out/publish/ 里变化的文件传到云存储
 """
 import sys
@@ -19,7 +19,13 @@ def main(argv):
         return 1
     step, ids = argv[0], argv[1:]
     if step == "vendor":
-        vendor.main(refresh="--refresh" in ids, media="--media" in ids)
+        book_ids = [arg for arg in ids if not arg.startswith("--")]
+        vendor.main(
+            refresh="--refresh" in ids,
+            media="--media" in ids,
+            images="--images" in ids,
+            book_ids=book_ids or None,
+        )
     elif step == "manifest":
         manifest.main(refresh="--refresh" in ids)
     elif step == "fetch":
@@ -39,7 +45,8 @@ def main(argv):
     elif step == "forge":
         forge.main(ids)
     elif step == "publish":
-        publish.main()
+        book_ids = [arg for arg in ids if not arg.startswith("--")]
+        publish.main(book_ids=book_ids or None)
     elif step == "upload":
         if "--env" not in ids or ids.index("--env") + 1 >= len(ids):
             print("用法：python run.py upload --env <云开发环境ID> [--dry-run]")

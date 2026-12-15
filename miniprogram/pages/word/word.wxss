@@ -102,10 +102,16 @@
   font-size: 24rpx;
 }
 
+.illustration-card {
+  padding: 20rpx;
+  text-align: center;
+}
+
 .illustration {
+  display: block;
   width: 100%;
-  border-radius: 20rpx;
-  margin-bottom: 24rpx;
+  height: 340rpx;
+  border-radius: 16rpx;
 }
 
 .example {

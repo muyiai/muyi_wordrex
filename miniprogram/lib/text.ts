@@ -47,6 +47,15 @@ export function mediaUrl(base: string, kind: MediaKind, entry?: Entry): string {
   return `${base.replace(/\/$/, '')}/${path}`
 }
 
+/** 当前教材词条的插画地址：人名不配图；word.img 显式指定对齐后的 aid（空串表示当前词义不配图）；缺省沿用 entry。 */
+export function wordImageUrl(base: string, word: BookWord, entry?: Entry): string {
+  if (!base || word.kind === 'name') return ''
+  if (word.img !== undefined) {
+    return word.img ? `${base.replace(/\/$/, '')}/img/${word.img}.webp` : ''
+  }
+  return mediaUrl(base, 'img', entry)
+}
+
 export function tagNames(entry?: Entry): string[] {
   return (entry?.tags || []).filter((t) => Object.prototype.hasOwnProperty.call(TAG_NAMES, t)).map((t) => TAG_NAMES[t])
 }

@@ -7,7 +7,9 @@
     </view>
     <view class="item">
       <view class="name">释义、例句、搭配、插画、录音</view>
-      <view class="muted">Word Atlas（词光），作者 Word Atlas contributors，以 CC BY 4.0 协议发布。</view>
+      <view class="muted">来源：Word Atlas（词光，https://github.com/designfuchen/word-atlas）。</view>
+      <view class="muted">署名：Word Atlas contributors — CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）。</view>
+      <view class="muted">修改说明：插画原图画面未作修改，仅按教材词义筛选匹配后展示；词条内容按中小学教材学习场景整理。</view>
     </view>
     <view class="item">
       <view class="name">补充释义与音标</view>

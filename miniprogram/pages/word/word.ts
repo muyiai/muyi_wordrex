@@ -1,7 +1,7 @@
 import { MEDIA_BASE } from '../../config'
 import { loadProgress } from '../../lib/progress-store'
 import { source } from '../../lib/source'
-import { collocations, examplesFor, mediaUrl, phonetics, sensesText, tagNames } from '../../lib/text'
+import { collocations, examplesFor, mediaUrl, phonetics, sensesText, tagNames, wordImageUrl } from '../../lib/text'
 import { Example, Sense } from '../../lib/types'
 import { hasBookmark, STATUS_LABELS, wordStatus, WordStatus } from '../../lib/vocab'
 import { loadBookmarks, toggleSavedWord } from '../../lib/vocab-store'
@@ -27,6 +27,7 @@ Page({
     usAudio: '',
     exAudio: '',
     image: '',
+    imageFailed: false,
     tags: [] as string[],
     textbook: '', // 课本释义
     senses: [] as Sense[], // 词典义项
@@ -85,7 +86,8 @@ Page({
         ukAudio: mediaUrl(MEDIA_BASE, 'uk', entry),
         usAudio: mediaUrl(MEDIA_BASE, 'us', entry),
         exAudio: mediaUrl(MEDIA_BASE, 'ex', entry),
-        image: mediaUrl(MEDIA_BASE, 'img', entry),
+        image: wordImageUrl(MEDIA_BASE, word, entry),
+        imageFailed: false,
         tags: tagNames(entry),
         textbook: sensesText(word.senses),
         senses: entry ? entry.senses : [],
@@ -101,6 +103,10 @@ Page({
     } catch (err) {
       this.setData({ state: 'error', error: (err as Error).message })
     }
+  },
+
+  onImageError() {
+    if (!this.data.imageFailed) this.setData({ imageFailed: true })
   },
 
   toggleBookmark() {

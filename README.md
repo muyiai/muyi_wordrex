@@ -3,7 +3,7 @@
 从小学到高中、按教材版本和年级单元背英语单词的微信小程序。
 
 - 单词来源：[ChinaTextbook](https://github.com/TapXWorld/ChinaTextbook) 里的英语教材 PDF（书后的按单元单词表）。
-- 词条内容：[词光 Word Atlas](https://github.com/designfuchen/word-atlas)（CC BY 4.0，署名 “Word Atlas contributors”）+ [ECDICT](https://github.com/skywind3000/ECDICT)（MIT）。
+- 词条与插画内容：[词光 Word Atlas](https://github.com/designfuchen/word-atlas)（署名：`Word Atlas contributors — CC BY 4.0`，授权：[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)；插画原图画面未作修改，仅按教材词义筛选匹配后展示，词条内容按教材学习场景整理）+ [ECDICT](https://github.com/skywind3000/ECDICT)（MIT）。
 - 本仓库不包含教材 PDF，也不再分发 PDF，只发布从中整理出的单词列表。
 
 ## 数据管线 `pipeline/`
@@ -29,6 +29,20 @@ cd pipeline
 | 打包 | `tw/build.py` | `out/build/`：`catalog.json`、`books/`、`dict/` |
 
 bookId 形如 `jh-pep-7a`（初中·人教·七年级上册）、`sh-pep-b1`（高中·人教·必修第一册）。
+
+### 词光单词插画配置（按教材增量、只装图）
+
+词典文本继续固定在 `ATLAS_COMMIT`，插画单独固定到上游 [Word Atlas](https://github.com/designfuchen/word-atlas) 提交 `7791e1a1d03e1bb314d22c4dc33330f94603c7f9`（见 `pipeline/tw/atlas_images.py`），不改动既有词典释义、学习进度与 `wordId`。可只下载所选教材且经课本词义核验通过的 WebP 插画（不下载音频、不进 git 与小程序包，支持断点续传与损坏重下）：
+
+```bash
+cd pipeline
+# 1. 仅下载所选教材对齐后的词光插画到 vendor/word-atlas/media/img/（不传 book_id 则覆盖全部已打包教材）
+../.venv/bin/python run.py vendor --images ps-pep-3a jh-pep-7a sh-wy-b1
+# 2. 按教材词义生成发布目录 out/publish/（仅对本地真实有效的图片/音频保留对应媒体位 m）
+../.venv/bin/python run.py publish ps-pep-3a jh-pep-7a sh-wy-b1
+```
+
+发布时按单元词条核验课本释义与词光首义是否一致（如小学 `orange`=橙色不配橙子图、初中 `orange`=橙子配图，`watch` 手表/观看、`found` 找到/创立、`bat` 球棒、姓氏/人名与多词短语均保守回退）；只装图时会自动清空缺失音频的媒体位，不显示不可用音频控件也不生成听音题，已有真实音频或无媒体模式（`MEDIA_BASE = ''`）保持原行为。
 
 ## 小程序 `miniprogram/`
 

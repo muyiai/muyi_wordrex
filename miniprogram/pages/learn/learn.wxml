@@ -36,7 +36,9 @@
     <view class="hw">{{hw}}</view>
     <view class="ipa-line" bindtap="play"><text class="ipa">{{ipa}}</text><text wx:if="{{hasAudio}}"> 🔊</text></view>
     <view class="meaning">{{meaning}}</view>
-    <image wx:if="{{image}}" class="pic" src="{{image}}" mode="widthFix" />
+    <view wx:if="{{image && !imageFailed}}" class="pic-wrap">
+      <image class="pic" src="{{image}}" mode="aspectFit" binderror="onImageError" />
+    </view>
     <view wx:if="{{example.en}}" class="example">
       <view>{{example.en}}</view>
       <view class="muted">{{example.zh}}</view>
@@ -49,9 +51,8 @@
     <view class="ipa-line" bindtap="play"><text class="ipa">{{ipa}}</text><text wx:if="{{hasAudio}}"> 🔊</text></view>
   </view>
 
-  <!-- 例句填空：有插画就配图 -->
+  <!-- 例句填空：作答前不显示插画，避免提前泄露答案 -->
   <view wx:elif="{{kind === 'cloze'}}" class="card prompt">
-    <image wx:if="{{image}}" class="pic" src="{{image}}" mode="widthFix" />
     <view class="sentence">{{cloze.before}}<text class="blank">{{answered ? hw : '_____'}}</text>{{cloze.after}}</view>
     <view class="muted">{{example.zh}}</view>
   </view>
@@ -62,9 +63,8 @@
     <view class="muted">点击再听一遍</view>
   </view>
 
-  <!-- 拼写 -->
+  <!-- 拼写：作答前不显示插画，避免提前泄露答案 -->
   <view wx:elif="{{kind === 'spell'}}" class="card prompt">
-    <image wx:if="{{image}}" class="pic" src="{{image}}" mode="widthFix" />
     <view class="meaning">{{meaning}}</view>
     <view wx:if="{{cloze.before || cloze.after}}" class="muted">{{cloze.before}}_____{{cloze.after}}</view>
     <input class="spell-input" value="{{typed}}" bindinput="onType" bindconfirm="submitSpelling" disabled="{{answered}}"
@@ -81,9 +81,12 @@
     <view wx:for="{{options}}" wx:key="id" class="option {{item.state}}" data-id="{{item.id}}" bindtap="choose">{{item.label}}</view>
   </view>
 
-  <!-- 作答后 -->
+  <!-- 作答后：揭晓释义并按需展示插画 -->
   <view wx:if="{{answered && kind !== 'intro'}}" class="feedback {{correct ? 'ok' : 'bad'}}">
     <view>{{correct ? '答对了' : '记一下：'}}<text class="hw-inline">{{hw}}</text> {{meaning}}</view>
+    <view wx:if="{{image && !imageFailed}}" class="pic-wrap reveal-pic">
+      <image class="pic" src="{{image}}" mode="aspectFit" binderror="onImageError" />
+    </view>
   </view>
 
   <button wx:if="{{kind === 'intro'}}" class="btn next" bindtap="next">认识了，下一个</button>

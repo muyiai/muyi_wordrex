@@ -61,6 +61,7 @@ Page({
     example: { en: '', zh: '' },
     cloze: { before: '', after: '' },
     image: '',
+    imageFailed: false,
     hasAudio: false,
     options: [] as Option[],
     typed: '',
@@ -177,6 +178,7 @@ Page({
       example: w.example || { en: '', zh: '' },
       cloze: w.cloze || { before: '', after: '' },
       image: w.image,
+      imageFailed: false,
       hasAudio: !!w.audio,
       options,
       typed: '',
@@ -186,6 +188,10 @@ Page({
     })
     if (s.pending) this.reveal(s.pending.correct, s.pending.value)
     else if (step.kind === 'listen' || (step.kind === 'meaning' && w.audio)) this.play()
+  },
+
+  onImageError() {
+    if (!this.data.imageFailed) this.setData({ imageFailed: true })
   },
 
   toggleBookmark() {

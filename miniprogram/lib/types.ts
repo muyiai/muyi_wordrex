@@ -46,6 +46,7 @@ export interface BookWord {
   new?: boolean // 本系列第一次出现
   ipa?: string // 课本音标
   kind?: 'phrase' | 'abbr' | 'proper' | 'name'
+  img?: string // 按教材当前词义对齐后的插画 aid；空串表示当前词义不配图，省略时沿用 entry.aid
 }
 
 export interface Unit {

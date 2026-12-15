@@ -3,7 +3,7 @@
 import { Book, BookDict, StageCode } from './types'
 import { Grade, isMastered, Rating, review } from './srs'
 import { bumpDay, dayKey, Progress, QuizKind, Session, Step } from './progress'
-import { examplesFor, mediaUrl, phonetics, shortMeaning } from './text'
+import { examplesFor, mediaUrl, phonetics, shortMeaning, wordImageUrl } from './text'
 
 /** 一本书里参与学习的词（只取要求掌握的），带出题需要的信息。 */
 export interface StudyWord {
@@ -83,7 +83,7 @@ function makeStudyWord(
     isPhrase: /\s/.test(w.hw.trim()),
     example,
     cloze: example ? clozeOf(w.hw, example.en) : undefined,
-    image: mediaUrl(mediaBase, 'img', entry),
+    image: wordImageUrl(mediaBase, w, entry),
     audio: mediaUrl(mediaBase, 'uk', entry),
   }
 }
