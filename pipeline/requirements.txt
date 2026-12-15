@@ -3,3 +3,4 @@ pyyaml
 requests
 pytest
 pillow
+resvg-py==0.5.0

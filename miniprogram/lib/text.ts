@@ -38,13 +38,40 @@ export function phonetics(word: BookWord, entry?: Entry): { uk: string; us: stri
 }
 
 export type MediaKind = 'img' | 'thumb' | 'uk' | 'us' | 'ex'
-const MEDIA_BIT: Record<MediaKind, number> = { img: 1, thumb: 1, uk: 2, us: 4, ex: 8 }
+const MEDIA_BIT: Record<MediaKind, number> = { img: 0, thumb: 0, uk: 2, us: 4, ex: 8 }
 
-/** 词光媒体文件地址；没有这个文件（媒体位为 0）或没配置地址时返回空串。 */
+/** 词典媒体只提供录音。保留旧接口的参数，但不再按词典 ID 拼出插图 URL。 */
 export function mediaUrl(base: string, kind: MediaKind, entry?: Entry): string {
   if (!base || !entry?.aid || !((entry.m || 0) & MEDIA_BIT[kind])) return ''
-  const path = kind === 'img' || kind === 'thumb' ? `${kind}/${entry.aid}.webp` : `audio/${kind}/${entry.aid}.mp3`
-  return `${base.replace(/\/$/, '')}/${path}`
+  return `${base.replace(/\/$/, '')}/audio/${kind}/${entry.aid}.mp3`
+}
+
+/** 只接受当前教材词义绑定的原创画稿。未升级的缓存没有 art 字段，会显示纯文字。 */
+export function wordImageUrl(base: string, word: BookWord): string {
+  const pattern = word.kind === 'name' ? /^wr1n-[0-9a-f]{24}$/ : /^wr1-[0-9a-f]{24}$/
+  if (!base || typeof word.art !== 'string' || !pattern.test(word.art)) return ''
+  return `${base.replace(/\/$/, '')}/art/${word.art}.webp`
+}
+
+export interface ImageSlot {
+  token: number
+  src: string
+}
+
+export interface ImageErrorLike {
+  currentTarget?: { dataset?: { token?: number | string; src?: string } }
+  detail?: { errMsg?: string }
+}
+
+/** 核验图片加载失败事件属于当前展示中的这次请求：核对不可变节点 token/src，并在 detail 含具体 URL 时额外拦截串台旧请求。 */
+export function isCurrentImageError(currentSrc: string, currentToken: number, e?: ImageErrorLike): boolean {
+  if (!currentSrc) return false
+  const ds = e?.currentTarget?.dataset
+  if (!ds || Number(ds.token) !== currentToken || ds.src !== currentSrc) return false
+  const errMsg = e?.detail?.errMsg || ''
+  const urlMatch = errMsg.match(/https?:\/\/[^\s'"]+/)
+  if (urlMatch && urlMatch[0] !== currentSrc) return false
+  return true
 }
 
 export function tagNames(entry?: Entry): string[] {

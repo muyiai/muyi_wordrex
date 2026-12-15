@@ -73,9 +73,9 @@ def atlas_entries():
 
 @lru_cache(maxsize=None)
 def atlas_media():
-    """词光 id -> 媒体位标记：1 插画、2 英音、4 美音、8 例句朗读（以 public/atlas/index.json 为准）。"""
+    """只保留词典的录音标记。2 英音，4 美音，8 例句朗读。"""
     with open(ATLAS_INDEX_JSON, encoding="utf-8") as f:
-        return {row[0]: row[6] for row in json.load(f)["words"]}
+        return {row[0]: row[6] & (2 | 4 | 8) for row in json.load(f)["words"]}
 
 
 @lru_cache(maxsize=None)

@@ -1,6 +1,6 @@
-"""词光没有收录的单词和课本短语：按词光的做法生成词条（文本、插画、发音、例句朗读）。
+"""词光没有收录的单词和课本短语：按词光的做法生成词条（文本、发音、例句朗读）。
 
-改编自词光 word-atlas 的 scripts/atlas（MIT，© Word Atlas contributors）：编写规范、画风提示词、
+改编自词光 word-atlas 的 scripts/atlas（MIT，© Word Atlas contributors）：编写规范、
 ElevenLabs 声音（英音 Alice、美音 Sarah）与它一致，新旧词条看起来是一套。和词光不同的地方：
   - 读者是中小学生：例句按这个词最早出现的学段分级（小学很短的简单句），课本释义作为义项提示
   - 输入是 enrich 之后仍没有词光内容的单词和短语（OCR 杂条、人名、专名不生成）
@@ -8,27 +8,24 @@ ElevenLabs 声音（英音 Alice、美音 Sarah）与它一致，新旧词条看
 
 产物（git 忽略）：
   out/forge/text/<aid>.json                 词条
-  out/forge/media/img/<aid>.webp            768px 插画；thumb/<aid>.webp 256px
   out/forge/media/audio/{uk,us,ex}/<aid>.mp3
 
 aid 是 "tw-" 开头的文件名，和词光自己的媒体文件不会重名，上云时可以放进同一个目录。
 
 凭据只从环境变量或 ~/.config/muyi-wordrex/secrets.env 读取，不打印、不写进仓库：
-  TW_LLM_BASE_URL、TW_LLM_API_KEY  OpenAI 兼容接口（/chat/completions、/images/generations）
-  TW_TEXT_MODEL、TW_IMAGE_MODEL    模型名
+  TW_LLM_BASE_URL、TW_LLM_API_KEY  OpenAI 兼容接口（/chat/completions）
+  TW_TEXT_MODEL    模型名
   ELEVENLABS_API_KEY
 
 用法（先 --dry-run 看数量和提示词，再 --limit 试一小批）：
   python run.py forge text   [--limit N] [--workers W] [--dry-run]
-  python run.py forge images [--limit N] [--workers W]
+  python run.py illustrate  本地矢量插画见 tw/illustrations.py
   python run.py forge audio  [--limit N] [--workers W] [--floor 30000]
 """
 import argparse
-import base64
 import concurrent.futures as cf
 import glob
 import hashlib
-import io
 import json
 import os
 import re
@@ -86,14 +83,6 @@ Return strict JSON only: {"entries":[...]} with one entry per input item, same o
 [EXAMPLES]
 Sentences must be safe for children, culturally neutral, and must not mention real brands or living public figures. Do not reuse the same names across entries; avoid 'Tom' and 'Mary'."""
 
-# 与词光一致
-STYLE = (
-    "Mid-century modern editorial illustration, like a plate from a vintage illustrated field guide. "
-    "Strict limited palette: deep ink navy, warm terracotta, mustard ochre, muted sage green and soft sky blue on warm cream paper. "
-    "Flat geometric shapes, confident clean silhouettes, subtle risograph grain and paper texture, gentle shading, "
-    "one clear focal subject with generous negative space, centered square composition, calm and charming mood. "
-    "Absolutely no text, letters, words, numbers, captions, signs, logos, watermarks or frames."
-)
 VOICES = {"uk": "Xb7hH8MSUJpSbSDYk0k2", "us": "EXAVITQu4vr4xnSDxMaL"}  # Alice, Sarah（与词光一致）
 TTS_MODEL = "eleven_v4_turbo"
 
@@ -107,7 +96,7 @@ def load_env():
             if "=" in line and not line.strip().startswith("#"):
                 k, v = line.split("=", 1)
                 env[k.strip()] = v.strip()
-    for name in ("TW_LLM_BASE_URL", "TW_LLM_API_KEY", "TW_TEXT_MODEL", "TW_IMAGE_MODEL", "ELEVENLABS_API_KEY"):
+    for name in ("TW_LLM_BASE_URL", "TW_LLM_API_KEY", "TW_TEXT_MODEL", "ELEVENLABS_API_KEY"):
         if os.environ.get(name):
             env[name] = os.environ[name]
     return env
@@ -327,7 +316,7 @@ def run_text(args):
     write_flags_report()
 
 
-# ---------- 插画 ----------
+# ---------- 已生成词条 ----------
 
 def generated():
     """已生成的词条：aid -> 词条。"""
@@ -338,42 +327,11 @@ def generated():
     return out
 
 
-def gen_image(env, e):
-    from PIL import Image
-
-    payload = {"model": env["TW_IMAGE_MODEL"], "prompt": f"{STYLE}\n\nScene: {e['scene']}", "size": "1024x1024",
-               "quality": "low", "n": 1}
-
-    def call():
-        raw = post(env["TW_LLM_BASE_URL"].rstrip("/") + "/images/generations", payload,
-                   {"Authorization": "Bearer " + env["TW_LLM_API_KEY"]})
-        b64 = json.loads(raw)["data"][0].get("b64_json")
-        if not b64:
-            raise ValueError("没有返回图片")
-        return base64.b64decode(b64)
-
-    image = Image.open(io.BytesIO(with_retry(call))).convert("RGB")
-    for folder, size, quality in (("img", 768, 78), ("thumb", 256, 74)):
-        out = MEDIA_DIR / folder / f"{e['aid']}.webp"
-        out.parent.mkdir(parents=True, exist_ok=True)
-        part = out.with_suffix(".part")
-        image.resize((size, size), Image.LANCZOS).save(part, "WEBP", quality=quality, method=6)
-        part.rename(out)  # 原子写入：读的人不会看到写了一半的文件
-
-
 def run_images(args):
-    # 只画会进小程序的词条；小学、初中的先画
-    todo_entries = sorted((e for e in generated().values() if usable(e)
-                           and not (MEDIA_DIR / "img" / f"{e['aid']}.webp").exists()),
-                          key=lambda e: (STAGE_ORDER[e["stage"]], e["kind"] != "word", e["src"].lower()))
-    if args.limit:
-        todo_entries = todo_entries[: args.limit]
-    print(f"forge images: 待生成 {len(todo_entries)} 张")
-    if args.dry_run or not todo_entries:
-        return
-    env = load_env()
-    require(env, "TW_LLM_BASE_URL", "TW_LLM_API_KEY", "TW_IMAGE_MODEL")
-    run_pool(todo_entries, lambda e: gen_image(env, e), args.workers, label=lambda e: e["w"])
+    from . import illustrations
+    if args.limit is not None and args.limit > 0:
+        raise ValueError("请使用 run.py illustrate [book_id ...] 按教材选择本地画稿")
+    return illustrations.main(dry_run=args.dry_run)
 
 
 # ---------- 发音、例句朗读 ----------
@@ -449,9 +407,9 @@ def run_pool(jobs, fn, workers, label):
 
 
 def media_bits(aid):
-    """与词光一致的媒体位：1 插画、2 英音、4 美音、8 例句朗读。"""
+    """音频媒体位：2 英音、4 美音、8 例句朗读。"""
     bits = 0
-    for bit, path in ((1, f"img/{aid}.webp"), (2, f"audio/uk/{aid}.mp3"), (4, f"audio/us/{aid}.mp3"),
+    for bit, path in ((2, f"audio/uk/{aid}.mp3"), (4, f"audio/us/{aid}.mp3"),
                       (8, f"audio/ex/{aid}.mp3")):
         if (MEDIA_DIR / path).exists():
             bits |= bit

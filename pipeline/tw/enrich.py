@@ -1,7 +1,7 @@
 """05 补全：给所有书里出现的每个 wordId 生成一条词典词条。
 
 查词顺序：词光直接命中 > ECDICT 直接命中 > 词光（原形）> ECDICT（原形）。
-词光有例句、搭配、插画和录音（CC BY 4.0）；ECDICT（MIT）只补音标和中文释义。
+词光提供例句、搭配和录音（CC BY 4.0）；ECDICT（MIT）只补音标和中文释义。
 课本自己的释义按书存在 books/<id>.json 里，不进这里——同一个词在不同教材里的释义可以不同。
 """
 import json
@@ -116,13 +116,13 @@ def build_entry(wid, occ, atlas, ecdict, forged=None):
             "cefr": g.get("cefr", ""), "topic": g.get("topic", ""), "aid": g["aid"], "m": g["m"], "src": "gen",
         })
     elif base:
-        # 变化形式（wore -> wear）：例句、搭配、插画用原形的；释义先放这个词形自己的（wear 的过去式）；
+        # 变化形式（wore -> wear）：例句、搭配和例句录音用原形的；释义先放这个词形自己的（wear 的过去式）；
         # 音标和发音不能用原形的
         b = atlas[base]
         entry.update({
             "uk": occ.get("ipa") or ecdict_ipa(e["phonetic"]), "senses": ecdict_senses(e["translation"])[:1] + b["senses"],
             "ex": b["ex"], "col": b["col"], "fam": b["fam"], "syn": b["syn"], "ant": b["ant"], "tip": b["tip"],
-            "cefr": b["cefr"], "topic": b["topic"], "aid": b["id"], "m": dicts.atlas_media().get(b["id"], 0) & (1 | 8),
+            "cefr": b["cefr"], "topic": b["topic"], "aid": b["id"], "m": dicts.atlas_media().get(b["id"], 0) & 8,
             "src": "atlas",
         })
         lemma = base

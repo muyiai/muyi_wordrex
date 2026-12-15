@@ -49,7 +49,8 @@ describe('text', () => {
   })
 
   it('媒体地址按位标记判断有没有文件', () => {
-    expect(mediaUrl('https://cdn.x/atlas/', 'img', entry)).toBe('https://cdn.x/atlas/img/library.webp')
+    expect(mediaUrl('https://cdn.x/atlas/', 'img', entry)).toBe('') // 旧图片位不再生效
+    expect(mediaUrl('https://cdn.x/atlas/', 'thumb', entry)).toBe('')
     expect(mediaUrl('https://cdn.x/atlas', 'uk', entry)).toBe('https://cdn.x/atlas/audio/uk/library.mp3')
     expect(mediaUrl('https://cdn.x/atlas', 'us', entry)).toBe('') // 没有美音
     expect(mediaUrl('', 'img', entry)).toBe('') // 没配置地址

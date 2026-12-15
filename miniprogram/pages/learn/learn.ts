@@ -3,11 +3,13 @@ import { syncProgress } from '../../lib/cloud-sync'
 import { Progress, QuizKind, Session, Step } from '../../lib/progress'
 import { loadProgress, saveProgress } from '../../lib/progress-store'
 import {
-  advance, allStudyWords, answer, buildSession, buildWordSetSession, gradeFor, sessionStats, StudyWord,
+  advance, allStudyWords, answer, buildSession, buildWordSetSession, gradeFor, repairUnavailableListenStep,
+  sessionStats, StudyWord,
 } from '../../lib/session'
 import { source } from '../../lib/source'
 import { getSettings } from '../../lib/store'
 import { loadStudyWords, studySettings } from '../../lib/study'
+import { ImageSlot, isCurrentImageError } from '../../lib/text'
 import { filterVocab, hasBookmark, parseVocabFilter, VocabFilter, vocabSummary } from '../../lib/vocab'
 import { loadBookmarks, toggleSavedWord } from '../../lib/vocab-store'
 
@@ -61,6 +63,9 @@ Page({
     example: { en: '', zh: '' },
     cloze: { before: '', after: '' },
     image: '',
+    imageToken: 0,
+    imageSlots: [] as ImageSlot[],
+    imageFailed: false,
     hasAudio: false,
     options: [] as Option[],
     typed: '',
@@ -141,6 +146,11 @@ Page({
 
   /** 显示当前这一步；作答后没点继续就退出的，回来时直接显示结果。 */
   show() {
+    const repaired = repairUnavailableListenStep(progress, words, studySettings(getSettings()))
+    if (repaired !== progress) {
+      progress = repaired
+      persistProgress()
+    }
     const s = progress.session as Session
     if (s.index >= s.steps.length) {
       this.setData({ state: 'done', stats: sessionStats(s) })
@@ -162,6 +172,8 @@ Page({
       })
       : []
     stepStart = Date.now()
+    const imageToken = this.data.imageToken + 1
+    const showIntroImage = step.kind === 'intro' && !!w.image
     this.setData({
       state: 'step',
       index: s.index,
@@ -177,6 +189,9 @@ Page({
       example: w.example || { en: '', zh: '' },
       cloze: w.cloze || { before: '', after: '' },
       image: w.image,
+      imageToken,
+      imageSlots: showIntroImage ? [{ token: imageToken, src: w.image }] : [],
+      imageFailed: false,
       hasAudio: !!w.audio,
       options,
       typed: '',
@@ -186,6 +201,13 @@ Page({
     })
     if (s.pending) this.reveal(s.pending.correct, s.pending.value)
     else if (step.kind === 'listen' || (step.kind === 'meaning' && w.audio)) this.play()
+  },
+
+  onImageError(e?: WechatMiniprogram.CustomEvent) {
+    if (this.data.imageFailed) return
+    const slot = this.data.imageSlots[0]
+    if (!slot || !isCurrentImageError(slot.src, slot.token, e)) return
+    this.setData({ imageFailed: true })
   },
 
   toggleBookmark() {
@@ -250,7 +272,15 @@ Page({
       ...o,
       state: (o.id === step.id ? 'right' : o.id === value ? 'wrong' : '') as Option['state'],
     }))
-    this.setData({ answered: true, correct, options })
+    const revealToken = this.data.imageToken + 1
+    this.setData({
+      answered: true,
+      correct,
+      options,
+      imageToken: revealToken,
+      imageSlots: this.data.image ? [{ token: revealToken, src: this.data.image }] : [],
+      imageFailed: false,
+    })
     if (step.kind !== 'listen' && this.data.hasAudio) this.play()
   },
 

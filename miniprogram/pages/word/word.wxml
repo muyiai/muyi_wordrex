@@ -33,6 +33,10 @@
     <view class="textbook">{{textbook}}</view>
   </view>
 
+  <view wx:if="{{imageSlots.length && !imageFailed}}" class="card illustration-card">
+    <image wx:for="{{imageSlots}}" wx:key="token" class="illustration" src="{{item.src}}" data-token="{{item.token}}" data-src="{{item.src}}" mode="aspectFit" lazy-load binderror="onImageError" />
+  </view>
+
   <view wx:if="{{senses.length}}" class="card">
     <view class="label">词典释义<text wx:if="{{lemma}}" class="muted">（原形 {{lemma}}）</text></view>
     <view wx:for="{{senses}}" wx:key="index" class="sense">
@@ -40,8 +44,6 @@
       <view wx:if="{{item.en}}" class="en muted">{{item.en}}</view>
     </view>
   </view>
-
-  <image wx:if="{{image}}" class="illustration" src="{{image}}" mode="widthFix" lazy-load />
 
   <view wx:if="{{examples.length}}" class="card">
     <view class="label">例句</view>
