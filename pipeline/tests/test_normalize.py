@@ -1,6 +1,6 @@
 import pytest
 
-from tw.normalize import classify, make_id, repair, split_note
+from tw.normalize import classify, entry_id, make_id, normalize_book, repair, repair_ocr, split_note
 
 
 @pytest.mark.parametrize("raw, fixed", [
@@ -72,3 +72,42 @@ def test_repair_segments_merged_phrases(raw, fixed):
 ])
 def test_split_note_cleanup(raw, hw):
     assert split_note(raw)[0] == hw
+
+
+def test_repair_ocr_preserves_common_inflected_parallel_forms():
+    assert repair_ocr("am/is") == "am/is"
+    assert repair_ocr("have/has") == "have/has"
+    assert repair_ocr("sedson") == "season"
+
+
+def test_normalize_ocr_backfills_empty_unit_senses_from_index():
+    extracted = {
+        "id": "demo-ocr",
+        "ocr": True,
+        "units": [{"name": "Unit 4", "entries": [
+            {"hw": "am/is", "ipa": "", "senses": [{"pos": "", "zh": "（was）"}], "page": "", "core": False, "ocr": True},
+            {"hw": "have/has", "ipa": "", "senses": [{"pos": "", "zh": "（had）"}], "page": "", "core": False, "ocr": True},
+            {"hw": "August", "ipa": "", "senses": [], "page": "", "core": False, "ocr": True},
+            {"hw": "June", "ipa": "", "senses": [{"pos": "", "zh": "六月"}], "page": "", "core": False, "ocr": True, "ref": "45"},
+        ]}],
+        "index": [
+            {"hw": "am/is", "ipa": "", "senses": [{"pos": "", "zh": "（was）"}], "page": "", "core": False, "ocr": True},
+            {"hw": "have/has", "ipa": "", "senses": [{"pos": "", "zh": "（had）"}], "page": "", "core": False, "ocr": True},
+            {"hw": "August", "ipa": "", "senses": [{"pos": "", "zh": "八月"}], "page": "", "core": False, "ocr": True, "ref": "48"},
+            {"hw": "June", "ipa": "", "senses": [{"pos": "", "zh": "六月（总表）"}], "page": "", "core": False, "ocr": True, "ref": "45"},
+        ],
+        "warnings": [],
+    }
+    norm = normalize_book(extracted)
+    by_id = {w["id"]: w for w in norm["units"][0]["words"]}
+    # OCR 并列词形保持稳定 canonical ID（am / have），同时保留完整展示词头（am/is / have/has）
+    assert "am" in by_id and by_id["am"]["hw"] == "am/is"
+    assert "have" in by_id and by_id["have"]["hw"] == "have/has"
+    assert entry_id("am/is", ocr=True) == "am"
+    assert entry_id("have/has", ocr=True) == "have"
+    # 非 OCR 既有斜线词 ID 语义不变
+    assert entry_id("telephone/phone number", ocr=False) == "telephone/phone_number"
+    assert entry_id("even if/though", ocr=False) == "even_if/though"
+    assert by_id["august"]["senses"] == [{"pos": "", "zh": "八月"}]
+    # 单元表已有释义的不被总表覆盖
+    assert by_id["june"]["senses"] == [{"pos": "", "zh": "六月"}]

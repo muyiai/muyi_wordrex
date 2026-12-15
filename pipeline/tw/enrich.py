@@ -161,6 +161,8 @@ def collect_words():
         for unit in book["units"]:
             for w in unit["words"]:
                 first = words.setdefault(w["id"], dict(w))
+                if "/" in first["hw"] and "/" not in w["hw"]:
+                    first["hw"] = w["hw"]  # 公共词典词头优先用非并列形式，避免受书目排序影响
                 if not first.get("ipa") and w.get("ipa"):
                     first["ipa"] = w["ipa"]  # 第一次出现没有音标（如短语表、扫描版），用后面书里的
                 if not first["senses"] and w["senses"]:

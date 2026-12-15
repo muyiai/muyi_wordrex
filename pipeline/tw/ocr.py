@@ -6,6 +6,7 @@ Vision 把同一行的英文和中文识别成两段（family | 家庭），这�
 """
 import json
 import re
+import statistics
 import subprocess
 import tempfile
 from pathlib import Path
@@ -24,6 +25,42 @@ REF_GAP = 0.40  # 单元号可以离得更远
 HEADING_DIGIT = str.maketrans({"s": "5", "S": "5", "l": "1", "I": "1", "o": "0", "O": "0", "z": "2", "Z": "2"})
 REF_RE = re.compile(r"^U\d{1,2}$")  # 沪教小学总表的单元号 U3：接在词条行末尾
 HEADING_RE = re.compile(r"^(Unit|Module|Lesson) ([sSlIoOzZ\d]{1,2})$")
+STRUCTURAL_RE = re.compile(
+    r"^(Unit|Module|Lesson|Project|Recycle|Starter|Welcome|Vocabulary|Word ?List|Words)\b", re.I
+)
+
+
+def _x_overlaps(a, b, med_h):
+    """实质性水平重叠：排除相邻栏、同行相邻框及极小边缘轻擦。"""
+    ov = min(a[2], b[2]) - max(a[0], b[0])
+    min_w = min(a[2] - a[0], b[2] - b[0])
+    return ov > 0 and ov >= min(min_w * 0.2, med_h * 0.5)
+
+
+def is_tall_noise(o, others, med_h):
+    """仅过滤有充分几何/上下文证据的超高 OCR 噪声（低置信度大水印、竖向误识长条、横向实质重叠且跨多行框），
+    保护正常的大字号横向标题与独立正文行（含双栏相邻高框、同行多框与边缘轻擦）。"""
+    bbox = o["bbox"]
+    x1, y1, x2, y2 = bbox
+    w, h = x2 - x1, y2 - y1
+    if h <= med_h * 3.5:
+        return False
+    text = o["text"].strip()
+    if h <= w and (HEADING_RE.match(text) or STRUCTURAL_RE.match(text)):
+        return False
+    if o.get("conf", 1.0) < 0.5 or (h > w * 2 and len(text) > 1):
+        return True
+    normal_ys = sorted(
+        center(t) for t in others
+        if t is not o
+        and (t["bbox"][3] - t["bbox"][1]) <= med_h * 2.5
+        and y1 <= center(t) <= y2
+        and _x_overlaps(bbox, t["bbox"], med_h)
+    )
+    if not normal_ys:
+        return False
+    rows = 1 + sum(1 for a, b in zip(normal_ys, normal_ys[1:]) if b - a > med_h * 0.6)
+    return rows >= 2
 
 
 def pages_to_ocr(doc):
@@ -81,6 +118,9 @@ def page_lines(observations, page_width):
     间距太大（双栏的两栏之间）；或者一段英文接在中文/页码后面（右栏的下一个词条）。
     单元号 U3 离词条远（沪教小学），而且常常比词条高一两个点，单独放宽。
     """
+    if len(observations) >= 10:
+        med_h = statistics.median(o["bbox"][3] - o["bbox"][1] for o in observations)
+        observations = [o for o in observations if not is_tall_noise(o, observations, med_h)]
     bands = []
     for o in sorted(observations, key=center):
         if bands and bands[-1][0]["bbox"][1] <= center(o) <= bands[-1][0]["bbox"][3]:
@@ -95,9 +135,11 @@ def page_lines(observations, page_width):
             gap = o["bbox"][0] - row[-1]["bbox"][2] if row else 0
             is_ref = bool(REF_RE.match(text))
             too_far = gap > page_width * (REF_GAP if is_ref else ROW_GAP)
+            after_num = (bool(row) and bool(re.fullmatch(r"\d{1,3}", row[-1]["text"].strip()))
+                         and gap > page_width * 0.05)
             new_entry = (re.match(r"[A-Za-z*]", text) and not is_ref
                          and any(re.search(r"[\u4e00-\u9fff]|[\d）)]\s*$", r["text"]) for r in row))
-            if row and (too_far or new_entry):
+            if row and (too_far or after_num or new_entry):
                 rows.append(row)
                 row = []
             row.append(o)

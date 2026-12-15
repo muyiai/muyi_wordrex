@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { Cache, DataSource } from '../miniprogram/lib/data'
 import { emptyProgress, Progress, sanitizeProgress, streak } from '../miniprogram/lib/progress'
 import {
-  advance, answer, buildSession, clozeOf, distractors, gradeFor, quizKind, sessionStats, StudySettings, studyWords,
-  todayPlan,
+  advance, answer, buildSession, clozeOf, distractors, dueIds, gradeFor, nextNew, quizKind, sessionStats, StudySettings,
+  studyWords, todayPlan,
 } from '../miniprogram/lib/session'
-import { Grade, Rating, review } from '../miniprogram/lib/srs'
+import { CardState, Grade, Rating, review } from '../miniprogram/lib/srs'
 import { Book, BookDict, BookWord } from '../miniprogram/lib/types'
 
 const NOW = Date.UTC(2026, 10, 21, 8)
@@ -185,5 +186,50 @@ describe('progress', () => {
     expect(streak({ ...emptyProgress(), days }, new Date(2026, 10, 21))).toBe(2)
     expect(streak({ ...emptyProgress(), days: { ...days, '2026-11-21': { n: 0, r: 3, c: 3, t: 1 } } }, new Date(2026, 10, 21))).toBe(3)
     expect(streak(emptyProgress(), new Date(2026, 10, 21))).toBe(0)
+  })
+
+  it('并列词形更新展示词头后沿用旧词 ID，已有复习进度、出题与显示均正常衔接', async () => {
+    const oldCard: CardState = {
+      due: NOW - 1000, s: 30, d: 4, el: 10, sd: 30, ls: 0, reps: 8, lapses: 0, st: 2,
+      last: NOW - 86_400_000, seen: NOW - 864_000_000,
+    }
+    const p = sanitizeProgress({ ...emptyProgress(), cards: { am: { ...oldCard }, have: { ...oldCard } } })
+    const makeBook = (amHw: string, haveHw: string): Book => ({
+      id: 'ps-bsd-6a', stage: 'ps', edition: 'bsd', editionName: '北师大版', publisher: '北师大',
+      grade: 6, term: 'a', volume: '六年级上册',
+      units: [{
+        name: 'Unit 1',
+        words: [
+          { id: 'have', hw: haveHw, senses: [], req: true },
+          { id: 'am', hw: amHw, senses: [], req: true },
+          { id: 'moon', hw: 'moon', senses: [{ pos: '', zh: '月亮' }], req: true },
+        ],
+      }],
+    })
+    const dict: BookDict = {
+      have: { id: 'have', w: 'have', kind: 'word', senses: [{ pos: 'vt.', zh: '有' }], src: 'ecdict' },
+      am: { id: 'am', w: 'am', kind: 'word', senses: [{ pos: '', zh: 'be的单数第一人称' }], src: 'ecdict' },
+      moon: { id: 'moon', w: 'moon', kind: 'word', senses: [{ pos: 'n.', zh: '月亮' }], src: 'ecdict' },
+    }
+    const oldBook = makeBook('am', 'have')
+    const newBook = makeBook('am/is', 'have/has')
+    const store = new Map<string, unknown>([['books/ps-bsd-6a.json@v1', oldBook]])
+    const cache: Cache = { read: <T>(k: string) => store.get(k) as T | undefined, write: (k, v) => { store.set(k, v) } }
+    const ds = new DataSource('https://local.invalid/data', {
+      getJSON: async <T>(url: string) => (url.endsWith('catalog.json') ? { version: 'v2', dictChunks: 1, stages: [] } : newBook) as T,
+    }, cache)
+
+    const fresh = studyWords(await ds.book('ps-bsd-6a'), dict, '')
+    expect(dueIds(p, fresh, NOW)).toEqual(['have', 'am'])
+    expect(nextNew(fresh, p, 10)).toEqual(['moon'])
+    expect(fresh.find((w) => w.id === 'am')).toMatchObject({ hw: 'am/is', meaning: 'be的单数第一人称' })
+    expect(fresh.find((w) => w.id === 'have')).toMatchObject({ hw: 'have/has', meaning: 'vt. 有' })
+
+    const sess = buildSession(fresh, 'ps-bsd-6a', p, { dailyNew: 5, retention: 0.9, spell: true }, NOW)
+    expect(sess.reviewIds).toEqual(['have', 'am'])
+    expect(sess.newIds).toEqual(['moon'])
+    // 含斜杠的并列展示词头不触发拼写题，正常出选义题且答案在选项中
+    const reviewSteps = sess.steps.filter((st) => st.id === 'have' || st.id === 'am')
+    expect(reviewSteps.every((st) => st.kind === 'meaning' && st.options?.includes(st.id))).toBe(true)
   })
 })
