@@ -37,6 +37,19 @@ export function loadSettingsResult(): SettingsLoadResult {
   try {
     const raw = wx.getStorageSync(SETTINGS_KEY)
     if (raw === '' || raw === undefined) {
+      if (typeof wx.getStorageInfoSync === 'function') {
+        try {
+          const info = wx.getStorageInfoSync()
+          if (!info || !Array.isArray(info.keys)) {
+            return { status: 'read_error', ok: false, settings: { ...DEFAULTS }, error: '校验设置存储键失败' }
+          }
+          if (info.keys.includes(SETTINGS_KEY)) {
+            return { status: 'read_error', ok: false, settings: { ...DEFAULTS }, error: '设置键存在但读取返回空值' }
+          }
+        } catch {
+          return { status: 'read_error', ok: false, settings: { ...DEFAULTS }, error: '校验设置存储键失败' }
+        }
+      }
       return { status: 'empty', ok: true, settings: { ...DEFAULTS } }
     }
     if (!isPlainObject(raw)) {
@@ -73,13 +86,20 @@ export function updateSettings(patch: Partial<Settings>): Settings {
     notifySettingsWarning('设置读取异常，未保存修改')
     return loaded.settings
   }
-  const next = { ...loaded.settings, ...patch }
+  // 写前二次探针拦截单次静默空读导致清空既有 bookId
+  const verify = loadSettingsResult()
+  if (!verify.ok || (loaded.status === 'empty' && verify.status === 'ok')) {
+    console.warn('设置写前校验异常，拒绝覆盖既有设置', loaded.status, verify.status)
+    notifySettingsWarning('设置读取异常，未保存修改')
+    return verify.ok ? verify.settings : loaded.settings
+  }
+  const next = { ...verify.settings, ...patch }
   try {
     wx.setStorageSync(SETTINGS_KEY, next)
     return next
   } catch (err) {
     console.warn('设置保存失败', err)
     notifySettingsWarning('存储空间不足，设置未保存')
-    return loaded.settings
+    return verify.settings
   }
 }

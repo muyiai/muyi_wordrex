@@ -3,7 +3,7 @@ import { createAudioPlayer } from '../../lib/audio'
 import { loadProgress } from '../../lib/progress-store'
 import { source } from '../../lib/source'
 import {
-  collocations, displayHeadword, examplesFor, ImageSlot, isCurrentImageError, lexicalEntryFor, mediaUrl, phonetics, tagNames, textbookMeaning, wordImageUrl,
+  collocations, displayHeadword, examplesForWord, ImageSlot, isCurrentImageError, lexicalEntryFor, mediaUrl, phonetics, tagNames, textbookMeaning, wordImageUrl,
 } from '../../lib/text'
 import { Example, Sense } from '../../lib/types'
 import { hasBookmark, STATUS_LABELS, wordStatus, WordStatus } from '../../lib/vocab'
@@ -40,6 +40,7 @@ Page({
     textbook: '', // 课本释义
     senses: [] as Sense[], // 词典义项
     examples: [] as Example[],
+    otherExamples: [] as Example[], // 词典其他词义例句（与本单元词性/重音不同，清晰区分且不播原例句音）
     cols: [] as { en: string; zh: string }[],
     fam: '', // 词族、近义、反义：一行文字
     syn: '',
@@ -96,6 +97,7 @@ Page({
       const image = wordImageUrl(MEDIA_BASE, word)
       const imageToken = this.data.imageToken + 1
       const hw = displayHeadword(word.hw)
+      const exSplit = examplesForWord(word, lex, book.stage)
       wx.setNavigationBarTitle({ title: hw })
       this.setData({
         state: 'ready',
@@ -106,7 +108,7 @@ Page({
         us,
         ukAudio: mediaUrl(MEDIA_BASE, 'uk', entry, word),
         usAudio: mediaUrl(MEDIA_BASE, 'us', entry, word),
-        exAudio: mediaUrl(MEDIA_BASE, 'ex', lex, word),
+        exAudio: exSplit.matchedExAudio ? mediaUrl(MEDIA_BASE, 'ex', lex, word) : '',
         playingAudio: '',
         audioError: '',
         image,
@@ -116,7 +118,8 @@ Page({
         tags: tagNames(lex),
         textbook: textbookMeaning(word),
         senses: lex ? lex.senses : [],
-        examples: lex ? examplesFor(lex, book.stage) : [],
+        examples: exSplit.matched,
+        otherExamples: exSplit.other,
         cols: lex ? collocations(lex) : [],
         fam: (lex?.fam || []).join('；'),
         syn: (lex?.syn || []).join('；'),

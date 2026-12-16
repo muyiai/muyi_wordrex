@@ -2,8 +2,8 @@
 // 流程和评分改编自词光 word-atlas 的 src/store/session.ts（MIT）。纯函数：输入旧进度，返回新进度。
 import { Book, BookDict, StageCode } from './types'
 import { Grade, isMastered, Rating, review } from './srs'
-import { bumpDay, dayKey, Progress, QuizKind, Session, Step } from './progress'
-import { displayHeadword, examplesFor, lexicalEntryFor, phonetics, primaryAudioUrl, quizMeaning, shortMeaning, wordImageUrl } from './text'
+import { bumpDay, dayKey, inheritProgressRev, Progress, QuizKind, Session, Step } from './progress'
+import { displayHeadword, examplesForWord, lexicalEntryFor, phonetics, primaryAudioUrl, quizMeaning, shortMeaning, wordImageUrl } from './text'
 
 /** 一本书里参与学习的词（只取要求掌握的），带出题需要的信息。 */
 export interface StudyWord {
@@ -102,7 +102,7 @@ function makeStudyWord(
 ): StudyWord {
   const entry = dict[w.id]
   const lex = lexicalEntryFor(w, entry)
-  const exs = lex ? examplesFor(lex, stage) : []
+  const exs = examplesForWord(w, lex, stage).matched
   const hw = displayHeadword(w.hw)
   const example = exs.find((ex) => !!clozeOf(hw, ex.en)) || exs[0]
   return {
@@ -124,6 +124,12 @@ function makeStudyWord(
 
 /** 一本书里参与学习的词（只取要求掌握的），按 wordId 去重；若用户明确选择某个单元练习，则该单元里出现的词使用本单元的实际图义、音标与读音，不改学习 ID 与默认跨单元去重规则。 */
 export function studyWords(book: Book, dict: BookDict, mediaBase: string, preferredUnit?: number): StudyWord[] {
+  const validPreferred = preferredUnit !== undefined
+    && Number.isInteger(preferredUnit)
+    && preferredUnit >= 0
+    && preferredUnit < book.units.length
+    ? preferredUnit
+    : undefined
   const out: StudyWord[] = []
   const indexById = new Map<string, number>()
   book.units.forEach((unit, u) => {
@@ -133,7 +139,7 @@ export function studyWords(book: Book, dict: BookDict, mediaBase: string, prefer
       if (existing === undefined) {
         indexById.set(w.id, out.length)
         out.push(makeStudyWord(w, dict, book.stage as StageCode, u, out.length, mediaBase))
-      } else if (preferredUnit !== undefined && u === preferredUnit) {
+      } else if (validPreferred !== undefined && u === validPreferred) {
         out[existing] = makeStudyWord(w, dict, book.stage as StageCode, u, existing, mediaBase)
       }
     }
@@ -378,9 +384,14 @@ export function buildSession(words: StudyWord[], bookId: string, p: Progress, s:
   const byId = new Map(words.map((w) => [w.id, w]))
   const plan = todayPlan(words, p, s, now)
   const reviewIds = plan.due.slice(0, 120)
-  const newIds = opts.reviewOnly ? [] : opts.unit !== undefined ? nextNew(words, p, Math.max(5, s.dailyNew), opts.unit) : plan.fresh
+  const unit = opts.unit !== undefined && Number.isInteger(opts.unit) && opts.unit >= 0 ? opts.unit : undefined
+  const newIds = opts.reviewOnly ? [] : unit !== undefined ? nextNew(words, p, Math.max(5, s.dailyNew), unit) : plan.fresh
   const steps = assembleSteps(words, byId, reviewIds, newIds, p, s, now)
-  return { id: `s${now}`, bookId, started: now, steps, index: 0, graded: {}, newIds, reviewIds }
+  const session: Session = { id: `s${now}`, bookId, started: now, steps, index: 0, graded: {}, newIds, reviewIds }
+  if (unit !== undefined && words.some((w) => w.unit === unit)) {
+    session.unit = unit
+  }
+  return session
 }
 
 /** 按指定词集合（例如收藏生词或其待复习子集）建一轮定向练习，干扰项仍从整本书词池里取。 */
@@ -436,16 +447,16 @@ export function answer(p: Progress, words: StudyWord[], step: Step, correct: boo
   now: number, retention = 0.9): Progress {
   const sess = p.session
   if (!sess || step.kind === 'intro') return p
-  let next: Progress = { ...p, session: { ...sess, pending: { correct, value } } }
+  let next: Progress = inheritProgressRev(p, { ...p, session: { ...sess, pending: { correct, value } } })
   const first = !Object.prototype.hasOwnProperty.call(sess.graded, step.id) && !step.retry
   if (first) {
     const prevCard = Object.prototype.hasOwnProperty.call(p.cards, step.id) ? p.cards[step.id] : undefined
-    next = {
+    next = inheritProgressRev(p, {
       ...next,
       cards: { ...next.cards, [step.id]: review(prevCard, grade, now, retention) },
       session: { ...(next.session as Session), graded: { ...sess.graded, [step.id]: grade } },
       mistakes: correct ? next.mistakes : [step.id, ...next.mistakes.filter((x) => x !== step.id)].slice(0, 300),
-    }
+    })
     next = bumpDay(next, { r: 1, c: correct ? 1 : 0, n: !prevCard && sess.newIds.includes(step.id) ? 1 : 0 }, dayKey(new Date(now)))
   }
   if (!correct) {
@@ -461,7 +472,7 @@ export function answer(p: Progress, words: StudyWord[], step: Step, correct: boo
       }
       const at = Math.min(steps.length, sess.index + 4)
       steps.splice(at, 0, { id: step.id, kind, retry: true, options })
-      next = { ...next, session: { ...(next.session as Session), steps } }
+      next = inheritProgressRev(p, { ...next, session: { ...(next.session as Session), steps } })
     }
   }
   return next
@@ -473,7 +484,7 @@ export function advance(p: Progress, seconds: number, now: number): Progress {
   if (!s) return p
   const index = s.index + 1
   const next = bumpDay(p, { t: Math.max(0, Math.min(90, Math.round(seconds))) }, dayKey(new Date(now)))
-  return { ...next, session: { ...s, index, pending: undefined, finished: index >= s.steps.length ? now : undefined } }
+  return inheritProgressRev(p, { ...next, session: { ...s, index, pending: undefined, finished: index >= s.steps.length ? now : undefined } })
 }
 
 export function sessionStats(s: Session) {
@@ -500,7 +511,7 @@ export function repairUnavailableListenStep(
   if (sess.pending) {
     if (forceFallback || !w.cloze) return p
     steps[sess.index] = { ...step, kind: 'cloze' }
-    return { ...p, session: { ...sess, steps } }
+    return inheritProgressRev(p, { ...p, session: { ...sess, steps } })
   }
   const can = available(w, s)
   const fallback: QuizKind = can.cloze ? 'cloze' : can.meaning ? 'meaning' : can.spell ? 'spell' : 'meaning'
@@ -509,7 +520,50 @@ export function repairUnavailableListenStep(
     kind: fallback,
     options: fallback === 'spell' ? undefined : distractors(words, w, fallback, sess.started + sess.index),
   }
-  return { ...p, session: { ...sess, steps } }
+  return inheritProgressRev(p, { ...p, session: { ...sess, steps } })
+}
+
+/** 恢复历史持久化会话或例句屏蔽后，若当前未作答 cloze 步骤已失去有效挖空题干，无缝切换为安全可作答的题型（保留索引、统计、pending 与调度）。 */
+export function repairUnavailableClozeStep(
+  p: Progress,
+  words: StudyWord[],
+  s: StudySettings,
+  audioKnownBroken = false,
+): Progress {
+  const sess = p.session
+  if (!sess || sess.index >= sess.steps.length) return p
+  if (sess.pending) return p
+  const step = sess.steps[sess.index]
+  if (step.kind !== 'cloze') return p
+  const w = words.find((x) => x.id === step.id)
+  if (!w || w.cloze) return p
+  const salt = sess.started + sess.index
+  const can = available(w, s)
+  let fallback: QuizKind = 'meaning'
+  let options: string[] | undefined
+  if (can.meaning) {
+    fallback = 'meaning'
+    options = distractors(words, w, 'meaning', salt)
+  } else if (can.listen && !audioKnownBroken) {
+    const listenOpts = distractors(words, w, 'listen', salt)
+    if (words.length < 2 || listenOpts.length >= minListenOptions(words)) {
+      fallback = 'listen'
+      options = listenOpts
+    } else if (can.spell) {
+      fallback = 'spell'
+    } else {
+      fallback = 'meaning'
+      options = distractors(words, w, 'meaning', salt)
+    }
+  } else if (can.spell) {
+    fallback = 'spell'
+  } else {
+    fallback = 'meaning'
+    options = distractors(words, w, 'meaning', salt)
+  }
+  const steps = [...sess.steps]
+  steps[sess.index] = { ...step, kind: fallback, options }
+  return inheritProgressRev(p, { ...p, session: { ...sess, steps } })
 }
 
 export const masteredCount = (p: Progress, ids?: string[]) =>

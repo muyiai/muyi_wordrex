@@ -13136,7 +13136,7 @@ jh-hj-7b	Unit 2	tower	13ebce8a742a0199	w2_tower_building_ea2efc66f
 jh-hj-7b	Unit 2	finish	9d3cc86a56468897	finish
 jh-hj-7b	Unit 2	lift	8672e6e99119dff5	elevator
 jh-hj-7b	Unit 2	step	22ea8468e07e9212	w2_step_1380b3379
-jh-hj-7b	Unit 2	stairs	1e95a8f848b9f89e	w2_stairs_0ce6264be
+jh-hj-7b	Unit 2	stairs	f73cab33083a3eee	w2_stairs_0ce6264be
 jh-hj-7b	Unit 2	receiver	36ea7a450d15dd50	w2_receiver_79761d0f8
 jh-hj-7b	Unit 2	date	e34351d62d1afb26	w2_date_b31aea723
 jh-hj-7b	Unit 2	greeting	ca249259d6f76045	hello
@@ -14078,7 +14078,7 @@ jh-hj-9b	Unit 1	open_up	b92f9989ccf7171b	w2_open_up_78e054648
 jh-hj-9b	Unit 1	go_on_a_trip	b882b64619a290be	w2_go_on_a_trip_3a4cae0fd
 jh-hj-9b	Unit 1	set_up	e0733e503d909112	establish
 jh-hj-9b	Unit 1	set_sail	dc9043ee819a4917	w2_set_sail_da9c0a402
-jh-hj-9b	Unit 1	(be)_known_as	dd454d110117aa4e	w2_famous_2dd9460c6
+jh-hj-9b	Unit 1	(be)_known_as	81f5e28f0d37801c	w2_famous_2dd9460c6
 jh-hj-9b	Unit 1	as_well_as	615ca40c676508e5	w2_as_well_as_2e0e53f90
 jh-hj-9b	Unit 1	lead_to	b46e4008f9c9826d	w2_lead_to_a6d261300
 jh-hj-9b	Unit 1	compare_..._with	fc9093b8d37dbfe5	w2_one___the_other_451297512
@@ -26111,7 +26111,7 @@ sh-pep-b3	Unit 1	halloween	15f65586d2cb9ee3	w2_halloween_b76ce8e9b
 sh-pep-b3	Unit 1	thanksgiving	3b74c23031602fbc	w2_thanksgiving_4cef545cd
 sh-pep-b3	Unit 1	la_tomatina	4ccc8aeb60e591c7	w2_la_tomatina_1b8a015be
 sh-pep-b3	Unit 1	buñol	2b6599bd0426d2fe	w2_bunol_5a8a47383
-sh-pep-b3	Unit 1	the_naadam_festival	67f311f263851ea1	w2_the_naadam_festival_699d0ce26
+sh-pep-b3	Unit 1	the_naadam_festival	e4908de1671da842	w2_the_naadam_festival_699d0ce26
 sh-pep-b3	Unit 1	inner_mongolia_autonomous_region	d27d321c9ac11646	w2_inner_mongolia_autonomous_region_ed45a89e4
 sh-pep-b3	Unit 1	mongolian	f80e4047f7b3aabb	w2_mongolian_52b0fe792
 sh-pep-b3	Unit 2	moral	f6ee786aa0898fb0	w2_behave_c44f57e59
@@ -26202,7 +26202,7 @@ sh-pep-b3	Unit 2	per	e856b6a8275dcea3	per
 sh-pep-b3	Unit 2	therefore	3e6dca99cc01ae5a	therefore
 sh-pep-b3	Unit 2	tension	9f91226d331c313d	stress
 sh-pep-b3	Unit 2	peking_union_medical_college	883e57562cfdde76	w2_peking_union_medical_college_b9fe33631
-sh-pep-b3	Unit 2	the_wenhai_scholarship	badb04ce89bb65f9	w2_the_wenhai_scholarship_dc713164f
+sh-pep-b3	Unit 2	the_wenhai_scholarship	b0222564c257843d	w2_the_wenhai_scholarship_dc713164f
 sh-pep-b3	Unit 2	the_ob-gyn_department	ef268d1324fd17a0	w2_the_ob_gyn_department_1b63942df
 sh-pep-b3	Unit 2	the_people's_republic_of_china	bcfd6d89d1fbd203	china
 sh-pep-b3	Unit 2	the_national_people's_congress	8305d6678fc4f3db	w2_the_national_people_s_congress_26a02ca14
@@ -26366,16 +26366,16 @@ sh-pep-b3	Unit 4	mystery	3fba9b522d1645da	mystery
 sh-pep-b3	Unit 4	run_out	83260ca576b3cd49	w2_without_f8dfcbf2c
 sh-pep-b3	Unit 4	attach	a379ca872ab1de2d	w2_attach_8d53c6f92
 sh-pep-b3	Unit 4	oxygen	7717c70aa324d119	w2_element_o_b0af48c0b
-sh-pep-b3	Unit 4	sputnik_1	62d0f45ef2d34a3e	w2_sputnik_1_d8d488895
+sh-pep-b3	Unit 4	sputnik_1	b157c90ea4b3c4a4	w2_sputnik_1_d8d488895
 sh-pep-b3	Unit 4	the_ussr	ed612281e9f1f622	w2_the_ussr_7505da943
 sh-pep-b3	Unit 4	yuri_gagarin	f5148199a1a86215	w2_yuri_gagarin_49dc1d07f
 sh-pep-b3	Unit 4	neil_armstrong	412d74d1092d4190	w2_neil_armstrong_d43a6c764
 sh-pep-b3	Unit 4	nasa	c54a6b02425a28c9	w2_nasa_87d4403ce
-sh-pep-b3	Unit 4	voyager_1	3af369ab3375d970	w2_voyager_1_d9db59f93
-sh-pep-b3	Unit 4	soyuz	e37264d1b7666dfb	w2_soyuz_4200a72f6
+sh-pep-b3	Unit 4	voyager_1	2be819ef1d6e7feb	w2_voyager_1_d9db59f93
+sh-pep-b3	Unit 4	soyuz	a216d85b768fcc24	w2_soyuz_4200a72f6
 sh-pep-b3	Unit 4	challenger	0ea561ccd953e77d	w2_challenger_341d3d473
 sh-pep-b3	Unit 4	the_international_space_station	2dfba4ee35331c0f	w2_the_international_space_station_11c2b1a0a
-sh-pep-b3	Unit 4	jade_rabbit	e9494823a5fe8ca9	w2_jade_rabbit_c47ef4392
+sh-pep-b3	Unit 4	jade_rabbit	6ea456698cedd0d4	w2_jade_rabbit_c47ef4392
 sh-pep-b3	Unit 4	mars	3e6af35ff2bbc1a9	w2_mars_5cae57c84
 sh-pep-b3	Unit 4	jupiter	0c3dd7973f7dab07	w2_jupiter_9acf06f02
 sh-pep-b3	Unit 5	basis	89daf4a4a48ef312	w2_basis_9587173f1
@@ -26986,7 +26986,7 @@ sh-pep-x2	Unit 2	generally_speaking	f91a817b0e711dab	w2_generally_speaking_a9806
 sh-pep-x2	Unit 2	outcome	aabc049a32b2a24c	w2_result_1eb50472c
 sh-pep-x2	Unit 2	rome	90eb465d8f9ab55e	w2_rome_bc27dd540
 sh-pep-x2	Unit 2	aisha	f21761062052b035	w2_aisha_edbb0808b
-sh-pep-x2	Unit 2	the_belt_and_road_initiative	441bbff6bfdf3440	w2_the_belt_and_road_initiative_a142427e5
+sh-pep-x2	Unit 2	the_belt_and_road_initiative	ccc44c9b304f2f3a	w2_the_belt_and_road_initiative_a142427e5
 sh-pep-x2	Unit 3	cuisine	689665170e090a3a	w2_cuisine_df2a1cb97
 sh-pep-x2	Unit 3	prior	b553819f083a4df0	w2_previous_a18c18422
 sh-pep-x2	Unit 3	prior_to	f40e3686a69cca5c	w2_previous_a18c18422
@@ -28926,7 +28926,7 @@ sh-wy-x2	UNIT 3	pave_the_way	42ee4607dc72d1dc	w2_pave_87713535c
 sh-wy-x2	UNIT 3	socialist	7c625e789751844a	w2_socialist_e910f94fd
 sh-wy-x2	UNIT 3	alongside	54e8b034b1cdd43f	w2_near_467ae93c6
 sh-wy-x2	UNIT 3	initiative	b7d43e5c0dd8b4dd	w2_make_a_proposal_129f9ab74
-sh-wy-x2	UNIT 3	the_belt_and_road_initiative	441bbff6bfdf3440	w2_the_belt_and_road_initiative_a142427e5
+sh-wy-x2	UNIT 3	the_belt_and_road_initiative	ccc44c9b304f2f3a	w2_the_belt_and_road_initiative_a142427e5
 sh-wy-x2	UNIT 3	solid	34cd28058e182014	w2_solid_99f79c800
 sh-wy-x2	UNIT 3	economic	6708551ef28b930f	w2_economy_c54f29b26
 sh-wy-x2	UNIT 3	occupation	b88ae877db5480da	w2_job_cec37df9e

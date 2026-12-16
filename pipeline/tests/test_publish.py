@@ -140,3 +140,133 @@ def test_subset_republish_matches_full_publish_byte_for_byte(tmp_path):
             assert gdict["hi"]["m"] == 6 and gdict["hi"]["aid"].startswith("wr-local-hi-")
         else:
             assert gdict["hi"]["m"] == 0
+
+
+def test_publish_rejects_broken_catalog_counts_and_missing_dict_preserving_existing_dir(tmp_path):
+    """回归（neg.py）：缺失 dict 条目、缺失词条、缺失单元在发布前强拦截，且不破坏既有健康发布目录。"""
+    import pytest
+
+    bdir = tmp_path / "build"
+    (bdir / "books").mkdir(parents=True)
+    (bdir / "dict").mkdir(parents=True)
+    amedia = tmp_path / "atlas"
+    absent = tmp_path / "absent"
+    for folder in ("audio/uk", "audio/us", "audio/ex"):
+        _make_mp3(amedia / folder / "apple.mp3")
+
+    book_good = {
+        "id": "ps-synth-1a", "stage": "ps", "edition": "synth", "editionName": "测试版", "publisher": "测试",
+        "grade": 1, "term": "a", "volume": "一年级上册",
+        "units": [
+            {"name": "Unit 1", "words": [
+                {"id": "apple", "hw": "apple", "senses": [{"pos": "n.", "zh": "苹果"}], "req": True},
+            ]},
+            {"name": "Unit 2", "words": [
+                {"id": "book", "hw": "book", "senses": [{"pos": "n.", "zh": "书"}], "req": True},
+            ]},
+        ],
+    }
+    dict_good = {
+        "apple": {"id": "apple", "w": "apple", "kind": "word", "senses": [{"pos": "n.", "zh": "苹果"}], "aid": "apple", "m": 14, "src": "atlas"},
+        "book": {"id": "book", "w": "book", "kind": "word", "senses": [{"pos": "n.", "zh": "书"}], "m": 0, "src": "textbook"},
+    }
+    cat_good = {
+        "version": "202612170600", "dictChunks": 1,
+        "stages": [{"code": "ps", "name": "小学", "editions": [{"code": "synth", "name": "测试版", "publisher": "测试", "books": [
+            {"id": "ps-synth-1a", "title": "一年级上册", "grade": 1, "units": 2, "words": 2, "req": 2, "qa": True},
+        ]}]}],
+    }
+    (bdir / "catalog.json").write_text(json.dumps(cat_good), encoding="utf-8")
+    (bdir / "books" / "ps-synth-1a.json").write_text(json.dumps(book_good), encoding="utf-8")
+    (bdir / "books" / "ps-synth-1a.dict.json").write_text(json.dumps(dict_good), encoding="utf-8")
+    (bdir / "dict" / "0.json").write_text(json.dumps(dict_good), encoding="utf-8")
+
+    pdir = tmp_path / "pub"
+    m_good = publish.main(build_dir=bdir, publish_dir=pdir, atlas_media=amedia, forge_media=absent)
+    before_manifest = (pdir / "manifest.json").read_text(encoding="utf-8")
+    assert m_good
+
+    # 1) 缺词典条目
+    bad_dict = {k: v for k, v in dict_good.items() if k != "apple"}
+    (bdir / "books" / "ps-synth-1a.dict.json").write_text(json.dumps(bad_dict), encoding="utf-8")
+    with pytest.raises(ValueError, match="缺少词典条目"):
+        publish.main(build_dir=bdir, publish_dir=pdir, atlas_media=amedia, forge_media=absent)
+    assert (pdir / "manifest.json").read_text(encoding="utf-8") == before_manifest
+
+    # 2) 缺词条（catalog 仍记 2 词）
+    (bdir / "books" / "ps-synth-1a.dict.json").write_text(json.dumps(dict_good), encoding="utf-8")
+    bad_book_word = json.loads(json.dumps(book_good))
+    del bad_book_word["units"][0]["words"][0]
+    (bdir / "books" / "ps-synth-1a.json").write_text(json.dumps(bad_book_word), encoding="utf-8")
+    with pytest.raises(ValueError, match="目录词条数"):
+        publish.main(build_dir=bdir, publish_dir=pdir, atlas_media=amedia, forge_media=absent)
+    assert (pdir / "manifest.json").read_text(encoding="utf-8") == before_manifest
+
+    # 3) 缺单元（catalog 仍记 2 单元）
+    bad_book_unit = json.loads(json.dumps(book_good))
+    del bad_book_unit["units"][0]
+    (bdir / "books" / "ps-synth-1a.json").write_text(json.dumps(bad_book_unit), encoding="utf-8")
+    with pytest.raises(ValueError, match="目录单元数"):
+        publish.main(build_dir=bdir, publish_dir=pdir, atlas_media=amedia, forge_media=absent)
+    assert (pdir / "manifest.json").read_text(encoding="utf-8") == before_manifest
+
+
+def test_build_rejects_absent_qa_report(tmp_path, monkeypatch):
+    """回归（qa-absent.py）：完全缺少 qa/report.json 时 build 必须报错拦截，禁止静默全册写 qa=false。"""
+    import pytest
+    from tw import build
+
+    out_dir = tmp_path / "out"
+    (out_dir / "normalized").mkdir(parents=True)
+    (out_dir / "manifest.json").write_text("[]", encoding="utf-8")
+    (out_dir / "enriched.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(build, "OUT", out_dir)
+    monkeypatch.setattr(build, "NORMALIZED_DIR", out_dir / "normalized")
+    monkeypatch.setattr(build, "ENRICHED", out_dir / "enriched.json")
+    monkeypatch.setattr(build, "QA_DIR", out_dir / "qa")
+    monkeypatch.setattr(build, "BUILD_DIR", out_dir / "build")
+
+    with pytest.raises(FileNotFoundError, match="缺少 QA 报告"):
+        build.main()
+
+
+def test_build_example_overrides_validation_and_sense_id_parity(tmp_path):
+    """回归：build.sense_id 与 illustrations.sense_id 一致；例句覆写表按 book/unit/wordId/sense 精确写入 ex0 并 fail-closed 拦截无效/重复/未命中项。"""
+    import pytest
+    from tw import build, illustrations
+
+    sample_word = {"id": "content", "hw": "content", "senses": [{"pos": "n.", "zh": "满意，满足"}], "req": True, "core": False, "kind": "word"}
+    sid = build.sense_id(sample_word)
+    assert sid == illustrations.sense_id(sample_word)
+
+    tsv = tmp_path / "example_overrides.tsv"
+    tsv.write_text(
+        "book\tunit\twordId\thw\tsense\taction\treason\n"
+        f"sh-wy-b2\tUNIT 3\tcontent\tcontent\t{sid}\tblock_all\t同词性异义\n",
+        encoding="utf-8",
+    )
+    overrides = build.load_example_overrides(tsv)
+    assert overrides[("sh-wy-b2", "UNIT 3", "content", sid)] == -1
+
+    manifest = [{
+        "id": "sh-wy-b2", "stage": "sh", "edition": "wy", "editionName": "外研版",
+        "publisher": "外研社", "grade": 10, "term": "b2", "volume": "必修 第二册",
+    }]
+    normalized = {"sh-wy-b2": {"units": [{"name": "UNIT 3", "words": [sample_word]}]}}
+    books = build.build_books(manifest, normalized, example_overrides=overrides)
+    assert books[0]["units"][0]["words"][0]["ex0"] == -1
+
+    # 未命中任何词条时报错（防止配置陈旧漂移）
+    stale = {("sh-wy-b2", "UNIT 3", "content", "0000000000000000"): 0}
+    with pytest.raises(ValueError, match="未命中"):
+        build.build_books(manifest, normalized, example_overrides=stale)
+
+    # 非法动作报错
+    bad_action = tmp_path / "bad.tsv"
+    bad_action.write_text(
+        "book\tunit\twordId\thw\tsense\taction\treason\n"
+        f"sh-wy-b2\tUNIT 3\tcontent\tcontent\t{sid}\tunknown_act\tbad\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="无效的例句覆写动作"):
+        build.load_example_overrides(bad_action)

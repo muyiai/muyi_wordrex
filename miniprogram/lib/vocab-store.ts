@@ -1,5 +1,5 @@
 // 生词本本地存储：独立 key，不改动原有进度与云同步结构，兼容历史数据。
-// 严格区分首次无键、读异常与损坏态，防止把读失败当空数组覆写既有收藏，并在写失败时如实反馈。
+// 严格区分首次无键、静默空读、读异常与损坏态，加写前修订号校验防止覆盖既有收藏，并在写失败时如实反馈。
 import { removeBookmark, sanitizeBookmarks, toggleBookmark } from './vocab'
 
 export const BOOKMARKS_KEY = 'wordrex:bookmarks'
@@ -13,18 +13,45 @@ export interface BookmarkLoadResult {
   error?: string
 }
 
-type RawRead =
-  | { status: 'absent' }
-  | { status: 'ok'; value: unknown }
-  | { status: 'error'; error: unknown }
+export interface SaveBookmarksOptions {
+  forceReset?: boolean
+}
 
-function readBookmarksKey(): RawRead {
+type RawRead =
+  | { status: 'absent'; rev: string }
+  | { status: 'ok'; value: string[]; rev: string }
+  | { status: 'error' | 'corrupt'; error: string }
+
+function bookmarkRevOf(ids: readonly string[]): string {
+  return `ok:${JSON.stringify(ids)}`
+}
+
+function probeBookmarksDisk(): RawRead {
   try {
     const value = wx.getStorageSync(BOOKMARKS_KEY)
-    if (value === '' || value === undefined) return { status: 'absent' }
-    return { status: 'ok', value }
-  } catch (error) {
-    return { status: 'error', error }
+    if (value === '' || value === undefined) {
+      if (typeof wx.getStorageInfoSync === 'function') {
+        try {
+          const info = wx.getStorageInfoSync()
+          if (!info || !Array.isArray(info.keys)) {
+            return { status: 'error', error: '校验收藏存储键列表失败' }
+          }
+          if (info.keys.includes(BOOKMARKS_KEY)) {
+            return { status: 'error', error: '收藏键存在但读取返回空值' }
+          }
+        } catch {
+          return { status: 'error', error: '校验收藏存储键列表失败' }
+        }
+      }
+      return { status: 'absent', rev: 'empty' }
+    }
+    if (!Array.isArray(value) || !value.every((x) => typeof x === 'string')) {
+      return { status: 'corrupt', error: '生词收藏数据损坏' }
+    }
+    const clean = sanitizeBookmarks(value)
+    return { status: 'ok', value: clean, rev: bookmarkRevOf(clean) }
+  } catch {
+    return { status: 'error', error: '读取生词收藏失败' }
   }
 }
 
@@ -41,28 +68,28 @@ function notifyBookmarkWarning(title: string): void {
 }
 
 const taintedArrays = new WeakSet<object>()
+const bookmarkRevMap = new WeakMap<object, string>()
 let lastBookmarkLoadFailure: Exclude<BookmarkLoadStatus, 'empty' | 'ok'> | null = null
 
 export function loadBookmarksResult(): BookmarkLoadResult {
-  const raw = readBookmarksKey()
+  const raw = probeBookmarksDisk()
   if (raw.status === 'absent') {
     lastBookmarkLoadFailure = null
-    return { status: 'empty', ok: true, bookmarks: [] }
+    const arr: string[] = []
+    bookmarkRevMap.set(arr, raw.rev)
+    return { status: 'empty', ok: true, bookmarks: arr }
   }
-  if (raw.status === 'error') {
-    lastBookmarkLoadFailure = 'read_error'
+  if (raw.status !== 'ok') {
+    const status = raw.status === 'error' ? 'read_error' : 'corrupt'
+    lastBookmarkLoadFailure = status
     const empty: string[] = []
     taintedArrays.add(empty)
-    return { status: 'read_error', ok: false, bookmarks: empty, error: '读取生词收藏失败' }
-  }
-  if (!Array.isArray(raw.value)) {
-    lastBookmarkLoadFailure = 'corrupt'
-    const empty: string[] = []
-    taintedArrays.add(empty)
-    return { status: 'corrupt', ok: false, bookmarks: empty, error: '生词收藏数据损坏' }
+    return { status, ok: false, bookmarks: empty, error: raw.error }
   }
   lastBookmarkLoadFailure = null
-  return { status: 'ok', ok: true, bookmarks: sanitizeBookmarks(raw.value) }
+  const arr = [...raw.value]
+  bookmarkRevMap.set(arr, raw.rev)
+  return { status: 'ok', ok: true, bookmarks: arr }
 }
 
 export function loadBookmarks(): string[] {
@@ -71,20 +98,20 @@ export function loadBookmarks(): string[] {
   return res.bookmarks
 }
 
-export function saveBookmarks(ids: readonly string[]): boolean {
-  if (taintedArrays.has(ids as unknown as object)) {
+export function saveBookmarks(ids: readonly string[], opts: SaveBookmarksOptions = {}): boolean {
+  if (!opts.forceReset && taintedArrays.has(ids as unknown as object)) {
     console.warn('拒绝保存来自读取异常的收藏快照')
     notifyBookmarkWarning('收藏读取异常，未覆盖原收藏')
     return false
   }
-  const disk = readBookmarksKey()
-  if (disk.status === 'error' || (disk.status === 'ok' && !Array.isArray(disk.value))) {
+  const disk = probeBookmarksDisk()
+  if (disk.status !== 'absent' && disk.status !== 'ok') {
     lastBookmarkLoadFailure = disk.status === 'error' ? 'read_error' : 'corrupt'
     console.warn('保存前校验生词收藏失败，已中止覆盖', disk.status)
     notifyBookmarkWarning('收藏读取异常，未覆盖原收藏')
     return false
   }
-  if (lastBookmarkLoadFailure !== null) {
+  if (!opts.forceReset && lastBookmarkLoadFailure !== null) {
     if (disk.status === 'ok') {
       console.warn('存在未恢复的收藏读取异常，拒绝覆盖已有收藏')
       notifyBookmarkWarning('收藏读取异常，未覆盖原收藏')
@@ -92,14 +119,36 @@ export function saveBookmarks(ids: readonly string[]): boolean {
     }
     lastBookmarkLoadFailure = null
   }
+  const baseRev = bookmarkRevMap.get(ids as unknown as object)
+  if (!opts.forceReset) {
+    if (baseRev !== undefined && baseRev !== disk.rev) {
+      taintedArrays.add(ids as unknown as object)
+      console.warn('生词收藏修订号已变更，拒绝用旧快照覆盖最新收藏')
+      notifyBookmarkWarning('收藏已更新，未覆盖最新记录')
+      return false
+    }
+    if (baseRev === undefined && disk.status === 'ok' && disk.value.length > 0 && ids.length === 0) {
+      console.warn('拒绝用未标记的空数组清空既有生词收藏')
+      notifyBookmarkWarning('收藏校验异常，未覆盖原收藏')
+      return false
+    }
+  }
   try {
-    wx.setStorageSync(BOOKMARKS_KEY, sanitizeBookmarks(ids))
+    const clean = sanitizeBookmarks(ids)
+    wx.setStorageSync(BOOKMARKS_KEY, clean)
+    if (baseRev !== undefined) {
+      bookmarkRevMap.set(ids as unknown as object, bookmarkRevOf(clean))
+    }
     return true
   } catch (err) {
     console.warn('生词收藏保存失败', err)
     notifyBookmarkWarning('存储空间不足，收藏未保存')
     return false
   }
+}
+
+export function resetBookmarks(): boolean {
+  return saveBookmarks([], { forceReset: true })
 }
 
 export function toggleSavedWord(wordId: string): { bookmarks: string[]; saved: boolean; ok: boolean } {
@@ -109,6 +158,8 @@ export function toggleSavedWord(wordId: string): { bookmarks: string[]; saved: b
     return { bookmarks: [], saved: false, ok: false }
   }
   const res = toggleBookmark(loaded.bookmarks, wordId)
+  const baseRev = bookmarkRevMap.get(loaded.bookmarks)
+  if (baseRev !== undefined) bookmarkRevMap.set(res.bookmarks, baseRev)
   if (!saveBookmarks(res.bookmarks)) {
     return { bookmarks: loaded.bookmarks, saved: !res.saved, ok: false }
   }
@@ -122,6 +173,8 @@ export function removeSavedWord(wordId: string): string[] {
     return []
   }
   const next = removeBookmark(loaded.bookmarks, wordId)
+  const baseRev = bookmarkRevMap.get(loaded.bookmarks)
+  if (baseRev !== undefined) bookmarkRevMap.set(next, baseRev)
   if (!saveBookmarks(next)) return loaded.bookmarks
   return next
 }

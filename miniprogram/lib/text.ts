@@ -169,6 +169,368 @@ export function examplesFor(entry: Entry, stage: StageCode): Example[] {
   return stage === 'sh' ? ex : ex.slice(0, 1)
 }
 
+type ExamplePos = 'n' | 'v' | 'adj' | 'adv' | 'prep' | 'conj' | 'pron' | 'num' | 'interj'
+
+const IRREG_VERB_FORMS: Record<string, readonly string[]> = {
+  lead: ['led'], wind: ['wound'], tear: ['tore', 'torn'],
+  shoot: ['shot'], ring: ['rang', 'rung'], fly: ['flew', 'flown'],
+  blow: ['blew', 'blown'], stick: ['stuck'], strike: ['struck'],
+  stand: ['stood'], light: ['lit'], bear: ['bore', 'borne'],
+  fall: ['fell', 'fallen'], spring: ['sprang', 'sprung'], sink: ['sank', 'sunk'],
+  freeze: ['froze', 'frozen'], shine: ['shone'], wake: ['woke', 'woken'],
+  wear: ['wore', 'worn'], lie: ['lay', 'lain'], lay: ['laid'],
+}
+
+const DET_WORDS = new Set([
+  'a', 'an', 'the', 'my', 'your', 'his', 'her', 'its', 'our', 'their', 'this', 'that', 'these', 'those',
+  'some', 'any', 'no', 'every', 'each', 'another', 'such', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+  'many', 'much', 'few', 'several', 'more', 'most', 'less', 'other', 'both', 'all', 'whose',
+])
+
+const MODALS_AUX = new Set([
+  'will', 'would', 'can', 'could', 'may', 'might', 'must', 'should', 'shall',
+  'do', 'does', 'did', "don't", "doesn't", "didn't", 'cannot', "can't", "won't", "wouldn't", "shouldn't",
+  'please', "let's",
+  "i'll", "we'll", "you'll", "they'll", "he'll", "she'll", "it'll",
+  "i'd", "we'd", "you'd", "they'd", "he'd", "she'd",
+])
+
+const PLURAL_DET_WORDS = new Set([
+  'many', 'several', 'few', 'some', 'most', 'all', 'both', 'these', 'those', 'other',
+  'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+])
+
+const OBJ_PRONS = new Set(['me', 'us', 'him', 'her', 'them', 'it', 'you'])
+
+const HETERONYM_PRIMARY_POS_IDS = new Set([
+  'record', 'increase', 'decrease', 'survey', 'present', 'conduct', 'export', 'import', 'extract',
+  'transport', 'protest', 'progress', 'produce', 'project', 'object', 'subject', 'contrast', 'conflict',
+  'content', 'permit', 'desert', 'suspect', 'perfect', 'separate', 'graduate', 'advocate', 'close',
+  'live', 'use', 'excuse', 'house', 'abuse', 'refuse', 'bow', 'tear', 'lead', 'wind', 'wound',
+  'minute', 'read', 'buffet', 'address', 'rebel', 'reject', 'digest', 'estimate', 'moderate',
+  'associate', 'alternate', 'delegate', 'duplicate', 'intimate', 'defect', 'console',
+])
+
+const INVARIANT_PAST_VERBS = new Set([
+  'put', 'hurt', 'cut', 'hit', 'let', 'set', 'read', 'cost', 'shut', 'spread', 'bet', 'burst', 'cast', 'quit',
+])
+
+const INLINE_SECOND_IPA_RE = /\/[^/\u4e00-\u9fff]{2,35}\//
+
+const PREP_WORDS = new Set([
+  'of', 'in', 'on', 'at', 'for', 'with', 'from', 'about', 'by', 'into', 'onto', 'through', 'during',
+  'without', 'against', 'around', 'near', 'beside', 'between', 'outside', 'inside', 'under', 'over', 'as',
+])
+
+const NOUN_FOLLOW = new Set([
+  ...PREP_WORDS,
+  'to', 'before', 'after', 'that', 'which', 'who', 'where', 'when', 'and', 'or', 'but', 'while', 'because', 'although', 'if',
+  'is', 'are', 'was', 'were', 'be', 'been', 'has', 'have', 'had', 'can', 'could', 'may', 'might', 'will', 'would', 'should', 'must',
+  'suggests', 'protects', 'allows', 'allow', 'makes', 'make', 'caused', 'causes', 'shows', 'show', 'helps', 'help', 'means', 'mean',
+  'blew', 'started', 'hurt', 'fell', 'rose', 'grew', 'came', 'went', 'lasted',
+])
+
+const COPULA_ADJ = new Set([
+  'is', 'are', 'was', 'were', 'be', 'been', 'being', 'am', 'feel', 'feels', 'felt', 'look', 'looks', 'looked',
+  'seem', 'seems', 'seemed', 'stay', 'stays', 'remain', 'remains', 'become', 'becomes', 'became',
+  'very', 'so', 'too', 'quite', 'really', 'pretty', 'rather',
+])
+
+const PLURAL_SUBJ_EXCEPTIONS = new Set([
+  'is', 'was', 'has', 'as', 'this', 'his', 'its', 'us', 'yes', 'less', 'across', 'always', 'sometimes', 'towards',
+  'focus', 'bonus', 'bus', 'plus', 'thus', 'various', 'serious', 'nervous', 'famous', 'previous', 'obvious', 'delicious', 'dangerous', 'continuous',
+])
+
+const TO_NOUN_PREV2 = new Set([
+  'access', 'close', 'next', 'near', 'due', 'thanks', 'compared', 'similar', 'related', 'key', 'guide', 'solution',
+  'damage', 'harm', 'exposure', 'welcome', 'back', 'go', 'went', 'going', 'come', 'came', 'walk', 'walked', 'moved', 'move',
+  'returned', 'return', 'listen', 'listening', 'belong', 'belongs',
+])
+
+const TO_VERB_PREV2 = new Set([
+  'difficult', 'easy', 'hard', 'able', 'unable', 'ready', 'willing', 'eager', 'free', 'want', 'wants', 'wanted',
+  'need', 'needs', 'needed', 'try', 'tries', 'tried', 'learn', 'learned', 'hope', 'hopes', 'plan', 'plans',
+  'decide', 'decided', 'refuse', 'refused', 'agree', 'agreed', 'fail', 'failed', 'continue', 'begin', 'start',
+  'help', 'helps', 'used', 'have', 'has', 'had', 'not', 'how', 'time', 'way', 'order',
+])
+
+const VERB_ADVERBS = new Set([
+  'not', 'never', 'often', 'always', 'regularly', 'carefully', 'also', 'still', 'just', 'only', 'quickly', 'slowly', 'soon', 'easily', 'usually', 'sometimes', 'really',
+])
+
+const SUBJ_PLURAL_HINTS = new Set([
+  'libraries', 'bags', 'neighbours', 'grandparents', 'researchers', 'students', 'citizens', 'governments',
+  'countries', 'professionals', 'authorities', 'parents', 'friends', 'residents', 'schools', 'hotels',
+  'workers', 'farmers', 'commuters', 'drivers', 'visitors',
+])
+
+const TRANSITIVE_PREV1 = new Set([
+  'causes', 'makes', 'gives', 'takes', 'needs', 'keeps', 'holds', 'uses', 'shows', 'offers', 'provides',
+])
+
+const NOUN_MODIFIERS_BEFORE_PLURAL = new Set([
+  'medical', 'accurate', 'creative', 'separate', 'plastic', 'clean', 'new', 'old',
+  'several', 'many', 'few', 'some', 'other', 'different', 'more', 'most', 'treating', 'treat', 'two', 'three', 'four', 'five',
+])
+
+const AFTER_NOUN_ADVERBS = new Set([
+  'carefully', 'easily', 'quickly', 'slowly', 'often', 'always', 'regularly', 'here', 'there', 'now', 'then',
+  'again', 'away', 'out', 'up', 'down', 'off', 'back', 'together', 'well',
+])
+
+function posSetFromSenses(senses: readonly Sense[] | undefined): Set<ExamplePos> {
+  const out = new Set<ExamplePos>()
+  for (const s of senses || []) {
+    const p = (s.pos || '').toLowerCase()
+    if (!p) continue
+    if (/\b(vt|vi|v|modal\s*v|aux)\b/.test(p)) out.add('v')
+    if (/\bn\b/.test(p)) out.add('n')
+    if (/\b(adj|a)\b/.test(p)) out.add('adj')
+    if (/\b(adv|ad)\b/.test(p)) out.add('adv')
+    if (/\bprep\b/.test(p)) out.add('prep')
+    if (/\bconj\b/.test(p)) out.add('conj')
+    if (/\bpron\b/.test(p)) out.add('pron')
+    if (/\bnum\b/.test(p)) out.add('num')
+    if (/\b(interj|excl)\b/.test(p)) out.add('interj')
+  }
+  return out
+}
+
+function wordPosSet(word: BookWord): Set<ExamplePos> {
+  return posSetFromSenses(word.senses)
+}
+
+function verbFormsFor(base: string): Set<string> {
+  const forms = new Set<string>()
+  if (base.endsWith('e')) {
+    forms.add(`${base}d`)
+    forms.add(`${base.slice(0, -1)}ing`)
+  } else if (/[bcdfghjklmnpqrstvwxz]y$/.test(base)) {
+    forms.add(`${base.slice(0, -1)}ied`)
+    forms.add(`${base}ing`)
+  } else {
+    forms.add(`${base}ed`)
+    forms.add(`${base}ing`)
+    if (/[aeiou][bcdfghjklmnpqrstvwxz]$/.test(base) && !/[wxy]$/.test(base)) {
+      const dbl = base + base[base.length - 1]
+      forms.add(`${dbl}ed`)
+      forms.add(`${dbl}ing`)
+    }
+  }
+  const irreg = IRREG_VERB_FORMS[base]
+  if (irreg) for (const f of irreg) forms.add(f)
+  return forms
+}
+
+export function detectExamplePos(
+  hw: string,
+  sentence: string,
+  entryHasAdj: boolean,
+  dictPos?: ReadonlySet<ExamplePos>,
+): ExamplePos | null {
+  const base = hw.trim().toLowerCase()
+  if (!base || /\s|\//.test(base) || !/^[a-z]+(?:-[a-z]+)?$/.test(base)) return null
+  const tokens = sentence.match(/[A-Za-z]+(?:'[A-Za-z]+)?|[.,!?;:]/g) || []
+  const low = tokens.map((t) => t.toLowerCase())
+  const vforms = verbFormsFor(base)
+  const sforms = new Set<string>([`${base}s`, `${base}es`])
+  if (/[bcdfghjklmnpqrstvwxz]y$/.test(base)) sforms.add(`${base.slice(0, -1)}ies`)
+  const hasAdv = dictPos ? dictPos.has('adv') : false
+  const hasPrep = dictPos ? dictPos.has('prep') : false
+  const hasVerb = !dictPos || dictPos.has('v')
+  const hasNum = dictPos ? dictPos.has('num') : false
+
+  for (let i = 0; i < low.length; i++) {
+    const tok = low[i]
+    if (tok !== base && !vforms.has(tok) && !sforms.has(tok)) continue
+    const prev1 = i >= 1 ? low[i - 1] : ''
+    const prev2 = i >= 2 ? low[i - 2] : ''
+    const nxt = i + 1 < low.length ? low[i + 1] : ''
+    const isPunctAfter = !nxt || /^[.,!?;:]$/.test(nxt)
+
+    if (vforms.has(tok)) {
+      if (DET_WORDS.has(prev1) && !isPunctAfter && !NOUN_FOLLOW.has(nxt)) {
+        return entryHasAdj ? 'adj' : 'n'
+      }
+      return 'v'
+    }
+    if (i === 0 && tok === base && hasVerb && (DET_WORDS.has(nxt) || OBJ_PRONS.has(nxt))) {
+      return 'v'
+    }
+    if (MODALS_AUX.has(prev1) && tok === base) return 'v'
+    if (MODALS_AUX.has(prev2) && VERB_ADVERBS.has(prev1) && tok === base) return 'v'
+    if (prev1 === 'to' && tok === base) {
+      if (TO_NOUN_PREV2.has(prev2) && (isPunctAfter || NOUN_FOLLOW.has(nxt))) return 'n'
+      if (!isPunctAfter && !NOUN_FOLLOW.has(nxt)) return 'v'
+      if (TO_VERB_PREV2.has(prev2)) return 'v'
+    }
+    if (hasPrep && tok === base && !DET_WORDS.has(prev1) && (DET_WORDS.has(nxt) || OBJ_PRONS.has(nxt))) {
+      return 'prep'
+    }
+    if (COPULA_ADJ.has(prev1) && tok === base) {
+      if (
+        hasAdv
+        && !isPunctAfter
+        && !PREP_WORDS.has(nxt)
+        && nxt !== 'to'
+        && nxt !== 'than'
+        && nxt !== 'enough'
+        && nxt !== 'now'
+        && nxt !== 'here'
+        && nxt !== 'there'
+        && nxt !== 'and'
+        && nxt !== 'or'
+        && nxt !== 'but'
+      ) {
+        return 'adv'
+      }
+      if (
+        entryHasAdj
+        && (isPunctAfter || nxt === 'to' || nxt === 'than' || nxt === 'with' || nxt === 'for' || nxt === 'about' || nxt === 'enough' || nxt === 'now' || nxt === 'here' || nxt === 'there' || nxt === 'and' || nxt === 'or' || nxt === 'but')
+      ) {
+        return 'adj'
+      }
+    }
+    if (hasAdv && tok === base && !DET_WORDS.has(prev1) && !PREP_WORDS.has(prev1)) {
+      if (DET_WORDS.has(nxt) || nxt === 'not' || nxt === 'so' || nxt === 'too' || nxt === 'very') {
+        return 'adv'
+      }
+      if (nxt === 'while' || nxt === 'when' || nxt === 'after' || nxt === 'before' || nxt === 'because' || nxt === 'until' || nxt === 'if') {
+        return 'adv'
+      }
+    }
+    if (tok === base && (prev1 === 'i' || prev1 === 'we' || prev1 === 'you' || prev1 === 'they' || prev1 === 'who' || prev1 === 'that' || prev1 === 'people' || prev1 === 'children' || prev1 === 'men' || prev1 === 'women' || prev1 === 'police' || prev1 === 'staff')) {
+      if (!(prev1 === 'that' && (isPunctAfter || NOUN_FOLLOW.has(nxt)))) return 'v'
+    }
+    if (tok === base && (prev2 === 'i' || prev2 === 'we' || prev2 === 'you' || prev2 === 'they' || prev2 === 'who' || prev2 === 'that') && VERB_ADVERBS.has(prev1)) {
+      return 'v'
+    }
+    if (tok === base && prev1.endsWith('s') && !PLURAL_SUBJ_EXCEPTIONS.has(prev1) && !DET_WORDS.has(prev1) && !COPULA_ADJ.has(prev1)) {
+      if ((!PREP_WORDS.has(prev2) || SUBJ_PLURAL_HINTS.has(prev1)) && !TRANSITIVE_PREV1.has(prev1)) {
+        return 'v'
+      }
+    }
+    if (sforms.has(tok) && prev1 && !DET_WORDS.has(prev1) && !PREP_WORDS.has(prev1) && !PLURAL_DET_WORDS.has(prev2)) {
+      if (!isPunctAfter && !NOUN_FOLLOW.has(nxt) && !NOUN_MODIFIERS_BEFORE_PLURAL.has(prev1)) {
+        return 'v'
+      }
+    }
+    if (hasNum && tok === base && !DET_WORDS.has(prev1) && !isPunctAfter && !NOUN_FOLLOW.has(nxt)) {
+      return 'num'
+    }
+    if (i === 0 && tok === 'neither' && !isPunctAfter && !NOUN_FOLLOW.has(nxt)) {
+      return 'adj'
+    }
+    if (prev1 === 'of' && (isPunctAfter || NOUN_FOLLOW.has(nxt))) return 'n'
+    if (DET_WORDS.has(prev1)) {
+      if (isPunctAfter || NOUN_FOLLOW.has(nxt) || AFTER_NOUN_ADVERBS.has(nxt)) return 'n'
+      if (tok === base) return entryHasAdj ? 'adj' : 'n'
+      return 'n'
+    }
+    if (DET_WORDS.has(prev2) && !/^[.,!?;:]$/.test(prev1) && prev1 !== 'and' && prev1 !== 'or' && prev1 !== 'but' && prev1 !== 'is' && prev1 !== 'are' && prev1 !== 'was' && prev1 !== 'were' && prev1 !== 'has' && prev1 !== 'have' && prev1 !== 'had') {
+      if (isPunctAfter || NOUN_FOLLOW.has(nxt) || AFTER_NOUN_ADVERBS.has(nxt)) return 'n'
+      if (tok === base && entryHasAdj) return 'adj'
+      return 'n'
+    }
+    if (PREP_WORDS.has(prev1) && (isPunctAfter || NOUN_FOLLOW.has(nxt))) return 'n'
+    if (PREP_WORDS.has(prev2) && !DET_WORDS.has(prev1) && (isPunctAfter || NOUN_FOLLOW.has(nxt))) return 'n'
+    if (isPunctAfter || NOUN_FOLLOW.has(nxt) || nxt === 'critically' || nxt === 'carefully' || nxt === 'between' || nxt === 'among' || nxt === 'easily') return 'n'
+    if (tok === base) return entryHasAdj ? 'adj' : 'n'
+    if (sforms.has(tok)) return 'n'
+  }
+  return null
+}
+
+function exampleMatchesWord(word: BookWord, lex: Entry, ex: Example, exIndex: number): boolean {
+  const hwTrim = word.hw.trim()
+  const base = hwTrim.toLowerCase()
+  const tbZh = textbookMeaning(word)
+  const dictPos = posSetFromSenses(lex.senses)
+  const hasAdj = dictPos.has('adj')
+  const exPos = detectExamplePos(hwTrim.replace(/!+$/, ''), ex.en, hasAdj, dictPos)
+
+  // 0) 明确称谓 Miss（小姐/女士）与叹词标点（如 Help!）不可匹配动词例句
+  if (hwTrim === 'Miss' && /小姐|女士/.test(tbZh) && exPos === 'v') return false
+  if (hwTrim.endsWith('!') && exPos === 'v') return false
+
+  // 0.5) 课本明确仅教过去式（如 took / put(过去式) / hurt(过去式)）时，排除祈使句或现在时第三人称例句
+  if (word.senses.length > 0 && word.senses.every((s) => /的过去式/.test(s.zh || ''))) {
+    const lowSent = ex.en.toLowerCase()
+    const words: string[] = lowSent.match(/[a-z]+(?:'[a-z]+)?/g) || []
+    if (!INVARIANT_PAST_VERBS.has(base)) {
+      if (!words.includes(base)) return false
+    } else {
+      if (words.includes(`${base}s`) || words.includes(`${base}es`)) return false
+      if (words[0] === base || (words[0] === 'please' && words[1] === base)) return false
+    }
+  }
+
+  const isHeteronym = HETERONYM_PRIMARY_POS_IDS.has(word.id)
+    || word.senses.some((s) => INLINE_SECOND_IPA_RE.test(s.zh || ''))
+  const primaryPos = isHeteronym ? posSetFromSenses(word.senses.slice(0, 1)) : new Set<ExamplePos>()
+  const tbPos = primaryPos.size > 0 ? primaryPos : wordPosSet(word)
+  const ipaConflict = !!(word.ipa && lex.uk && conflictsWithTextbookIpa(word.ipa, lex.uk, word.senses[0]?.pos || ''))
+
+  // 1) 同词性或无词性但明确异读的同形词（如 read 过去式 /red/、row 吵架 /raʊ/、excuse 动词 /z/、defect /dɪˈfekt/）
+  if (ipaConflict) {
+    const tbFirst = firstIpa(word.ipa || '')
+    const tbCore = stripIpaDecor(tbFirst)
+    if (word.id === 'read' && tbCore === 'red') return false
+    if (word.id === 'row' && tbCore === 'raʊ') return false
+    if (word.id === 'buffet' && tbCore === 'bʌfɪt') return false
+    if (word.id === 'tear' && tbCore.replace(/r$/, '') === 'tɪə' && exPos === 'v') return false
+    if (word.id === 'bow' && tbCore === 'baʊ' && exPos !== 'v') return false
+    if (word.id === 'close' && tbCore === 'kləʊs' && exPos === 'v') return false
+    if (word.id === 'live' && tbCore === 'laɪv' && exPos === 'v') return false
+    if (word.id === 'excuse' && tbCore.endsWith('z') && exPos !== 'v') return false
+    if (word.id === 'excuse' && tbCore.endsWith('s') && exPos === 'v') return false
+    if (word.id === 'defect' && exIndex === 0) return false
+    if (exPos === null) return false
+  }
+
+  // 2) 课本标注了明确词性且例句词性可判定时，仅当判出的词性本身也在词典义项中存在（或为明确异读词首义）才执行词性过滤
+  if (tbPos.size > 0 && exPos !== null) {
+    if (tbPos.has(exPos)) return true
+    if (exPos === 'n' && tbPos.has('num')) return true
+    if (dictPos.size > 0 && !dictPos.has(exPos) && !isHeteronym) return true
+    return false
+  }
+  return true
+}
+
+/** 按当前教材单元的词性/音标及核准覆写筛选匹配例句与词典其他词义例句；exAudio 仅当原始 ex[0] 匹配本单元词义时才允许播放。 */
+export function examplesForWord(
+  word: BookWord,
+  entry: Entry | undefined,
+  stage: StageCode,
+): { matched: Example[]; other: Example[]; matchedExAudio: boolean } {
+  const lex = lexicalEntryFor(word, entry)
+  if (!lex) return { matched: [], other: [], matchedExAudio: false }
+  const raw = examplesFor(lex, stage)
+  const matched: Example[] = []
+  const other: Example[] = []
+  for (let i = 0; i < raw.length; i++) {
+    const ex = raw[i]
+    let ok: boolean
+    if (word.ex0 === -1) {
+      ok = false
+    } else if (i === 0 && word.ex0 === 0) {
+      ok = false
+    } else if (i === 0 && word.ex0 === 1) {
+      ok = true
+    } else if (i >= 1 && word.ex0 === 2) {
+      ok = false
+    } else {
+      ok = exampleMatchesWord(word, lex, ex, i)
+    }
+    if (ok) matched.push(ex)
+    else other.push(ex)
+  }
+  const firstRaw = lex.ex && lex.ex[0]
+  const matchedExAudio = !!(firstRaw && matched.length > 0 && matched[0] === firstRaw)
+  return { matched, other, matchedExAudio }
+}
+
 export function collocations(entry: Entry): { en: string; zh: string }[] {
   return (entry.col || []).map((c) => {
     const [en, zh = ''] = c.split('｜')
@@ -360,7 +722,11 @@ const MEDIA_BIT: Record<MediaKind, number> = { img: 0, thumb: 0, uk: 2, us: 4, e
 /** 词典媒体只提供录音。支持同册跨单元异读词（如 record n./v.）由 word.aid/word.m 按单元覆盖英美音；不再按词典 ID 拼出插图 URL。 */
 export function mediaUrl(base: string, kind: MediaKind, entry?: Entry, word?: BookWord): string {
   if (!base) return ''
-  if (kind === 'ex' && word && !lexicalEntryFor(word, entry)) return ''
+  if (kind === 'ex' && word) {
+    const lex = lexicalEntryFor(word, entry)
+    if (!lex) return ''
+    if (lex.ex && lex.ex.length > 0 && !examplesForWord(word, lex, 'sh').matchedExAudio) return ''
+  }
   if ((kind === 'uk' || kind === 'us') && word && typeof word.m === 'number') {
     if (!(word.m & MEDIA_BIT[kind]) || !word.aid) return ''
     return `${base.replace(/\/$/, '')}/audio/${kind}/${word.aid}.mp3`

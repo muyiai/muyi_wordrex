@@ -776,7 +776,9 @@ def test_ear_audited_abbreviations_and_unit_heteronyms():
     assert pronunciation.rule_for_entry("sh-pep-x2", "suspect", ["suspect"], rules).local_uk_prompt == "suspect"
     assert pronunciation.rule_for_entry("sh-hj-b3", "export", ["export"], rules).local_uk_prompt == "ex-port"
     assert pronunciation.rule_for_entry("sh-pep-x1", "extract", ["extract"], rules).local_uk_prompt == "ex-tract"
-    assert pronunciation.rule_for_entry("sh-wy-x3", "defect", ["defect"], rules).local_uk_prompt == "defect"
+    r_def = pronunciation.rule_for_entry("sh-wy-x3", "defect", ["defect"], rules)
+    assert r_def is not None and r_def.action == "exclude_atlas_word"
+    assert (r_def.local_uk_prompt, r_def.local_us_prompt) == ("dih-fect", "dih-fect")
     assert pronunciation.rule_for_entry("sh-pep-x3", "abuse", ["abuse"], rules).local_uk_prompt == "abyooss"
     assert pronunciation.rule_for_entry("sh-yl-x2", "abuse", ["abuse"], rules) is None
     assert pronunciation.rule_for_entry("jh-pep-8a", "refuse", ["refuse"], rules) is None
@@ -905,16 +907,80 @@ def test_ear_audited_abbreviations_and_unit_heteronyms():
         ("jh-bsd-9", "reuse", "reuse", "ree-yooz"),
         ("ps-yl-6a", "tangyuan", "tangyuan", "tang yuan"),
         ("ps-yl-5b", "jiaozi", "jiaozi", "jow dzuh"),
+        ("jh-hj-7a", "'d_like_to", "'d like to", "would like to"),
+        ("jh-wy-7b", "queen_elizabeth_i", "Queen Elizabeth I", "Queen Elizabeth the First"),
+        ("jh-wy-9a", "vostok_i", "Vostok I", "Vostok One"),
+        ("jh-wy-8b", "hergé", "Hergé", "air j'ai"),
+        ("jh-wy-9a", "niépce", "Niépce", "nee eps"),
+        ("sh-pep-b3", "buñol", "Buñol", "boo noll"),
+        ("sh-wy-x4", "i_ching", "I Ching", "Ee Ching"),
+        ("sh-bsd-x1", "associate_with", "associate with", "associ-ate with"),
     ):
         r_fin = pronunciation.rule_for_entry(bid, wid, [hw], rules)
         assert r_fin is not None and r_fin.action == "local_prompt"
         assert (r_fin.local_uk_prompt, r_fin.local_us_prompt) == (prompt, prompt)
 
-    # 负例：in the lead / close to / 名词册 contrast 保持不受影响
+    # 40 处专名/地名/机构实听本机提示（含大小写敏感如 Three gorges Dam、Ee lon Musk 与英美分轨）
+    for bid, wid, hw, uk_p, us_p in (
+        ("jh-pep-8a", "weld_quay", "Weld Quay", "Weld Quay", "Weld Key"),
+        ("jh-pep-8a", "huangguoshu_waterfall", "Huangguoshu Waterfall", "Hwang gwo shoo Waterfall", "Hwang gwo shoo Waterfall"),
+        ("sh-pep-b3", "huangguoshu_waterfall", "Huangguoshu Waterfall", "Hwang gwo shoo Waterfall", "Hwang gwo shoo Waterfall"),
+        ("jh-pep-8a", "tara", "Tara", "Tar uh", "Tara"),
+        ("jh-pep-9", "cali", "Cali", "Karly", "Kah lee"),
+        ("jh-wy-8a", "mina", "Mina", "Meena", "Mina"),
+        ("jh-wy-8a", "dinah", "Dinah", "Dinah", "Dye na"),
+        ("jh-wy-8a", "mumbai", "Mumbai", "Mumbai", "Mum bye"),
+        ("sh-hj-b3", "mumbai", "Mumbai", "Mumbai", "Mum bye"),
+        ("jh-wy-9a", "three_gorges_dam", "Three Gorges Dam", "Three Gorges Dam", "Three gorges Dam"),
+        ("jh-wy-9a", "ludwig_guttmann", "Ludwig Guttmann", "Loodvig Gutman", "Ludvig Gutman"),
+        ("sh-pep-b1", "neuschwanstein_castle", "Neuschwanstein Castle", "Noy shvahn shtine Castle", "Neuschwanstein Castle"),
+        ("sh-pep-b2", "saint_basil's_cathedral", "Saint Basil's Cathedral", "Saint Basil's Cathedral", "Saint Bazzles Cathedral"),
+        ("sh-pep-b2", "lux_aurumque", "Lux Aurumque", "Lux Aurumque", "Lucks awe rumk"),
+        ("sh-hj-b1", "the_renaissance", "the Renaissance", "the ruh nay suns", "the Renaissance"),
+        ("sh-pep-x3", "the_renaissance", "the Renaissance", "the ruh nay suns", "the Renaissance"),
+        ("sh-pep-x1", "elon_musk", "Elon Musk", "Elon Musk", "Ee lon Musk"),
+        ("sh-pep-x2", "the_jet_propulsion_laboratory", "the Jet Propulsion Laboratory", "the Jet Propulsion Laboratry", "the Jet Propulsion Laboratory"),
+        ("sh-yl-x2", "william_bernbach", "William Bernbach", "William Burn bark", "William Burn baak"),
+        ("jh-pep-8b", "qomolangma", "Qomolangma", "Cho muh loong muh", "Cho muh loong muh"),
+        ("sh-hj-b2", "qomolangma", "Qomolangma", "Cho muh loong muh", "Cho muh loong muh"),
+        # 无印刷音标专名补听 20 处代表项（Donald Duck / Kesz Valdez / 渤海 / 杭州 / 冼星海 / 邹韬奋等）
+        ("jh-pep-8b", "donald_duck", "Donald Duck", "Donald Duck", "Donuld Duck"),
+        ("jh-pep-8b", "hangzhou_national_tea_museum", "Hangzhou National Tea Museum", "Hong Joe National Tea Museum", "Hangzhou National Tea Museum"),
+        ("jh-wy-8a", "bohai_sea", "Bohai Sea", "Bo high Sea", "Bo high Sea"),
+        ("sh-hj-x2", "kesz_valdez", "Kesz Valdez", "Kess Val dess", "Kess Val dess"),
+        ("sh-pep-b3", "the_wenhai_scholarship", "the Wenhai Scholarship", "the Wen high Scholarship", "the Wen high Scholarship"),
+        ("sh-yl-x1", "xian_xinghai", "Xian Xinghai", "She en shinghigh", "She en shinghigh"),
+        ("sh-pep-b3", "soyuz", "Soyuz 11", "Saw yooz eleven", "Saw yooz eleven"),
+        ("jh-hj-8a", "t'ai_chi", "t'ai chi", "tai chi", "tai chi"),
+        ("jh-bsd-9", "macau", "Macau", "Macao", "Macao"),
+        ("sh-pep-x2", "heimlich_manoeuvre", "Heimlich manoeuvre", "Hyme lick manoeuvre", "Hyme lick manoeuvre"),
+        ("sh-pep-x3", "giotto_di_bondone", "Giotto di Bondone", "Jotto di bon don eh", "Jotto di bon don eh"),
+        ("sh-wy-x4", "sinologist", "Sinologist", "Sigh nologist", "Sigh nologist"),
+        ("sh-pep-x2", "kazak", "Kazak", "Kuh Zack", "Kuh Zack"),
+        ("sh-hj-b2", "pili_village", "Pili village", "Pee lee village", "Pee lee village"),
+        ("sh-hj-b3", "zhongshan_suit", "Zhongshan suit", "Jong shahn suit", "Zhongshan suit"),
+        ("jh-wy-9a", "sports_school_of_putuo_district_of_shanghai", "Sports School of Putuo District of Shanghai", "Sports School of Poo twah District of Shanghai", "Sports School of Poo twah District of Shanghai"),
+        ("sh-hj-x2", "les_demoiselles_d'avignon", "Les Demoiselles d'Avignon", "Lay dem wah zell davin yon", "Les Demoiselles d'Avignon"),
+        ("sh-hj-x2", "favoured", "favoured", "favored", "favored"),
+        ("sh-bsd-b3", "contented", "contented", "cun-tented", "cun-tented"),
+        ("jh-bsd-8b", "parlour", "parlour", "parlor", "parlour"),
+        ("sh-wy-x1", "in_favour_of", "in favour of", "in favor of", "in favor of"),
+        ("jh-yl-9a", "local_colour", "local colour", "local colour", "local color"),
+        ("ps-yl-3a", "what_colour", "What colour ...?", "What colour?", "What color?"),
+        ("sh-yl-x2", "zou_taofen", "Zou Taofen", "Dzoe Tao fun", "Dzoe Tao fun"),
+    ):
+        r_voice = pronunciation.rule_for_entry(bid, wid, [hw], rules)
+        assert r_voice is not None and r_voice.action == "local_prompt"
+        assert (r_voice.local_uk_prompt, r_voice.local_us_prompt) == (uk_p, us_p)
+
+    # 负例：in the lead / close to / 名词册 contrast / 正常罗马数字专名保持不受影响
     assert pronunciation.rule_for_entry("sh-wy-b1", "in_the_lead", ["in the lead"], rules) is None
     assert pronunciation.rule_for_entry("jh-pep-8a", "close_to", ["close to"], rules) is None
     assert pronunciation.rule_for_entry("sh-pep-b2", "contrast", ["contrast"], rules) is None
     assert pronunciation.rule_for_entry("sh-wy-x1", "contrast", ["contrast"], rules) is None
+    assert pronunciation.rule_for_entry("sh-bsd-x3", "iv_needle", ["IV needle"], rules) is None
+    assert pronunciation.rule_for_entry("sh-hj-b2", "world_war_ii", ["World War II"], rules) is None
+    assert pronunciation.rule_for_entry("sh-hj-x1", "richard_iii", ["Richard III"], rules) is None
 
 
 def test_auto_say_prompts_sb_sth_and_multi_slash_phrases():

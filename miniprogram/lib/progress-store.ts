@@ -1,8 +1,11 @@
 // 学习进度本地存储：兼容历史单键 wordrex:progress 与 v1 分片；
-// 采用按分片双缓冲写时复制（CoW）+ 原子提交 meta + 严格读状态守卫，
-// 确保读异常/损坏/缺片绝不被当成新用户覆盖，写失败/断电时旧提交态始终完整可读且磁盘不膨胀。
+// 采用按分片双缓冲写时复制（CoW）+ 分片计数/摘要校验 + 原子提交 meta + 严格读状态与写前修订号守卫，
+// 确保读异常/静默空读/缺 meta 留片/坏卡/损坏/缺片/陈旧快照绝不被当成新用户覆盖，写失败/断电时旧提交态始终完整可读且磁盘不膨胀。
 import { chunkOf } from './hash'
-import { emptyProgress, Progress, sanitizeProgress } from './progress'
+import {
+  emptyProgress, Progress, readProgressRev, sanitizeProgress, stampProgressRev,
+  validCard, validDayStat, validSession,
+} from './progress'
 import { CardState } from './srs'
 
 export const PROGRESS_KEY = 'wordrex:progress'
@@ -23,12 +26,19 @@ export interface ProgressLoadResult {
   missingShards?: number[]
 }
 
+export interface SaveProgressOptions {
+  /** 显式用户重置或明确强制覆写时置 true，跳过写前修订号与空卡防覆盖保护 */
+  forceReset?: boolean
+}
+
 interface ShardedMeta {
   version: 1
   sharded: true
   shardCount: number
   gen?: number
   slots?: (0 | 1)[]
+  counts?: number[]
+  digests?: string[]
   days: Progress['days']
   mistakes: Progress['mistakes']
   session: Progress['session']
@@ -46,16 +56,70 @@ interface ShardedDiskState {
   slots: (0 | 1)[]
   buckets: Record<string, CardState>[]
   meta: ShardedMeta
+  hadLegacyKey: boolean
 }
 
 type DiskProbe =
-  | { status: 'empty' }
-  | { status: 'legacy'; progress: Progress }
-  | { status: 'sharded'; state: ShardedDiskState; progress: Progress }
+  | { status: 'empty'; rev: string }
+  | { status: 'legacy'; progress: Progress; rev: string }
+  | { status: 'sharded'; state: ShardedDiskState; progress: Progress; rev: string }
   | { status: 'read_error' | 'corrupt' | 'partial'; progress: Progress; error: string; missingShards?: number[] }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v)
+}
+
+function fnv1aHex(text: string): string {
+  let h1 = 0x811c9dc5
+  let h2 = 0x9e3779b1
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i)
+    h1 ^= c
+    h1 = Math.imul(h1, 0x01000193)
+    h2 ^= c + (i & 255)
+    h2 = Math.imul(h2, 0x85ebca6b)
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`
+}
+
+function shardDigest(bucket: Record<string, CardState>): string {
+  const keys = Object.keys(bucket).sort()
+  const parts: string[] = [String(keys.length)]
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i]
+    const c = bucket[k]
+    parts.push(`${k}:${c.due},${c.s},${c.d},${c.el},${c.sd},${c.ls},${c.reps},${c.lapses},${c.st},${c.last ?? ''},${c.seen}`)
+  }
+  return fnv1aHex(parts.join('|'))
+}
+
+function progressContentRev(kind: 'legacy' | 'sharded', p: Progress, gen = 0, slots: (0 | 1)[] = []): string {
+  const keys = Object.keys(p.cards).sort()
+  const cardParts: string[] = [String(keys.length)]
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i]
+    const c = p.cards[k]
+    cardParts.push(`${k}:${c.due},${c.reps},${c.lapses},${c.st},${c.seen}`)
+  }
+  const tail = JSON.stringify({ days: p.days, mistakes: p.mistakes, session: p.session })
+  const sig = fnv1aHex(`${cardParts.join('|')}#${tail}`)
+  return kind === 'sharded' ? `sharded:${gen}:${slots.join('')}:${sig}` : `legacy:${sig}`
+}
+
+function isValidDaysObject(v: unknown): boolean {
+  if (!isPlainObject(v)) return false
+  for (const [k, d] of Object.entries(v)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !validDayStat(d)) return false
+  }
+  return true
+}
+
+function isValidMistakesArray(v: unknown): boolean {
+  return Array.isArray(v) && v.every((x) => typeof x === 'string')
+}
+
+function isValidStoredSession(v: unknown): boolean {
+  return v === undefined || v === null || validSession(v)
 }
 
 function isShardedMeta(v: unknown): v is ShardedMeta {
@@ -77,15 +141,31 @@ function isShardedMeta(v: unknown): v is ShardedMeta {
     if (!Array.isArray(v.slots) || v.slots.length !== v.shardCount) return false
     if (!v.slots.every((s) => s === 0 || s === 1)) return false
   }
+  if (v.counts !== undefined) {
+    if (!Array.isArray(v.counts) || v.counts.length !== v.shardCount) return false
+    if (!v.counts.every((n) => typeof n === 'number' && Number.isInteger(n) && n >= 0)) return false
+  }
+  if (v.digests !== undefined) {
+    if (!Array.isArray(v.digests) || v.digests.length !== v.shardCount) return false
+    if (!v.digests.every((s) => typeof s === 'string' && s.length > 0)) return false
+  }
+  if (v.days !== undefined && !isValidDaysObject(v.days)) return false
+  if (v.mistakes !== undefined && !isValidMistakesArray(v.mistakes)) return false
+  if (!isValidStoredSession(v.session)) return false
   return true
 }
 
 function isValidRawLegacyProgress(v: unknown): boolean {
   if (!isPlainObject(v) || v.version !== 1) return false
-  if (v.cards !== undefined && !isPlainObject(v.cards)) return false
-  if (v.days !== undefined && !isPlainObject(v.days)) return false
-  if (v.mistakes !== undefined && !Array.isArray(v.mistakes)) return false
-  if (v.session !== undefined && v.session !== null && !isPlainObject(v.session)) return false
+  if (v.cards !== undefined) {
+    if (!isPlainObject(v.cards)) return false
+    for (const card of Object.values(v.cards)) {
+      if (!validCard(card)) return false
+    }
+  }
+  if (v.days !== undefined && !isValidDaysObject(v.days)) return false
+  if (v.mistakes !== undefined && !isValidMistakesArray(v.mistakes)) return false
+  if (!isValidStoredSession(v.session)) return false
   return true
 }
 
@@ -127,7 +207,18 @@ function safeRemoveStorage(key: string): void {
   }
 }
 
-// 标记来自失败读取的进度快照及其子对象引用，阻止任何后续陈旧写回（即便之后某次重读已恢复）
+function listStorageKeys(): { status: 'unavailable' } | { status: 'ok'; keys: string[] } | { status: 'error'; error: unknown } {
+  if (typeof wx.getStorageInfoSync !== 'function') return { status: 'unavailable' }
+  try {
+    const info = wx.getStorageInfoSync()
+    if (!info || !Array.isArray(info.keys)) return { status: 'error', error: new Error('invalid storage info') }
+    return { status: 'ok', keys: info.keys }
+  } catch (error) {
+    return { status: 'error', error }
+  }
+}
+
+// 标记来自失败读取或冲突写回的进度快照及其子对象引用，阻止任何后续陈旧写回（即便之后某次重读已恢复）
 const taintedRefs = new WeakSet<object>()
 let lastLoadFailure: { status: Exclude<ProgressLoadStatus, 'ok' | 'empty'>; error: string } | null = null
 
@@ -179,9 +270,30 @@ function probeDiskState(): DiskProbe {
         missingShards.push(i)
         buckets.push({})
       } else {
-        const bucket = res.value as Record<string, CardState>
-        buckets.push(bucket)
-        Object.assign(cards, bucket)
+        const rawBucket = res.value as Record<string, unknown>
+        const validBucket: Record<string, CardState> = {}
+        let bucketCorrupt = false
+        for (const [wid, card] of Object.entries(rawBucket)) {
+          if (!wid || !validCard(card) || chunkOf(wid, meta.shardCount) !== i) {
+            bucketCorrupt = true
+            break
+          }
+          validBucket[wid] = card
+        }
+        if (!bucketCorrupt && meta.counts && Object.keys(validBucket).length !== meta.counts[i]) {
+          bucketCorrupt = true
+        }
+        if (!bucketCorrupt && meta.digests && shardDigest(validBucket) !== meta.digests[i]) {
+          bucketCorrupt = true
+        }
+        if (bucketCorrupt) {
+          sawCorrupt = true
+          missingShards.push(i)
+          buckets.push({})
+        } else {
+          buckets.push(validBucket)
+          Object.assign(cards, validBucket)
+        }
       }
     }
 
@@ -198,37 +310,80 @@ function probeDiskState(): DiskProbe {
       const error = sawReadError
         ? '读取学习进度分片失败'
         : sawCorrupt
-          ? '学习进度分片数据损坏'
+          ? '学习进度分片数据损坏或与元数据不一致'
           : '学习进度分片缺失'
       return { status, progress, error, missingShards }
     }
 
+    const legacyProbe = readStorageKey(PROGRESS_KEY)
+    const gen = meta.gen ?? 0
     return {
       status: 'sharded',
       progress,
+      rev: progressContentRev('sharded', progress, gen, slots),
       state: {
         kind: 'sharded',
         shardCount: meta.shardCount,
-        gen: meta.gen ?? 0,
+        gen,
         slots,
         buckets,
         meta,
+        hadLegacyKey: legacyProbe.status === 'ok',
       },
     }
   }
 
-  // meta 确认不存在：读取历史单键
+  // meta 返回空：读取历史单键（含旧单键迁移前中断状态）
   const singleRes = readStorageKey(PROGRESS_KEY)
   if (singleRes.status === 'error') {
     return { status: 'read_error', progress: emptyProgress(), error: '读取学习进度失败' }
   }
-  if (singleRes.status === 'absent') {
-    return { status: 'empty' }
+  if (singleRes.status === 'ok') {
+    if (!isValidRawLegacyProgress(singleRes.value)) {
+      return { status: 'corrupt', progress: emptyProgress(), error: '学习进度数据损坏' }
+    }
+    const progress = sanitizeProgress(singleRes.value)
+    return { status: 'legacy', progress, rev: progressContentRev('legacy', progress) }
   }
-  if (!isValidRawLegacyProgress(singleRes.value)) {
-    return { status: 'corrupt', progress: emptyProgress(), error: '学习进度数据损坏' }
+
+  // meta 与单键均返回空：严禁直接当成初次新用户，先核验键列表与遗留分片以捕获缺 meta 留片、键枚举失败或静默空返回
+  const listed = listStorageKeys()
+  if (listed.status === 'error') {
+    return { status: 'read_error', progress: emptyProgress(), error: '校验存储键列表失败' }
   }
-  return { status: 'legacy', progress: sanitizeProgress(singleRes.value) }
+  if (listed.status === 'ok') {
+    if (listed.keys.includes(PROGRESS_META_KEY) || listed.keys.includes(PROGRESS_KEY)) {
+      return { status: 'read_error', progress: emptyProgress(), error: '存储键存在但读取返回空值' }
+    }
+    if (listed.keys.some((k) => k.startsWith(PROGRESS_SHARD_PREFIX))) {
+      return { status: 'partial', progress: emptyProgress(), error: '进度元数据缺失但检测到遗留分片数据' }
+    }
+  }
+
+  // 即使未提供 getStorageInfoSync，也显式探测全部分片槽位，确保缺 meta 留片绝不误判为新用户
+  const orphanShards: number[] = []
+  for (let i = 0; i < PROGRESS_SHARD_COUNT; i++) {
+    for (const slot of [0, 1] as const) {
+      const sRes = readStorageKey(shardSlotKey(i, slot))
+      if (sRes.status === 'error') {
+        return { status: 'read_error', progress: emptyProgress(), error: '检测进度分片失败' }
+      }
+      if (sRes.status === 'ok') {
+        orphanShards.push(i)
+        break
+      }
+    }
+  }
+  if (orphanShards.length > 0) {
+    return {
+      status: 'partial',
+      progress: emptyProgress(),
+      error: '进度元数据缺失但检测到遗留分片数据',
+      missingShards: orphanShards,
+    }
+  }
+
+  return { status: 'empty', rev: 'empty' }
 }
 
 let lastSaveWarnAt = 0
@@ -250,10 +405,13 @@ export function loadProgressResult(): ProgressLoadResult {
   const probe = probeDiskState()
   if (probe.status === 'empty') {
     lastLoadFailure = null
-    return { status: 'empty', ok: true, progress: emptyProgress() }
+    const fresh = emptyProgress()
+    stampProgressRev(fresh, probe.rev)
+    return { status: 'empty', ok: true, progress: fresh }
   }
   if (probe.status === 'legacy' || probe.status === 'sharded') {
     lastLoadFailure = null
+    stampProgressRev(probe.progress, probe.rev)
     return { status: 'ok', ok: true, progress: probe.progress }
   }
   lastLoadFailure = { status: probe.status, error: probe.error }
@@ -280,7 +438,7 @@ function writeShardedCoW(
   existing: ShardedDiskState | null,
   hadLegacyKey: boolean,
   shardCount = PROGRESS_SHARD_COUNT,
-): void {
+): { gen: number; slots: (0 | 1)[] } {
   const count = existing ? existing.shardCount : shardCount
   const nextBuckets: Record<string, CardState>[] = Array.from({ length: count }, () => ({}))
   for (const [wid, card] of Object.entries(p.cards)) {
@@ -289,6 +447,8 @@ function writeShardedCoW(
 
   const nextSlots: (0 | 1)[] = existing ? [...existing.slots] : Array.from({ length: count }, () => 0)
   const nextGen = existing ? existing.gen + 1 : 1
+  const nextCounts: number[] = nextBuckets.map((b) => Object.keys(b).length)
+  const nextDigests: string[] = nextBuckets.map((b) => shardDigest(b))
   const toWrite: { index: number; key: string; data: Record<string, CardState> }[] = []
 
   for (let i = 0; i < count; i++) {
@@ -313,6 +473,8 @@ function writeShardedCoW(
       shardCount: count,
       gen: nextGen,
       slots: nextSlots,
+      counts: nextCounts,
+      digests: nextDigests,
       days: p.days,
       mistakes: p.mistakes,
       session: p.session,
@@ -337,22 +499,23 @@ function writeShardedCoW(
   }
 
   // 仅在分片元数据提交成功后再移除旧单键，释放配额并避免回退到过期快照
-  if (hadLegacyKey) {
+  if (hadLegacyKey || (existing && existing.hadLegacyKey)) {
     safeRemoveStorage(PROGRESS_KEY)
   }
+  return { gen: nextGen, slots: nextSlots }
 }
 
-export function saveProgress(p: Progress): boolean {
+export function saveProgress(p: Progress, opts: SaveProgressOptions = {}): boolean {
   // 1) 拦截来自失败读取快照（或其展开/派生对象）的陈旧写回，即使之后某次重读已恢复
-  if (isTainted(p)) {
+  if (!opts.forceReset && isTainted(p)) {
     console.warn('拒绝保存来自读取异常快照的进度，原进度已受保护')
     notifyWarning('进度读取异常，未覆盖原记录')
     return false
   }
 
-  // 2) 写入前严格探测磁盘已提交态，区分首次无键、合法旧态、读异常、损坏与缺失分片
+  // 2) 写入前严格探测磁盘已提交态，区分首次无键、合法旧态、读异常、损坏、缺 meta 留片与缺失分片
   const probe = probeDiskState()
-  if (probe.status === 'read_error' || probe.status === 'corrupt' || probe.status === 'partial') {
+  if (probe.status !== 'empty' && probe.status !== 'legacy' && probe.status !== 'sharded') {
     lastLoadFailure = { status: probe.status, error: probe.error }
     console.warn('保存前校验磁盘进度失败，已中止写入保护原数据', probe.status, probe.error)
     notifyWarning('进度读取异常，未覆盖原记录')
@@ -360,7 +523,7 @@ export function saveProgress(p: Progress): boolean {
   }
 
   // 3) 若此前发生过未解除的读取失败且磁盘上存在已提交进度，必须先完成一次成功的重新读取再允许覆盖
-  if (lastLoadFailure !== null) {
+  if (!opts.forceReset && lastLoadFailure !== null) {
     if (probe.status !== 'empty') {
       console.warn('存在未恢复的进度读取异常，拒绝覆盖已有进度', lastLoadFailure.status)
       notifyWarning('进度读取异常，未覆盖原记录')
@@ -370,25 +533,58 @@ export function saveProgress(p: Progress): boolean {
     lastLoadFailure = null
   }
 
+  // 4) 写前完整修订号校验：拦截静默空读后覆写（origin='empty' vs 实盘非空）、同键二次写旧状态与多页面延迟写
+  const baseRev = readProgressRev(p)
+  if (!opts.forceReset) {
+    if (baseRev !== undefined && baseRev !== probe.rev) {
+      markTainted(p)
+      console.warn('进度修订号已变更，拒绝以旧快照覆盖磁盘进度', baseRev, '!=', probe.rev)
+      notifyWarning('进度已更新，已保护最新记录不被覆盖')
+      return false
+    }
+    if (
+      baseRev === undefined
+      && probe.status !== 'empty'
+      && Object.keys(p.cards).length === 0
+      && Object.keys(probe.progress.cards).length > 0
+    ) {
+      console.warn('拒绝用未标记的空卡片进度覆盖已有记录')
+      notifyWarning('进度校验异常，未覆盖原记录')
+      return false
+    }
+  }
+
   try {
     if (probe.status === 'sharded') {
-      writeShardedCoW(p, probe.state, false, probe.state.shardCount)
+      const committed = writeShardedCoW(p, probe.state, probe.state.hadLegacyKey, probe.state.shardCount)
+      if (baseRev !== undefined) {
+        stampProgressRev(p, progressContentRev('sharded', p, committed.gen, committed.slots))
+      }
       return true
     }
 
     const hadLegacyKey = probe.status === 'legacy'
     const serialized = JSON.stringify(p)
     if (utf8ByteLength(serialized) > SINGLE_KEY_LIMIT_BYTES) {
-      writeShardedCoW(p, null, hadLegacyKey, PROGRESS_SHARD_COUNT)
+      const committed = writeShardedCoW(p, null, hadLegacyKey, PROGRESS_SHARD_COUNT)
+      if (baseRev !== undefined) {
+        stampProgressRev(p, progressContentRev('sharded', p, committed.gen, committed.slots))
+      }
       return true
     }
 
     try {
       wx.setStorageSync(PROGRESS_KEY, p)
+      if (baseRev !== undefined) {
+        stampProgressRev(p, progressContentRev('legacy', p))
+      }
       return true
     } catch {
       // 单键配额更紧时降级到 CoW 分片存储；旧单键只在 meta 原子提交成功后才清理
-      writeShardedCoW(p, null, hadLegacyKey, PROGRESS_SHARD_COUNT)
+      const committed = writeShardedCoW(p, null, hadLegacyKey, PROGRESS_SHARD_COUNT)
+      if (baseRev !== undefined) {
+        stampProgressRev(p, progressContentRev('sharded', p, committed.gen, committed.slots))
+      }
       return true
     }
   } catch (err) {
@@ -396,4 +592,9 @@ export function saveProgress(p: Progress): boolean {
     notifyWarning('存储空间不足，进度未保存')
     return false
   }
+}
+
+/** 显式用户主动重置本地进度（仅在用户确认清空时调用）。 */
+export function resetProgress(): boolean {
+  return saveProgress(emptyProgress(), { forceReset: true })
 }

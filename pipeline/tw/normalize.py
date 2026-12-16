@@ -1318,6 +1318,9 @@ def normalize_book(extracted):
             else:
                 core_flag = e["core"]
             raw_ipa_for_clean = "" if e.get("ocr") else e["ipa"]
+            # 核人教高中必修三 p114: 原书为 Soyuz /sɔːˈjʊz/ 11 “联盟11号”，保留既有学习 ID soyuz 并还原完整词头 Soyuz 11
+            if (extracted["id"], unit["name"], wid) == ("sh-pep-b3", "Unit 4", "soyuz"):
+                fixed = "Soyuz 11"
             pos_override = load_pos_fixes().get((extracted["id"], unit["name"], wid, fixed.lower()))
             final_senses = pos_override if pos_override is not None else ([] if bad_zh else senses)
             word = {

@@ -56,6 +56,14 @@
     </view>
   </view>
 
+  <view wx:if="{{otherExamples.length}}" class="card">
+    <view class="label">词典其他词义例句<text class="muted">（非本单元词义）</text></view>
+    <view wx:for="{{otherExamples}}" wx:key="index" class="example">
+      <view class="ex-en">{{item.en}}</view>
+      <view class="muted">{{item.zh}}</view>
+    </view>
+  </view>
+
   <view wx:if="{{cols.length}}" class="card">
     <view class="label">常用搭配</view>
     <view wx:for="{{cols}}" wx:key="en" class="col"><text class="col-en">{{item.en}}</text> <text class="muted">{{item.zh}}</text></view>

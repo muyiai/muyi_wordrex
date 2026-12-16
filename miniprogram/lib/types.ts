@@ -49,6 +49,7 @@ export interface BookWord {
   art?: string // 当前单元中这个词义的 Wordrex 原创插图内容标识
   aid?: string // 同册跨单元异读词（如 record n./v.、survey n./v.、increase v./n.）的单元级音频覆盖
   m?: number // 同册跨单元异读覆盖音频位（2 英音、4 美音；0 表示该单元禁播默认词典异读）
+  ex0?: -1 | 0 | 1 | 2 // 核准的单元级例句覆写：0 屏蔽词典首句及对应例音/挖空（保留其余匹配例句）；1 明确保留首句；2 保留首句并屏蔽后续例句；-1 全部移入其他词义例句
 }
 
 export interface Unit {

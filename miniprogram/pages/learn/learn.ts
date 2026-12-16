@@ -1,11 +1,11 @@
 import { MEDIA_BASE } from '../../config'
 import { createAudioPlayer } from '../../lib/audio'
 import { syncProgress } from '../../lib/cloud-sync'
-import { Progress, QuizKind, Session, Step } from '../../lib/progress'
+import { inheritProgressRev, Progress, QuizKind, Session, Step } from '../../lib/progress'
 import { loadProgressResult, saveProgress } from '../../lib/progress-store'
 import {
-  advance, allStudyWords, answer, buildSession, buildWordSetSession, gradeFor, repairUnavailableListenStep,
-  sessionStats, StudyWord,
+  advance, allStudyWords, answer, buildSession, buildWordSetSession, gradeFor, repairUnavailableClozeStep,
+  repairUnavailableListenStep, sessionStats, StudyWord,
 } from '../../lib/session'
 import { source } from '../../lib/source'
 import { getSettings } from '../../lib/store'
@@ -46,7 +46,17 @@ const SCOPE_TITLES: Record<VocabFilter, string> = {
 }
 
 function persistProgress(): boolean {
-  return saveProgress(scopedMode ? { ...progress, session: preservedSession } : progress)
+  if (!scopedMode) return saveProgress(progress)
+  const toSave = inheritProgressRev(progress, { ...progress, session: preservedSession })
+  const ok = saveProgress(toSave)
+  if (ok) inheritProgressRev(toSave, progress)
+  return ok
+}
+
+function parseUnitQuery(raw: string | undefined): number | undefined {
+  if (raw === undefined || raw === '') return undefined
+  const n = Number(raw)
+  return Number.isInteger(n) && n >= 0 ? n : undefined
 }
 
 Page({
@@ -144,12 +154,19 @@ Page({
       return
     }
 
-    const targetUnit = query.unit !== undefined && query.unit !== '' && !Number.isNaN(Number(query.unit))
-      ? Number(query.unit)
-      : undefined
+    const targetUnit = parseUnitQuery(query.unit)
+    const preLoaded = loadProgressResult()
+    if (!preLoaded.ok) {
+      this.setData({ state: 'error', error: '本地学习进度读取失败，已保护原进度不被覆盖，请重试或返回' })
+      return
+    }
+    const preSess = preLoaded.progress.session
+    const preResumable = !!preSess && !preSess.finished && preSess.bookId === targetBookId && targetUnit === undefined && !query.review
+    const requestedUnit = preResumable ? preSess.unit : targetUnit
+
     let nextWords: StudyWord[]
     try {
-      nextWords = await loadStudyWords(targetBookId, targetUnit)
+      nextWords = await loadStudyWords(targetBookId, requestedUnit)
       if (isStale()) return
     } catch (err) {
       if (isStale()) return
@@ -161,18 +178,39 @@ Page({
       this.setData({ state: 'error', error: '本地学习进度读取失败，已保护原进度不被覆盖，请重试或返回' })
       return
     }
+    const s = loaded.progress.session
+    const resumable = !!s && !s.finished && s.bookId === targetBookId && targetUnit === undefined && !query.review
+    if (resumable && s.unit !== requestedUnit) {
+      try {
+        nextWords = await loadStudyWords(targetBookId, s.unit)
+        if (isStale()) return
+      } catch (err) {
+        if (isStale()) return
+        this.setData({ state: 'error', error: (err as Error).message })
+        return
+      }
+    }
     scopedMode = false
     preservedSession = null
     words = nextWords
     byId = new Map(words.map((w) => [w.id, w]))
     progress = loaded.progress
-    const s = progress.session
-    const resumable = s && !s.finished && s.bookId === targetBookId && targetUnit === undefined && !query.review
+    if (resumable && s && s.unit !== undefined && !words.some((w) => w.unit === s.unit)) {
+      const cleaned: Session = { ...s }
+      delete cleaned.unit
+      progress = inheritProgressRev(progress, { ...progress, session: cleaned })
+    }
     if (!resumable) {
       const now = Date.now()
       const opts = { unit: targetUnit, reviewOnly: !!query.review }
-      progress = { ...progress, session: buildSession(words, targetBookId, progress, studySettings(settings), now, opts) }
-      persistProgress()
+      progress = inheritProgressRev(progress, {
+        ...progress,
+        session: buildSession(words, targetBookId, progress, studySettings(settings), now, opts),
+      })
+      if (!persistProgress()) {
+        this.setData({ state: 'error', error: '本地学习进度校验异常，已保护原进度不被覆盖，请重试或返回' })
+        return
+      }
     }
     if (!(progress.session as Session).steps.length) {
       this.setData({
@@ -210,11 +248,13 @@ Page({
     const rawStep = curSess && curSess.index < curSess.steps.length ? curSess.steps[curSess.index] : undefined
     const rawWord = rawStep ? byId.get(rawStep.id) : undefined
     const audioKnownBroken = !!(rawWord?.audio && failedAudio.has(rawWord.audio))
-    const repaired = repairUnavailableListenStep(progress, words, studySettings(getSettings()), audioKnownBroken)
+    const curSettings = studySettings(getSettings())
+    const repairedListen = repairUnavailableListenStep(progress, words, curSettings, audioKnownBroken)
+    const repaired = repairUnavailableClozeStep(repairedListen, words, curSettings, audioKnownBroken)
     if (repaired !== progress) {
       progress = repaired
       persistProgress()
-      if (!notice && audioKnownBroken) notice = '发音暂不可用，已切换为文字题'
+      if (!notice && repairedListen !== progress && audioKnownBroken) notice = '发音暂不可用，已切换为文字题'
     }
     const s = progress.session as Session
     if (s.index >= s.steps.length) {

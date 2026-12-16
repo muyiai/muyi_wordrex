@@ -212,6 +212,183 @@ def _load_and_validate_preserved_books(pdir: Path, selected_set: set[str]) -> tu
     return prev_catalog, preserved_books
 
 
+def _plan_by_book() -> dict[str, set[tuple[str, str, str]]]:
+    by_book: dict[str, set[tuple[str, str, str]]] = {}
+    for (bid, uname, wid, sense), _scene in illustrations.plan().items():
+        by_book.setdefault(bid, set()).add((uname, wid, sense))
+    return by_book
+
+
+def _catalog_meta_map(catalog: dict) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    for stage in catalog.get("stages", []):
+        for edition in stage.get("editions", []):
+            for b in edition.get("books", []):
+                bid = b.get("id")
+                if bid:
+                    out[bid] = b
+    return out
+
+
+def validate_publish_dir(
+    pub_dir: Path,
+    *,
+    local_preview: bool = False,
+    require_bound_catalog: bool = False,
+    selected_ids: set[str] | None = None,
+) -> list[str]:
+    """强校验发布目录（catalog 计数、学习 ID 与词典完整性、受控插图绑定、音频文件存在性与同册单元覆盖一致性）。"""
+    errors: list[str] = []
+    data_dir = pub_dir / "data"
+    media_dir = pub_dir / "media"
+    cat_file = data_dir / "catalog.json"
+    if not cat_file.is_file():
+        return [f"缺少 catalog.json: {cat_file}"]
+    try:
+        catalog = json.loads(cat_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        return [f"catalog.json 无法解析: {exc}"]
+
+    meta_map = _catalog_meta_map(catalog)
+    cat_ids = set(meta_map)
+    if not cat_ids:
+        return ["catalog.json 不包含任何教材"]
+
+    plan_by_book = _plan_by_book()
+    plan_books = set(plan_by_book)
+    is_real_catalog = require_bound_catalog or (bool(plan_books) and plan_books.issubset(cat_ids))
+    if not selected_ids and len(cat_ids & plan_books) >= 10:
+        missing_books = sorted(plan_books - cat_ids)
+        if missing_books:
+            errors.append(f"catalog.json 缺少 {len(missing_books)} 册受控教材，如 {', '.join(missing_books[:5])}")
+    if is_real_catalog and not any(bool(m.get("qa")) for m in meta_map.values()):
+        errors.append("正式受控目录全部教材 qa=false（疑似缺少 QA 报告），禁止发布")
+
+    global_dict: dict[str, dict] = {}
+    dict_dir = data_dir / "dict"
+    chunks = catalog.get("dictChunks")
+    if not isinstance(chunks, int) or chunks <= 0:
+        errors.append(f"catalog.json dictChunks 无效: {chunks!r}")
+    else:
+        for i in range(chunks):
+            cf = dict_dir / f"{i}.json"
+            if not cf.is_file():
+                errors.append(f"缺少全局词典分块 {cf.name}")
+                continue
+            try:
+                global_dict.update(json.loads(cf.read_text(encoding="utf-8")))
+            except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+                errors.append(f"全局词典分块 {cf.name} 无法解析: {exc}")
+
+    rules = pronunciation.load_rules()
+    for bid in sorted(cat_ids):
+        meta = meta_map[bid]
+        bf = data_dir / "books" / f"{bid}.json"
+        df = data_dir / "books" / f"{bid}.dict.json"
+        if not bf.is_file():
+            errors.append(f"缺少教材文件 books/{bid}.json")
+            continue
+        if not df.is_file():
+            errors.append(f"缺少教材词典 books/{bid}.dict.json")
+            continue
+        try:
+            book = json.loads(bf.read_text(encoding="utf-8"))
+            bdict = json.loads(df.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+            errors.append(f"{bid} JSON 无法解析: {exc}")
+            continue
+
+        if book.get("id") != bid:
+            errors.append(f"{bid} 文件内 id={book.get('id')!r} 与目录不一致")
+        units = book.get("units")
+        if not isinstance(units, list) or not units:
+            errors.append(f"{bid} units 为空或无效")
+            continue
+
+        actual_units = len(units)
+        actual_words = 0
+        actual_req = 0
+        actual_keys: set[tuple[str, str, str]] = set()
+        missing_dict_ids: list[str] = []
+        missing_global_ids: list[str] = []
+        missing_art_words: list[str] = []
+
+        for u in units:
+            uname = u.get("name", "")
+            uwords = u.get("words") or []
+            for w in uwords:
+                actual_words += 1
+                if w.get("req"):
+                    actual_req += 1
+                wid = w["id"]
+                if wid not in bdict:
+                    missing_dict_ids.append(wid)
+                if global_dict and wid not in global_dict:
+                    missing_global_ids.append(wid)
+                actual_keys.add((uname, wid, illustrations.sense_id(w)))
+                art_id = w.get("art")
+                if art_id:
+                    if not (media_dir / "art" / f"{art_id}.webp").is_file():
+                        missing_art_words.append(f"{uname}:{wid}(missing webp {art_id})")
+                else:
+                    missing_art_words.append(f"{uname}:{wid}")
+
+                if isinstance(w.get("m"), int):
+                    um = w["m"]
+                    uaid = w.get("aid") or ""
+                    if not local_preview and is_local_only_audio(uaid):
+                        errors.append(f"可分发包 {bid}:{uname}:{wid} 含有本地单元音频 {uaid}")
+                    for folder, bit in (("audio/uk", 2), ("audio/us", 4)):
+                        if um & bit:
+                            if not uaid or not (media_dir / folder / f"{uaid}.mp3").is_file():
+                                errors.append(f"{bid}:{uname}:{wid} 缺少单元音频 {folder}/{uaid}.mp3")
+                urule = pronunciation.rule_for_unit_word(bid, uname, wid, w.get("hw", ""), rules)
+                if urule is not None and not local_preview and urule.action in ("exclude_atlas_word", "skip_audio"):
+                    if w.get("m") != 0:
+                        errors.append(f"可分发包 {bid}:{uname}:{wid} 单元异读排除未生效 (m={w.get('m')!r})")
+
+        bound_keys = plan_by_book.get(bid)
+        is_bound_book = bool(
+            bound_keys
+            and (is_real_catalog or meta.get("words") == len(bound_keys) or actual_words >= max(5, len(bound_keys) // 2))
+        )
+        # 正式受控教材与未入库扩展册均强校验目录计数；仅对复用了正式 bookId 的极小合成单元测试夹具保留既有元数据测试能力
+        enforce_counts = is_bound_book or (not bound_keys)
+        if enforce_counts:
+            if meta.get("units") != actual_units:
+                errors.append(f"{bid} 目录单元数={meta.get('units')} 与实际 {actual_units} 不一致")
+            if meta.get("words") != actual_words:
+                errors.append(f"{bid} 目录词条数={meta.get('words')} 与实际 {actual_words} 不一致")
+            if meta.get("req") is not None and meta.get("req") != actual_req:
+                errors.append(f"{bid} 目录必学数={meta.get('req')} 与实际 {actual_req} 不一致")
+        if missing_dict_ids:
+            errors.append(f"{bid} 缺少词典条目: {', '.join(sorted(set(missing_dict_ids))[:10])}")
+        if missing_global_ids:
+            errors.append(f"{bid} 缺少全局词典分块条目: {', '.join(sorted(set(missing_global_ids))[:10])}")
+
+        for wid, entry in bdict.items():
+            bits = entry.get("m") or 0
+            aid = entry.get("aid") or ""
+            if not local_preview and is_local_only_audio(aid):
+                errors.append(f"可分发包 {bid}:{wid} 含有本地音频 aid={aid}")
+            for folder, bit in AUDIO_FILES:
+                if bits & bit:
+                    if not aid or not (media_dir / folder / f"{aid}.mp3").is_file():
+                        errors.append(f"{bid}:{wid} 缺少音频文件 {folder}/{aid}.mp3")
+
+        if bound_keys and is_bound_book:
+            if missing_art_words:
+                errors.append(f"{bid} 受控教材存在缺图词条（{len(missing_art_words)} 处），首项: {missing_art_words[0]}")
+            missing_bound = sorted(bound_keys - actual_keys)
+            if missing_bound:
+                sample = f"{missing_bound[0][0]}:{missing_bound[0][1]}"
+                errors.append(f"{bid} 与受控插图绑定不一致，缺失 {len(missing_bound)} 处（如 {sample}）")
+
+    if not local_preview:
+        errors.extend(pronunciation.validate_distributable_dir(pub_dir))
+    return errors
+
+
 def main(
     book_ids=None,
     build_dir: Path | None = None,
@@ -252,6 +429,9 @@ def main(
     existing_media = pdir / "media"
     audio_sources: dict[tuple[str, bool], Path | None] = {}
     rules = pronunciation.load_rules()
+    plan_by_book = _plan_by_book()
+    is_bound_catalog = bool(plan_by_book) and set(plan_by_book).issubset(set(all_build_ids))
+    missing_local_audio: list[str] = []
 
     def audio_source(rel: str, preserved: bool) -> Path | None:
         if not local_preview and is_local_only_audio(rel):
@@ -337,6 +517,9 @@ def main(
                             linked_media[f"audio/ex/{expected_aid}.mp3"] = ex_src
                             new_m |= 8
                     else:
+                        # 正式受控教材本地试用模式要求所需本地双音缓存完整可用，绝不静默降级为缺音预览包
+                        if is_bound_catalog and bid in plan_by_book and (rule is None or rule.action != "skip_audio"):
+                            missing_local_audio.append(f"{bid}:{wid}({expected_aid})")
                         # 无当前可信补读缓存：绝不回流过期 wr-local-* 或已排除的 Atlas 错词音，保留合规文字降级与合法非本地例句音
                         if ex_src is not None and aid and not is_local_only_audio(aid):
                             linked_media[f"audio/ex/{aid}.mp3"] = ex_src
@@ -420,11 +603,13 @@ def main(
                         if us_src is not None:
                             linked_media[f"audio/us/{uaid}.mp3"] = us_src
                             um |= 4
-                        if um:
+                        if um == 6:
                             w["aid"] = uaid
                             w["m"] = um
                             published_audio_bits[uaid] = published_audio_bits.get(uaid, 0) | um
                         else:
+                            if is_bound_catalog and bid in plan_by_book:
+                                missing_local_audio.append(f"{bid}:{uname}:{w['id']}({uaid})")
                             w.pop("aid", None)
                             w["m"] = 0
                     elif urule.action == "atlas_alias" and urule.atlas_aid:
@@ -533,10 +718,21 @@ def main(
         manifest = {str(p.relative_to(staging)): {"size": p.stat().st_size, "sha1": sha1(p)} for p in files}
         (staging / "manifest.json").write_text(json.dumps(manifest, indent=0), encoding="utf-8")
 
-        if not local_preview:
-            dist_errors = pronunciation.validate_distributable_dir(staging)
-            if dist_errors:
-                raise RuntimeError(f"安全拦截：可分发包自检失败（{len(dist_errors)} 项），首项：{dist_errors[0]}")
+        if local_preview and missing_local_audio:
+            raise ValueError(
+                f"本地试用发布缺少 {len(missing_local_audio)} 项有效本机双音缓存（如 {', '.join(missing_local_audio[:5])}），已中止发布且保留原目录"
+            )
+
+        integrity_errors = validate_publish_dir(
+            staging,
+            local_preview=local_preview,
+            require_bound_catalog=is_bound_catalog,
+            selected_ids=set(selected_ids) if book_ids else None,
+        )
+        if integrity_errors:
+            raise ValueError(
+                f"发布完整性校验失败（{len(integrity_errors)} 项），已中止发布且保留原目录，首项：{integrity_errors[0]}"
+            )
 
         # 6. 完整就绪后再通过备份回滚安全替换目标发布目录，避免部分失败损坏原目录
         backup = pdir.with_name(f".{pdir.name}.{os.getpid()}.old")
@@ -591,9 +787,9 @@ def upload(env_id, dry_run=False):
     用 CloudBase CLI，先登录一次：npx -p @cloudbase/cli@3 tcb login"""
     import subprocess
 
-    dist_errors = pronunciation.validate_distributable_dir(PUBLISH)
+    dist_errors = validate_publish_dir(PUBLISH, local_preview=False)
     if dist_errors:
-        raise RuntimeError(f"安全拦截：{PUBLISH} 未通过可分发预检（{len(dist_errors)} 项，如 {dist_errors[0]}），禁止上传")
+        raise RuntimeError(f"安全拦截：{PUBLISH} 未通过可分发完整性预检（{len(dist_errors)} 项，如 {dist_errors[0]}），禁止上传")
 
     todo = changed(UPLOADED)
     size = sum((PUBLISH / k).stat().st_size for k in todo)

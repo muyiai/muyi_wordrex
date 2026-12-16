@@ -1,6 +1,6 @@
 // 学习进度云同步（云函数 sync）。没配云开发环境时什么也不做，进度只存在本机。
 import { CLOUD_ENV } from '../config'
-import { Progress, sanitizeProgress } from './progress'
+import { inheritProgressRev, Progress, sanitizeProgress } from './progress'
 import { loadProgressResult, saveProgress } from './progress-store'
 
 let lastSync = 0
@@ -21,12 +21,12 @@ export function syncProgress(minInterval = 0): Promise<boolean> {
   if (!CLOUD_ENV || !wx.cloud) return Promise.resolve(false)
   if (running) return running
   if (Date.now() - lastSync < minInterval) return Promise.resolve(false)
-  running = (async () => {
-    const beforeRes = loadProgressResult()
-    if (!beforeRes.ok) return false // 本地读取异常/损坏：绝不把空或残缺进度同步上去
-    const before = beforeRes.progress
-    const snapshot = JSON.stringify(before)
+  const task = (async () => {
     try {
+      const beforeRes = loadProgressResult()
+      if (!beforeRes.ok) return false // 本地读取异常/损坏：绝不把空或残缺进度同步上去
+      const before = beforeRes.progress
+      const snapshot = JSON.stringify(before)
       const res = await wx.cloud.callFunction({ name: 'sync', data: { progress: shareable(before) } })
       const remote = (res.result as { progress?: unknown } | undefined)?.progress
       if (!remote) return false
@@ -34,7 +34,8 @@ export function syncProgress(minInterval = 0): Promise<boolean> {
       if (!nowRes.ok) return false
       const now = nowRes.progress
       if (JSON.stringify(now) !== snapshot) return false // 同步期间又学了：这次不覆盖
-      if (!saveProgress({ ...sanitizeProgress({ ...(remote as object), version: 1 }), session: now.session })) {
+      const merged = inheritProgressRev(now, { ...sanitizeProgress({ ...(remote as object), version: 1 }), session: now.session })
+      if (!saveProgress(merged)) {
         return false
       }
       lastSync = Date.now()
@@ -42,9 +43,11 @@ export function syncProgress(minInterval = 0): Promise<boolean> {
     } catch (err) {
       console.warn('进度同步失败', err) // 离线时正常，下次再同步
       return false
-    } finally {
-      running = undefined
     }
   })()
-  return running
+  running = task
+  task.finally(() => {
+    if (running === task) running = undefined
+  })
+  return task
 }

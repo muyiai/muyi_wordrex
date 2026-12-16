@@ -8,6 +8,7 @@ export type Step = { id: string; kind: 'intro' } | { id: string; kind: QuizKind;
 export interface Session {
   id: string
   bookId: string
+  unit?: number // 若由单元练习发起，记录单元索引以便续学/重入保持该单元词义、音标、插图与读音
   started: number
   steps: Step[]
   index: number
@@ -16,6 +17,45 @@ export interface Session {
   reviewIds: string[]
   pending?: { correct: boolean; value: string } // 已作答、还没点「继续」，退出再进来不会重复计分
   finished?: number
+}
+
+// 进程内进度修订号追踪（不改变 JSON 结构或结构相等语义），用于写前版本比对与防陈旧覆盖
+const progressRevMap = new WeakMap<object, string>()
+
+export function stampProgressRev(p: Progress, rev: string): void {
+  progressRevMap.set(p, rev)
+  if (p.cards && typeof p.cards === 'object') progressRevMap.set(p.cards, rev)
+  if (p.days && typeof p.days === 'object') progressRevMap.set(p.days, rev)
+  if (p.mistakes && typeof p.mistakes === 'object') progressRevMap.set(p.mistakes, rev)
+  if (p.session && typeof p.session === 'object') progressRevMap.set(p.session, rev)
+}
+
+export function readProgressRev(p: Progress): string | undefined {
+  const own = progressRevMap.get(p)
+  if (own !== undefined) return own
+  if (p.cards && typeof p.cards === 'object') {
+    const r = progressRevMap.get(p.cards)
+    if (r !== undefined) return r
+  }
+  if (p.days && typeof p.days === 'object') {
+    const r = progressRevMap.get(p.days)
+    if (r !== undefined) return r
+  }
+  if (p.mistakes && typeof p.mistakes === 'object') {
+    const r = progressRevMap.get(p.mistakes)
+    if (r !== undefined) return r
+  }
+  if (p.session && typeof p.session === 'object') {
+    const r = progressRevMap.get(p.session)
+    if (r !== undefined) return r
+  }
+  return undefined
+}
+
+export function inheritProgressRev(from: Progress, to: Progress): Progress {
+  const rev = readProgressRev(from)
+  if (rev !== undefined) progressRevMap.set(to, rev)
+  return to
 }
 
 export interface DayStat {
@@ -41,7 +81,7 @@ export const dayKey = (d = new Date()) =>
 export function bumpDay(p: Progress, delta: Partial<DayStat>, day = dayKey()): Progress {
   const cur = p.days[day] || { n: 0, r: 0, c: 0, t: 0 }
   const next: DayStat = { n: cur.n + (delta.n || 0), r: cur.r + (delta.r || 0), c: cur.c + (delta.c || 0), t: cur.t + (delta.t || 0) }
-  return { ...p, days: { ...p.days, [day]: next } }
+  return inheritProgressRev(p, { ...p, days: { ...p.days, [day]: next } })
 }
 
 /** 连续学习天数：从今天（今天还没学就从昨天）往前数。 */
@@ -62,7 +102,7 @@ export function streak(p: Progress, today = new Date()): number {
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 const num = (v: unknown, lo = -Infinity, hi = Infinity) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi
 
-function validCard(v: unknown): v is CardState {
+export function validCard(v: unknown): v is CardState {
   return (
     isObj(v) && num(v.due, 0) && num(v.s, 0) && num(v.d, 0, 11) && num(v.el, 0) && num(v.sd, 0) && num(v.ls, 0) &&
     num(v.reps, 0) && num(v.lapses, 0) && [0, 1, 2, 3].includes(v.st as number) &&
@@ -70,14 +110,30 @@ function validCard(v: unknown): v is CardState {
   )
 }
 
+export function validDayStat(v: unknown): v is DayStat {
+  return isObj(v) && num(v.n, 0) && num(v.r, 0) && num(v.c, 0) && num(v.t, 0)
+}
+
 const QUIZ_KINDS = ['intro', 'meaning', 'cloze', 'listen', 'spell']
 
-function validSession(v: unknown): v is Session {
+export function validSession(v: unknown): v is Session {
   return (
     isObj(v) && typeof v.id === 'string' && typeof v.bookId === 'string' && num(v.started, 0) &&
     Array.isArray(v.steps) && v.steps.every((s) => isObj(s) && typeof s.id === 'string' && QUIZ_KINDS.includes(s.kind as string)) &&
     num(v.index, 0) && isObj(v.graded) && Array.isArray(v.newIds) && Array.isArray(v.reviewIds)
   )
+}
+
+export function sanitizeSession(v: unknown): Session | null {
+  if (!validSession(v)) return null
+  const rawUnit = (v as unknown as Record<string, unknown>).unit
+  if (rawUnit === undefined) return v
+  if (typeof rawUnit === 'number' && Number.isInteger(rawUnit) && rawUnit >= 0) {
+    return v
+  }
+  const clean: Session = { ...v }
+  delete clean.unit
+  return clean
 }
 
 export function sanitizeProgress(v: unknown): Progress {
@@ -86,12 +142,12 @@ export function sanitizeProgress(v: unknown): Progress {
   if (isObj(v.cards)) for (const [k, c] of Object.entries(v.cards)) if (validCard(c)) out.cards[k] = c
   if (isObj(v.days)) {
     for (const [k, d] of Object.entries(v.days)) {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(k) && isObj(d) && num(d.n, 0) && num(d.r, 0) && num(d.c, 0) && num(d.t, 0)) {
-        out.days[k] = { n: d.n as number, r: d.r as number, c: d.c as number, t: d.t as number }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(k) && validDayStat(d)) {
+        out.days[k] = { n: d.n, r: d.r, c: d.c, t: d.t }
       }
     }
   }
   if (Array.isArray(v.mistakes)) out.mistakes = v.mistakes.filter((x): x is string => typeof x === 'string').slice(0, 300)
-  if (validSession(v.session)) out.session = v.session
+  out.session = sanitizeSession(v.session)
   return out
 }
