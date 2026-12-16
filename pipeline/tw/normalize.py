@@ -537,6 +537,38 @@ def load_ipa_fixes():
     return fixes
 
 
+POS_FIXES_TSV = CONFIG / "pos_fixes.tsv"
+
+
+@lru_cache(maxsize=None)
+def load_pos_fixes():
+    """经原书扫描页逐条核对的词性与分义校正表（book, unit, wordId, hw, oldSense, pos, zh, refpage）。
+    多义以 || 分隔，单义并列词性保留 n. & v.；绝不触碰原三册，也不改学习 ID。"""
+    if not POS_FIXES_TSV.exists():
+        return {}
+    by_key = {}
+    with open(POS_FIXES_TSV, encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f, delimiter="\t"):
+            book = (row.get("book") or "").strip()
+            if not book or book.startswith("#") or book in _PILOT_BOOKS:
+                continue
+            unit = (row.get("unit") or "").strip()
+            wid = (row.get("wordId") or "").strip()
+            hw = (row.get("hw") or "").strip()
+            pos_raw = (row.get("pos") or "").strip()
+            zh_raw = (row.get("zh") or "").strip()
+            if not (unit and wid and zh_raw):
+                continue
+            pos_parts = [p.strip() for p in pos_raw.split("||")] if "||" in zh_raw or "||" in pos_raw else [pos_raw]
+            zh_parts = [z.strip() for z in zh_raw.split("||")] if "||" in zh_raw else [zh_raw]
+            if len(pos_parts) < len(zh_parts):
+                pos_parts += [""] * (len(zh_parts) - len(pos_parts))
+            senses = [{"pos": p, "zh": z} for p, z in zip(pos_parts, zh_parts) if z]
+            if senses:
+                by_key[(book, unit, wid, hw.lower())] = senses
+    return by_key
+
+
 def _clean_ipa(book_id, unit_name, wid, raw_ipa):
     fixed = load_ipa_fixes().get((book_id, unit_name, wid))
     if fixed is not None:
@@ -1092,14 +1124,14 @@ def normalize_book(extracted):
                                     p = "excl."
                                 elif raw_tok.startswith(("mum", "num")):
                                     p = "num."
-                                elif raw_tok.startswith(("adhv", "adk", "adv", "acbx", "ad2", "ad")):
-                                    p = "adv."
-                                elif raw_tok.startswith(("cong", "conj")):
-                                    p = "conj."
                                 elif raw_tok.startswith(("det", "pron", "prep", "adj")):
                                     p = re.sub(r"\s+", " ", raw_tok.rstrip(",，"))
                                     if not p.endswith("."):
                                         p += "."
+                                elif raw_tok.startswith(("adhv", "adk", "adv", "acbx", "ad2", "ad")):
+                                    p = "adv."
+                                elif raw_tok.startswith(("cong", "conj")):
+                                    p = "conj."
                                 elif "n" in raw_tok and any(c in raw_tok for c in ("v", "y", "w")):
                                     p = "v. & n."
                                 elif raw_tok.startswith(("l n", "n")):
@@ -1170,7 +1202,12 @@ def normalize_book(extracted):
                         tok1 = m_ocr_pos.group(1)
                         tok2 = m_ocr_pos.group(2)
                         if not p:
-                            p1 = "adj." if tok1 in {"acj", "acdj", "acdji", "adji", "aadj", "adi", "aud", "acf", "adf", "anj", "acd"} else "adv."
+                            if tok1 == "ad":
+                                z_head = re.split(r"\s+(?:n|v|vt|vi|adj|adv|prep|pron|conj)\.", m_ocr_pos.group(3), 1)[0]
+                                z_head = re.sub(r"[\s（(【\[]*\d+.*$", "", z_head).strip()
+                                p1 = "adj." if (z_head.endswith("的") and not z_head.endswith("地")) else "adv."
+                            else:
+                                p1 = "adj." if tok1 in {"acj", "acdj", "acdji", "adji", "aadj", "adi", "aud", "acf", "adf", "anj", "acd"} else "adv."
                             p2 = (" & " + ("adv." if tok2 in {"acv", "acu"} else f"{tok2}.")) if tok2 else ""
                             p = p1 + p2
                         z = m_ocr_pos.group(3).strip()
@@ -1281,12 +1318,14 @@ def normalize_book(extracted):
             else:
                 core_flag = e["core"]
             raw_ipa_for_clean = "" if e.get("ocr") else e["ipa"]
+            pos_override = load_pos_fixes().get((extracted["id"], unit["name"], wid, fixed.lower()))
+            final_senses = pos_override if pos_override is not None else ([] if bad_zh else senses)
             word = {
                 "id": wid,
                 "hw": fixed,
                 "ipa": _clean_ipa(extracted["id"], unit["name"], wid, raw_ipa_for_clean),  # OCR 原始音标不可靠丢弃，但保留经原页核准的 ipa_fixes.tsv
-                "senses": [] if bad_zh else senses,
-                "kind": classify(fixed, senses),
+                "senses": final_senses,
+                "kind": classify(fixed, final_senses),
                 "core": core_flag,
             }
             if is_jh_wy:
@@ -1297,8 +1336,8 @@ def normalize_book(extracted):
                 word["req"] = (not bool(e.get("star"))) and unit["name"] not in {"Places", "Places and Names", "Proper names"}
             else:
                 word["req"] = word["id"] in index_ids if index_ids else word["kind"] in REQUIRED_KINDS
-                if e.get("star"):
-                    word["req"] = False  # * 标的是选学词
+                if e.get("star") or e.get("properSection"):
+                    word["req"] = False  # * 标的是选学词，Proper nouns 独立专名附表不要求掌握
                 elif (
                     not word["req"]
                     and extracted["id"] not in _PILOT_BOOKS

@@ -3,6 +3,7 @@
 <view wx:elif="{{state === 'error'}}" class="state">
   <view>数据加载失败</view>
   <view class="muted error-msg">{{error}}</view>
+  <button class="btn" bindtap="retry">重试</button>
   <button class="btn-plain" bindtap="goHome">返回</button>
 </view>
 

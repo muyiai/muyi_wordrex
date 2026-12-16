@@ -4,9 +4,9 @@ import { StudySettings, StudyWord, studyWords } from './session'
 import { source } from './source'
 import { Settings } from './store'
 
-export async function loadStudyWords(bookId: string): Promise<StudyWord[]> {
+export async function loadStudyWords(bookId: string, unit?: number): Promise<StudyWord[]> {
   const [book, dict] = await Promise.all([source.book(bookId), source.bookDict(bookId)])
-  return studyWords(book, dict, MEDIA_BASE)
+  return studyWords(book, dict, MEDIA_BASE, unit)
 }
 
 export const studySettings = (s: Settings): StudySettings => ({ dailyNew: s.dailyNew, retention: 0.9, spell: s.spell })

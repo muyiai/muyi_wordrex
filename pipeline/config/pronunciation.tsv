@@ -128,7 +128,10 @@ jh-hj-7b	produce	produce	exclude_atlas_word		produce	produce	实听词光 produc
 jh-pep-9	produce	produce	exclude_atlas_word		produce	produce	实听词光 produce 首重偏名词，课本教动词 /prəˈdjuːs/，实听直接用原词读动词重音
 jh-wy-8a	produce	produce	exclude_atlas_word		produce	produce	实听词光 produce 首重偏名词，课本教动词 /prəˈdjuːs/，实听直接用原词读动词重音
 jh-yl-8b	produce	produce	exclude_atlas_word		produce	produce	实听词光 produce 首重偏名词，课本教动词 /prəˈdjuːs/，实听直接用原词读动词重音
-sh-pep-x2	decrease	decrease	exclude_atlas_word		deecrease	deecrease	课本教名词 /ˈdiːkriːs/，避免套用词光动词 /dɪˈkriːs/
+sh-yl-x2	decrease	decrease	exclude_atlas_word		decrease	dih-crease	课本首义动词 /dɪˈkriːs/，实听词光双音为名词首重 DEE-crease，常规禁错音、本机读动词
+sh-wy-x2	decrease	decrease	exclude_atlas_word		decrease	dih-crease	课本首义动词 /dɪˈkriːs/，实听词光双音为名词首重 DEE-crease，常规禁错音、本机读动词
+sh-hj-b1	decrease	decrease	exclude_atlas_word		decrease	dih-crease	课本首义动词 /dɪˈkriːs/，实听词光双音为名词首重 DEE-crease，常规禁错音、本机读动词
+sh-hj-x3	decrease	decrease	exclude_atlas_word		decrease	dih-crease	课本 p97 动词 /dɪˈkriːs/，实听词光双音为名词首重 DEE-crease，常规禁错音、本机读动词
 sh-pep-x2	suspect	suspect	exclude_atlas_word		suspect	suspect	实听词光 suspect 首重偏名词，课本先教动词 /səˈspekt/，本地直接用 suspect 读动词重音
 sh-wy-x1	suspect	suspect	exclude_atlas_word		suspect	suspect	实听词光 suspect 首重偏名词，课本教动词 /səˈspekt/，本地直接用 suspect 读动词重音
 sh-yl-x4	suspect	suspect	exclude_atlas_word		suspect	suspect	实听词光 suspect 首重偏名词，课本先教动词 /səˈspekt/，本地直接用 suspect 读动词重音
@@ -144,6 +147,8 @@ jh-pep-9	separate	separate	exclude_atlas_word		separate	separate	课本先教形
 sh-pep-x3	abuse	abuse	exclude_atlas_word		abyooss	abyooss	课本先教名词 /əˈbjuːs/，动词 /z/ 留词光，本地读 abyooss
 sh-wy-x4	abuse	abuse	exclude_atlas_word		abyooss	abyooss	课本教名词 /əˈbjuːs/，动词 /z/ 留词光，本地读 abyooss
 sh-hj-b3	protest	protest	exclude_atlas_word		protest	protest	课本教动词 /prəˈtest/ 反对抗议，避免套用词光名词 /ˈprəʊtest/
+sh-yl-b3	protest	protest	exclude_atlas_word		protest	protest	课本 p110 左末首义动词 vi. /prəˈtest/ 反对抗议，避免套用词光名词 /ˈprəʊtest/
+sh-hj-b3	import	import	local_prompt		ihm-port	ihm-port	课本教动词 /ɪmˈpɔːt/，两嗓原词首音节重读，本机用 ihm-port 读出动词重音（避免 im-port 误读 I'm port）
 sh-pep-b2	conduct	conduct	exclude_atlas_word		konduct	konduct	课本教名词 /ˈkɒndʌkt/，避免套用词光动词 /kənˈdʌkt/
 sh-pep-x4	contract	contract	exclude_atlas_word		kuntract	kuntract	课本教动词 /kənˈtrækt/，避免套用词光名词 /ˈkɒntrækt/
 sh-yl-x2	contract	contract	exclude_atlas_word		kuntract	kuntract	课本教动词 /kənˈtrækt/，避免套用词光名词 /ˈkɒntrækt/
@@ -232,3 +237,64 @@ jh-bsd-8b	record_player	record player	local_prompt		record player	reckord player
 jh-pep-9	separate_from	separate from	local_prompt		sepuh-rate from	sepuh-rate from	课本义“分离；隔开”为动词短语，本机改用 sepuh-rate from（独立词 separate 保持形容词）
 sh-hj-b2	contrast	contrast	local_prompt		cun-trahst	cun-trast	课本首义动词 /kənˈtrɑːst/，本机英音 cun-trahst / 美音 cun-trast（常规包与其他名词册不变）
 sh-yl-x3	contrast	contrast	local_prompt		cun-trahst	cun-trast	课本首义动词 /kənˈtrɑːst/，本机英音 cun-trahst / 美音 cun-trast（常规包与其他名词册不变）
+jh-bsd-9	used	used	local_prompt		yoost	yoost	北师九全 Unit 1 p192 第一义 adj. 习惯于 /ˈjuːst/，本机双轨用 yoost（常规包不变）
+jh-bsd-8b	used_to	used to	local_prompt		yoost to	yoost to	短语 used to（过去常常）读 /juːst/，本机双轨用 yoost to（常规包不变）
+jh-hj-7b	used_to	used to	local_prompt		yoost to	yoost to	短语 used to（曾经）读 /juːst/，本机双轨用 yoost to（常规包不变）
+jh-pep-8b	used_to	used to	local_prompt		yoost to	yoost to	短语 used to（曾经；过去）读 /juːst/，本机双轨用 yoost to（常规包不变）
+jh-wy-9b	used_to	used to	local_prompt		yoost to	yoost to	短语 used to（过去）读 /juːst/，本机双轨用 yoost to（常规包不变）
+jh-yl-8b	used_to	used to	local_prompt		yoost to	yoost to	短语 used to（曾经）读 /juːst/，本机双轨用 yoost to（常规包不变）
+sh-bsd-x1	used_to	used to	local_prompt		yoost to	yoost to	短语 used to（过去经常，曾经）读 /juːst/，本机双轨用 yoost to（常规包不变）
+jh-pep-8b	be_used_to	be used to	local_prompt		be yoost to	be yoost to	短语 be used to（习惯于）读 /juːst/，本机双轨用 be yoost to（常规包不变）
+jh-bsd-9	get_used_to	get used to	local_prompt		get yoost to	get yoost to	短语 get used to（习惯于）读 /juːst/，本机双轨用 get yoost to（常规包不变）
+jh-hj-9b	get_used_to	get used to	local_prompt		get yoost to	get yoost to	短语 get used to（习惯于；适应）读 /juːst/，本机双轨用 get yoost to（常规包不变）
+jh-pep-9	get_used_to	get used to	local_prompt		get yoost to	get yoost to	短语 get used to（习惯于）读 /juːst/，本机双轨用 get yoost to（常规包不变）
+jh-yl-8b	be/get_used_to	be/get used to	local_prompt		be yoost to || get yoost to	be yoost to || get yoost to	斜线短语 be/get used to（习惯于）两个分支均读 /juːst/，本机双轨用 be yoost to || get yoost to（常规包不变）
+ps-yl-3b	shh	shh	local_prompt		shhh	shhh	原书示意安静的“嘘” /ʃ/，避免英音拼读 S H H，两轨均用 shhh 读出 /ʃ/
+ps-wy1-6a	sh	sh	local_prompt		shhh	shhh	原书示意安静的“嘘” /ʃ/，避免美音拼读 S H，两轨均用 shhh 读出 /ʃ/
+jh-wy-8a	ssh	ssh	local_prompt		shhh	shhh	原书示意安静的“嘘” /ʃ/，避免双音拼读 S S H，两轨均用 shhh 读出 /ʃ/
+ps-pep-5b	reading_a_book	reading a book	local_prompt		reeding a book	reading a book	实听 Daniel 英音把 reading 误读成地名 /ˈredɪŋ/，英音改用 reeding a book、美音保持 reading a book
+jh-pep-7b	enjoy_reading	enjoy reading	local_prompt		enjoy reeding	enjoy reading	实听 Daniel 英音把 reading 误读成地名 /ˈredɪŋ/，英音改用 enjoy reeding、美音保持 enjoy reading
+jh-yl-7a	reading_room	reading room	local_prompt		reeding room	reading room	实听 Daniel 英音把 reading 误读成地名 /ˈredɪŋ/，英音改用 reeding room、美音保持 reading room
+jh-bsd-9	dna	DNA	local_prompt		D.N.A.	D.N.A.	实听 D N A 末尾 A 弱读为 /ə/，改用 D.N.A. 完整读出 /diː en eɪ/
+jh-pep-9	clerk	clerk	local_prompt		clerk	clerk	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-jj1-5a	clerk	clerk	local_prompt		clerk	clerk	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-bsd-x3	clerk	clerk	local_prompt		clerk	clerk	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-hj-x2	clerk	clerk	local_prompt		clerk	clerk	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-pep-b3	clerk	clerk	local_prompt		clerk	clerk	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-yl-x4	clerk	clerk	local_prompt		clerk	clerk	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+jh-bsd-7b	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+jh-pep-7a	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+jh-wy-7a	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-hj-4a	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-jj-4a	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-jj1-4a	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-pep-4b	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-pep1-3a	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-wy-4a	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-wy1-2a	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-yl-5b	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-hj-6b	vase	vase	local_prompt		varz	vase	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-bsd-x2	vase	vase	local_prompt		varz	vase	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-hj-x3	vase	vase	local_prompt		varz	vase	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-pep-x3	vase	vase	local_prompt		varz	vase	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-wy-b3	vase	vase	local_prompt		varz	vase	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-yl-x3	vase	vase	local_prompt		varz	vase	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+jh-hj-9b	schedule	schedule	local_prompt		schedule	schedule	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-pep-5a	schedule	schedule	local_prompt		schedule	schedule	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-bsd-b1	schedule	schedule	local_prompt		schedule	schedule	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-hj-b1	schedule	schedule	local_prompt		schedule	schedule	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-pep-b1	schedule	schedule	local_prompt		schedule	schedule	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-wy-b1	schedule	schedule	local_prompt		schedule	schedule	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-yl-b1	schedule	schedule	local_prompt		schedule	schedule	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-wy-6b	taikonaut	taikonaut	local_prompt		tie konaut	tie konaut	实听原合成误读 Take a not，两轨用 tie konaut 对齐 /taɪkənɔːt/
+ps-wy1-6b	taikonaut	taikonaut	local_prompt		tie konaut	tie konaut	实听原合成误读 Take a not，两轨用 tie konaut 对齐 /taɪkənɔːt/
+jh-pep-8b	the_yangtze_river	the Yangtze River	local_prompt		the Yang tsee River	the Yang tsee River	实听原合成缺末音节，两轨用 the Yang tsee River
+ps-pep1-6a	the_yangtze_river	the Yangtze River	local_prompt		the Yang tsee River	the Yang tsee River	实听原合成缺末音节，两轨用 the Yang tsee River
+sh-pep-b2	yangtze_river_dolphin	Yangtze River Dolphin	local_prompt		Yang tsee River Dolphin	Yang tsee River Dolphin	实听原合成缺末音节，两轨用 Yang tsee River Dolphin
+jh-bsd-9	reuse	reuse	local_prompt		ree-yooz	ree-yooz	五册均为动词 /riːˈjuːz/，实听两轨用 ree-yooz 对齐动词浊尾 /z/
+jh-wy-9a	reuse	reuse	local_prompt		ree-yooz	ree-yooz	五册均为动词 /riːˈjuːz/，实听两轨用 ree-yooz 对齐动词浊尾 /z/
+jh-yl-8b	reuse	reuse	local_prompt		ree-yooz	ree-yooz	五册均为动词 /riːˈjuːz/，实听两轨用 ree-yooz 对齐动词浊尾 /z/
+ps-hj-6b	reuse	reuse	local_prompt		ree-yooz	ree-yooz	五册均为动词 /riːˈjuːz/，实听两轨用 ree-yooz 对齐动词浊尾 /z/
+ps-yl-6a	reuse	reuse	local_prompt		ree-yooz	ree-yooz	五册均为动词 /riːˈjuːz/，实听两轨用 ree-yooz 对齐动词浊尾 /z/
+ps-yl-6a	tangyuan	tangyuan	local_prompt		tang yuan	tang yuan	实听原合成读 tang-goo-an，按拼音分词提示 tang yuan
+ps-yl-5b	jiaozi	jiaozi	local_prompt		jow dzuh	jow dzuh	实听原合成读 Jai-oh-zee，两轨提示 jow dzuh 接近拼音

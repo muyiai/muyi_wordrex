@@ -49,7 +49,7 @@ def sha1(path: Path) -> str:
 
 def _write_json(path: Path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True), encoding="utf-8")
 
 
 def _catalog_book_ids(catalog: dict) -> list[str]:
@@ -274,12 +274,13 @@ def main(
     try:
         linked_media: dict[str, Path] = {}
         published_audio_bits: dict[str, int] = {}
-        merged_dict: dict[str, dict] = {}
+        word_obs: dict[str, list[tuple[str, dict, str | None, int, bool]]] = {}
         book_reports = []
 
         # Always rebuild image links from the exact book being kept, never from
         # the newer build of an unselected book or any legacy media folder.
-        for bid in [*preserved_books, *selected_ids]:
+        # Canonical sorted book order ensures full publish and subset republish produce identical global dict chunks.
+        for bid in sorted({*preserved_books, *selected_ids}):
             preserved = bid in preserved_books
             if preserved:
                 book, bdict = preserved_books[bid]
@@ -392,29 +393,10 @@ def main(
                 if (new_m & 2) and (new_m & 4):
                     word_audio_count += 1
 
-                prev = merged_dict.get(wid)
-                merged_entry = {**entry, "m": new_m}
-                if not local_preview and is_local_only_audio(merged_entry.get("aid") or ""):
-                    merged_entry.pop("aid", None)
-                if prev:
-                    if prev.get("aid") == merged_entry.get("aid"):
-                        prev_m = prev.get("m") or 0
-                        if (
-                            rule is not None
-                            and rule.action == "exclude_atlas_word"
-                            and not (local_preview and is_local_only_audio(merged_entry.get("aid") or ""))
-                        ):
-                            merged_entry["m"] = prev_m & new_m
-                        else:
-                            merged_entry["m"] = prev_m | new_m
-                    elif ((prev.get("m") or 0) & (2 | 4)) and (new_m & (2 | 4)):
-                        # 不同教材同一 wordId 存在互斥读音（如动词 am 与上午 am）：全局分块不武断选一边
-                        merged_entry = {**merged_entry, "m": new_m & 8}
-                        if not merged_entry["m"] and is_local_only_audio(merged_entry.get("aid") or ""):
-                            merged_entry.pop("aid", None)
-                    elif not (new_m & (2 | 4)) and (prev.get("m") or 0) & (2 | 4):
-                        merged_entry = prev
-                merged_dict[wid] = merged_entry
+                is_excluded_atlas = bool(
+                    rule is not None and rule.action in ("exclude_atlas_word", "skip_audio")
+                )
+                word_obs.setdefault(wid, []).append((bid, dict(entry), final_aid, new_m, is_excluded_atlas))
 
             # 处理同册跨单元异读词（pronunciation.tsv 中 book#Unit Name 规则）：
             # 仅在对应单元的 BookWord 上写入 unit-level aid/m，不污染同册另一单元的词典读音，且常规包严格隔离本地音。
@@ -470,40 +452,63 @@ def main(
 
         catalog = _merge_catalog(build_catalog, prev_catalog, set(selected_ids), set(preserved_books))
 
-        # 3. 词典分块：全量发布沿用 build/dict 块数并同步 m 与 aid；子集/合并发布按最终全部词条重新分块
-        build_dict_dir = bdir / "dict"
-        if not book_ids and not preserved_books and build_dict_dir.is_dir():
-            for chunk_file in sorted(build_dict_dir.glob("*.json")):
-                chunk = json.loads(chunk_file.read_text(encoding="utf-8"))
-                for wid, entry in chunk.items():
-                    if wid in merged_dict:
-                        m_entry = merged_dict[wid]
-                        entry["m"] = m_entry.get("m", 0)
-                        m_aid = m_entry.get("aid")
-                        if m_aid and (local_preview or not is_local_only_audio(m_aid)):
-                            entry["aid"] = m_aid
-                        elif not local_preview and is_local_only_audio(entry.get("aid") or ""):
-                            entry.pop("aid", None)
-                    else:
-                        aid = entry.get("aid")
-                        orig_m = entry.get("m") or 0
-                        if not local_preview and is_local_only_audio(aid or ""):
-                            entry.pop("aid", None)
-                            if "m" in entry:
-                                entry["m"] = 0
-                        elif aid:
-                            entry["m"] = orig_m & published_audio_bits.get(aid, 0)
-                        elif "m" in entry:
-                            entry["m"] = 0
-                _write_json(staging / "data" / "dict" / chunk_file.name, chunk)
-        else:
-            chunks = max(1, math.ceil(len(merged_dict) / CHUNK_SIZE))
-            buckets = [{} for _ in range(chunks)]
-            for wid, entry in sorted(merged_dict.items()):
-                buckets[chunk_of(wid, chunks)][wid] = entry
-            for n, bucket in enumerate(buckets):
-                _write_json(staging / "data" / "dict" / f"{n}.json", bucket)
-            catalog["dictChunks"] = chunks
+        # 3. 顺序无关的全局词典归约与统一分块：全量发布与任意子集重发走完全相同的路径、归约规则与序列化顺序
+        merged_dict: dict[str, dict] = {}
+        for wid, obs in sorted(word_obs.items()):
+            base = dict(obs[0][1])
+            base.pop("aid", None)
+            base.pop("m", None)
+            any_excluded = any(excl for (_, _, _, _, excl) in obs)
+            word_variants = sorted({(aid, m & 6) for (_, _, aid, m, _) in obs if aid and (m & 6)})
+            ex_aids = sorted({aid for (_, _, aid, m, _) in obs if aid and (m & 8)})
+            non_local_ex = [a for a in ex_aids if not is_local_only_audio(a)]
+            canon_ex_aid = non_local_ex[0] if non_local_ex else (ex_aids[0] if ex_aids else None)
+
+            chosen_aid: str | None = None
+            chosen_m = 0
+            if not local_preview:
+                if not any_excluded and len(word_variants) == 1:
+                    w_aid, w_bits = word_variants[0]
+                    chosen_aid = w_aid
+                    chosen_m = w_bits | (8 if w_aid in ex_aids else 0)
+                elif canon_ex_aid:
+                    chosen_aid = canon_ex_aid
+                    chosen_m = 8
+            else:
+                distinct_aids = sorted({a for a, _ in word_variants})
+                all_local = bool(distinct_aids) and all(is_local_only_audio(a) for a in distinct_aids)
+                if len(word_variants) == 1 and not (any_excluded and not all_local):
+                    w_aid, w_bits = word_variants[0]
+                    chosen_aid = w_aid
+                    chosen_m = w_bits | (8 if w_aid in ex_aids else 0)
+                elif all_local and not any_excluded:
+                    # 非异读词因跨册大小写/标点产生多条 wr-local-*（如 hi / goodbye）：稳定选字典序首条，不静默丢音
+                    best_local = sorted(
+                        [(a, b) for a, b in word_variants if b == 6] or word_variants
+                    )[0]
+                    chosen_aid = best_local[0]
+                    chosen_m = best_local[1] | (8 if best_local[0] in ex_aids else 0)
+                elif canon_ex_aid:
+                    # 跨册异读词（混合词光与本地纠音或含 exclude_atlas_word）：全局分块不武断选边，仅保留合法例句音
+                    chosen_aid = canon_ex_aid
+                    chosen_m = 8
+
+            if not local_preview and is_local_only_audio(chosen_aid or ""):
+                chosen_aid = None
+                chosen_m = 0
+            if chosen_aid and chosen_m:
+                base["aid"] = chosen_aid
+            if chosen_m or any("m" in e for (_, e, _, _, _) in obs):
+                base["m"] = chosen_m
+            merged_dict[wid] = base
+
+        chunks = max(1, math.ceil(len(merged_dict) / CHUNK_SIZE))
+        buckets = [{} for _ in range(chunks)]
+        for wid, entry in sorted(merged_dict.items()):
+            buckets[chunk_of(wid, chunks)][wid] = entry
+        for n, bucket in enumerate(buckets):
+            _write_json(staging / "data" / "dict" / f"{n}.json", bucket)
+        catalog["dictChunks"] = chunks
 
         # 4. 确定性内容版本指纹：既保证重跑幂等，又保证图片/音频/词义变更能刷新小程序按版本缓存
         base_version = VERSION_SIG_RE.sub("", str(catalog.get("version", "")))

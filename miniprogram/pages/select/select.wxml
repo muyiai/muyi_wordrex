@@ -12,14 +12,26 @@
           data-index="{{index}}" bindtap="switchStage">{{item.name}}</view>
   </view>
 
+  <view wx:if="{{filterOptions.length > 1}}" class="filter-bar">
+    <view class="filter-pills">
+      <view wx:for="{{filterOptions}}" wx:key="key"
+            class="filter-pill {{item.key === filterKey ? 'active' : ''}}"
+            data-key="{{item.key}}" bindtap="switchFilter">{{item.label}}</view>
+    </view>
+    <view class="filter-summary">当前可选 {{filteredBooks}} 册</view>
+  </view>
+
   <view class="container">
-    <view wx:for="{{stages[stageIndex].editions}}" wx:for-item="edition" wx:key="code" class="card">
+    <view wx:for="{{editions}}" wx:for-item="edition" wx:key="code" class="card">
       <view class="edition-name">{{edition.name}}</view>
       <view class="muted">{{edition.publisher}}</view>
       <view class="books">
         <view wx:for="{{edition.books}}" wx:for-item="book" wx:key="id"
               class="book {{book.id === bookId ? 'current' : ''}}" data-id="{{book.id}}" bindtap="pick">
-          <view class="book-title">{{book.title}}</view>
+          <view class="book-title">
+            <text class="book-title-line">{{book.titleMain}}</text>
+            <text wx:if="{{book.titleSub}}" class="book-title-line">{{book.titleSub}}</text>
+          </view>
           <view class="book-count">{{book.words}} 词</view>
         </view>
       </view>

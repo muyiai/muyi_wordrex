@@ -1,16 +1,18 @@
-import { loadProgress } from '../../lib/progress-store'
+import { loadProgressResult } from '../../lib/progress-store'
 import { source } from '../../lib/source'
 import { getSettings } from '../../lib/store'
 import { Book, BookDict } from '../../lib/types'
 import {
   BookmarkedWordItem, defaultVocabFilter, filterVocab, parseVocabFilter, VocabFilter, vocabSummary,
 } from '../../lib/vocab'
-import { loadBookmarks, removeSavedWord } from '../../lib/vocab-store'
+import { loadBookmarksResult, removeSavedWord } from '../../lib/vocab-store'
 
 let loadedBook: Book | undefined
 let loadedDict: BookDict | undefined
 let requestedFilter = ''
 let filterChosen = false
+let loadSeq = 0
+let activePage: unknown = null
 
 interface PracticeAction {
   label: string
@@ -82,41 +84,75 @@ Page({
   },
 
   onLoad(query: Record<string, string | undefined>) {
+    activePage = this
     requestedFilter = query.filter || ''
     filterChosen = false
+    const { bookId } = getSettings()
+    if (!bookId || loadedBook?.id !== bookId) {
+      loadedBook = undefined
+      loadedDict = undefined
+    }
   },
 
   onShow() {
+    activePage = this
     const { bookId } = getSettings()
     if (!bookId) {
+      loadSeq += 1
       loadedBook = undefined
       loadedDict = undefined
       this.setData({ state: 'noBook', bookId: '' })
       return
     }
-    if (bookId !== this.data.bookId || this.data.state !== 'ready' || !loadedBook || !loadedDict) {
+    if (
+      bookId !== this.data.bookId
+      || this.data.state !== 'ready'
+      || !loadedBook
+      || !loadedDict
+      || loadedBook.id !== bookId
+    ) {
       this.load(bookId)
     } else {
       this.refresh()
     }
   },
 
+  onUnload() {
+    loadSeq += 1
+    if (activePage === this) activePage = null
+  },
+
   async load(bookId: string) {
+    const seq = ++loadSeq
+    loadedBook = undefined
+    loadedDict = undefined
     this.setData({ state: 'loading', bookId })
     try {
       const [book, dict] = await Promise.all([source.book(bookId), source.bookDict(bookId)])
+      if (seq !== loadSeq || activePage !== this || getSettings().bookId !== bookId) return
       loadedBook = book
       loadedDict = dict
-      this.setData({ state: 'ready', volume: `${book.editionName} · ${book.volume}` })
+      this.setData({ state: 'ready', bookId, volume: `${book.editionName} · ${book.volume}` })
       this.refresh()
     } catch (err) {
+      if (seq !== loadSeq || activePage !== this || getSettings().bookId !== bookId) return
       this.setData({ state: 'error', error: (err as Error).message })
     }
   },
 
   refresh() {
     if (!loadedBook || !loadedDict) return
-    const summary = vocabSummary(loadedBook, loadedDict, loadBookmarks(), loadProgress(), Date.now())
+    if (getSettings().bookId !== loadedBook.id) return
+    const bmRes = loadBookmarksResult()
+    const progRes = loadProgressResult()
+    if (!bmRes.ok || !progRes.ok) {
+      this.setData({
+        state: 'error',
+        error: !bmRes.ok ? '生词本数据读取异常，请重试' : '学习进度读取异常，请重试',
+      })
+      return
+    }
+    const summary = vocabSummary(loadedBook, loadedDict, bmRes.bookmarks, progRes.progress, Date.now())
     const filter = filterChosen ? this.data.filter : defaultVocabFilter(summary.counts, requestedFilter)
     filterChosen = true
     const words = filterVocab(summary.items, filter)
@@ -176,6 +212,7 @@ Page({
   },
 
   retry() {
-    this.load(this.data.bookId)
+    const target = getSettings().bookId || this.data.bookId
+    if (target) this.load(target)
   },
 })

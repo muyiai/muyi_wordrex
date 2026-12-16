@@ -67,7 +67,9 @@ export class DataSource {
       this.cache.write(key, fresh)
       return fresh
     })
-    p.catch(() => this.memo.delete(path))
+    p.catch(() => {
+      if (this.memo.get(path) === p) this.memo.delete(path)
+    })
     this.memo.set(path, p)
     while (this.memo.size > this.maxMemo) {
       const oldest = this.memo.keys().next().value

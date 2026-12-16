@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { collocations, examplesFor, lexicalEntryFor, mediaUrl, phonetics, quizMeaning, sensesText, shortMeaning, tagNames, textbookMeaning, unitStats } from '../miniprogram/lib/text'
+import { collocations, displayHeadword, examplesFor, lexicalEntryFor, mediaUrl, phonetics, quizMeaning, sensesText, shortMeaning, tagNames, textbookMeaning, unitStats } from '../miniprogram/lib/text'
 import { BookWord, Entry } from '../miniprogram/lib/types'
 
 const entry: Entry = {
@@ -182,7 +182,7 @@ describe('text', () => {
     // IT / MR / ID / No. / 上午 am
     expect(phonetics(
       word({ id: 'it_abbr', hw: 'IT', kind: 'abbr', ipa: '/ˌaɪ ˈtiː/' }),
-      { ...baseDict, id: 'it_abbr', w: 'IT', uk: '/ˌaɪ ˈtiː/', us: '/ˌaɪ ˈtiː/' },
+      { ...baseDict, id: 'it_abbr', w: 'IT', src: 'textbook', uk: '/ˌaɪ ˈtiː/', us: '/ˌaɪ ˈtiː/' },
     )).toEqual({ uk: '/ˌaɪ ˈtiː/', us: '/ˌaɪ ˈtiː/' })
     expect(phonetics(
       word({ id: 'it_abbr', hw: 'IT', kind: 'abbr', ipa: '/ˌaɪ ˈtiː/' }),
@@ -221,6 +221,75 @@ describe('text', () => {
       word({ id: 'am/is', hw: 'am/is', ipa: '/æm; ɪz/' }),
       { ...baseDict, id: 'am/is', w: 'am/is', uk: '/æm/', us: '/æm/' },
     )).toEqual({ uk: '/æm; ɪz/', us: '' })
+
+    // 多词短语局部单词音标不作为整条短语全音标展示，完整短语音标照常保留
+    expect(phonetics(word({ id: 'come_on', hw: 'come on', ipa: '/kʌm/' }), undefined)).toEqual({ uk: '', us: '' })
+    expect(phonetics(word({ id: 'senior_high', hw: 'senior high', ipa: '/ˈsiniə(r)/' }), undefined)).toEqual({ uk: '', us: '' })
+    expect(phonetics(word({ id: 'refer_to', hw: 'refer to', ipa: '/rɪˈfɜː(r)/' }), undefined)).toEqual({ uk: '', us: '' })
+    expect(phonetics(word({ id: 'ought_to', hw: 'ought to', ipa: '/ɔːt/' }), undefined)).toEqual({ uk: '', us: '' })
+    expect(phonetics(word({ id: 'living_room', hw: 'living room' }), { ...baseDict, id: 'living_room', w: 'living room', uk: '/ˈlɪvɪŋ/', us: '' })).toEqual({ uk: '', us: '' })
+    expect(phonetics(word({ id: 'river_thames', hw: 'River Thames', ipa: '/teɪmz/' }), undefined)).toEqual({ uk: '', us: '' })
+    expect(phonetics(word({ id: 'of_course', hw: 'of course', ipa: '/kɔː(r)s/' }), undefined)).toEqual({ uk: '', us: '' })
+    expect(phonetics(word({ id: 'air_conditioner', hw: 'air conditioner', ipa: '/kənˈdɪʃənə(r)/' }), undefined)).toEqual({ uk: '', us: '' })
+    expect(phonetics(word({ id: 'pacific_ocean', hw: 'Pacific Ocean', ipa: '/ˈəʊʃn/' }), undefined)).toEqual({ uk: '', us: '' })
+    expect(phonetics(word({ id: 'john_adams', hw: 'John Adams', ipa: '/ˈædəms/' }), undefined)).toEqual({ uk: '', us: '' })
+    expect(phonetics(word({ id: 'big_ben', hw: 'Big Ben', ipa: '/ben/' }), undefined)).toEqual({ uk: '', us: '' })
+    expect(phonetics(word({ id: 'national_stadium', hw: 'National Stadium', ipa: '/ˈsteɪdiəm/' }), undefined)).toEqual({ uk: '', us: '' })
+    expect(phonetics(word({ id: 'caribbean_sea', hw: 'Caribbean Sea', ipa: '/ˌkærəˈbiːən/' }), undefined)).toEqual({ uk: '', us: '' })
+    expect(phonetics(word({ id: 'great_barrier_reef', hw: 'Great Barrier Reef', ipa: '/ˈbæriə//riːf/' }), undefined)).toEqual({ uk: '', us: '' })
+    expect(phonetics(word({ id: 'ice_cream', hw: 'ice cream', ipa: '/ˌaɪs ˈkriːm/' }), undefined)).toEqual({ uk: '/ˌaɪs ˈkriːm/', us: '' })
+    expect(phonetics(word({ id: 'post_office', hw: 'post office', ipa: '/ˈpəʊst ˌɒfɪs/' }), undefined)).toEqual({ uk: '/ˈpəʊst ˌɒfɪs/', us: '' })
+    expect(phonetics(word({ id: 'have', hw: 'have/has', ipa: '/hæv; hæz/' }), { ...baseDict, id: 'have', w: 'have', uk: '/hæv/', us: '/hæv/' })).toEqual({ uk: '/hæv; hæz/', us: '' })
+    expect(phonetics(word({ id: 'am', hw: 'am/is', ipa: '/æm; ɪz/' }), { ...baseDict, id: 'am', w: 'am', uk: '/æm/', us: '/æm/' })).toEqual({ uk: '/æm; ɪz/', us: '' })
+    expect(phonetics(word({ id: 'fairy_tale', hw: 'fairy tale', ipa: '/feəri/,/feri//teɪl/' }), undefined)).toEqual({ uk: '/feəri/,/feri//teɪl/', us: '' })
+    expect(phonetics(word({ id: 'marie_curie', hw: 'Marie Curie', ipa: '/mɑːˈriː//ˈkjuəri; kjuːˈriː/' }), undefined)).toEqual({ uk: '/mɑːˈriː//ˈkjuəri; kjuːˈriː/', us: '' })
+    expect(phonetics(word({ id: 'home_town', hw: 'home town', ipa: '/ˈhəʊmtaʊn/' }), undefined)).toEqual({ uk: '/ˈhəʊmtaʊn/', us: '' })
+    expect(phonetics(word({ id: 'give', hw: 'give (sb.)', ipa: '/ɡɪv/' }), undefined)).toEqual({ uk: '/ɡɪv/', us: '' })
+    // sh-pep-x1 U5 estimate：vt. 在先但纸面仅注名词音标 /ˈestɪmət/，客户端优先展示词光正确动词音标 /ˈestɪmeɪt/；名词在先词（如 graduate n.）不受影响
+    expect(
+      phonetics(
+        word({ id: 'estimate', hw: 'estimate', ipa: '/ˈestɪmət/', senses: [{ pos: 'vt.', zh: '估计' }, { pos: 'n.', zh: '估计' }] }),
+        { ...baseDict, id: 'estimate', w: 'estimate', uk: '/ˈestɪmeɪt/', us: '/ˈestəmeɪt/' },
+      ),
+    ).toEqual({ uk: '/ˈestɪmeɪt/', us: '/ˈestəmeɪt/' })
+    expect(
+      phonetics(
+        word({ id: 'graduate', hw: 'graduate', ipa: '/ˈɡrædʒuət/', senses: [{ pos: 'n.', zh: '毕业生' }, { pos: 'v.', zh: '毕业' }] }),
+        { ...baseDict, id: 'graduate', w: 'graduate', uk: '/ˈɡrædʒueɪt/', us: '/ˈɡrædʒueɪt/' },
+      ),
+    ).toEqual({ uk: '/ˈɡrædʒuət/', us: '' })
+  })
+
+  it('displayHeadword 仅在展示层剥离尾部粘连中文省略号（如 jh-pep-7a How old ...?……），不改正常英文省略号', () => {
+    expect(displayHeadword('How old ...?……')).toBe('How old ...?')
+    expect(displayHeadword('… years old……')).toBe('… years old')
+    expect(displayHeadword('What about…?')).toBe('What about…?')
+    expect(displayHeadword('provide … with …')).toBe('provide … with …')
+  })
+
+  it('IT（含旧缓存 atlas 错挂）与上午 am 严格隔离普通代词/动词释义、例句与例句音，普通 it/am 不受影响', () => {
+    const itCachedBad: Entry = {
+      id: 'it_abbr', w: 'IT', kind: 'abbr', src: 'atlas', aid: 'it', m: 14, uk: '/ˌaɪ ˈtiː/', us: '/ˌaɪ ˈtiː/',
+      senses: [{ pos: 'pron.', zh: '它；这；那' }],
+      ex: [{ en: 'I found your scarf and put it by the door.', zh: '我找到了你的围巾。' }],
+      col: ['it depends｜视情况而定'],
+    }
+    const itWord = word({ id: 'it_abbr', hw: 'IT', kind: 'abbr', ipa: '/ˌaɪ ˈtiː/', senses: [{ pos: 'abbr.', zh: '= information technology 信息技术' }] })
+    expect(lexicalEntryFor(itWord, itCachedBad)).toBeUndefined()
+    expect(mediaUrl('https://m.test', 'ex', itCachedBad, itWord)).toBe('')
+    expect(phonetics(itWord, itCachedBad)).toEqual({ uk: '/ˌaɪ ˈtiː/', us: '' })
+
+    const pronounIt: Entry = { ...itCachedBad, id: 'it', w: 'it', kind: 'word', uk: '/ɪt/', us: '/ɪt/' }
+    const pronounWord = word({ id: 'it', hw: 'it', senses: [{ pos: 'pron.', zh: '它' }] })
+    expect(lexicalEntryFor(pronounWord, pronounIt)).toBe(pronounIt)
+    expect(mediaUrl('https://m.test', 'ex', pronounIt, pronounWord)).toBe('https://m.test/audio/ex/it.mp3')
+
+    const verbAm: Entry = { id: 'am', w: 'am', kind: 'word', src: 'ecdict', uk: '/æm/', senses: [{ pos: 'v.', zh: '是（be 的第一人称单数现在式）' }] }
+    const morningAm = word({ id: 'am', hw: 'am', ipa: '/ˌeɪ ˈem/', senses: [{ pos: '', zh: '午前，上午' }] })
+    const ordinaryAm = word({ id: 'am', hw: 'am', senses: [{ pos: 'v.', zh: '是' }] })
+    expect(lexicalEntryFor(morningAm, verbAm)).toBeUndefined()
+    expect(phonetics(morningAm, verbAm)).toEqual({ uk: '/ˌeɪ ˈem/', us: '' })
+    expect(lexicalEntryFor(ordinaryAm, verbAm)).toBe(verbAm)
   })
 
   it('单元统计', () => {

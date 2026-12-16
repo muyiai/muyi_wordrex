@@ -2,7 +2,7 @@ import { MEDIA_BASE } from '../../config'
 import { createAudioPlayer } from '../../lib/audio'
 import { syncProgress } from '../../lib/cloud-sync'
 import { Progress, QuizKind, Session, Step } from '../../lib/progress'
-import { loadProgress, saveProgress } from '../../lib/progress-store'
+import { loadProgressResult, saveProgress } from '../../lib/progress-store'
 import {
   advance, allStudyWords, answer, buildSession, buildWordSetSession, gradeFor, repairUnavailableListenStep,
   sessionStats, StudyWord,
@@ -12,7 +12,7 @@ import { getSettings } from '../../lib/store'
 import { loadStudyWords, studySettings } from '../../lib/study'
 import { ImageSlot, isCurrentImageError } from '../../lib/text'
 import { filterVocab, hasBookmark, parseVocabFilter, VocabFilter, vocabSummary } from '../../lib/vocab'
-import { loadBookmarks, toggleSavedWord } from '../../lib/vocab-store'
+import { loadBookmarks, loadBookmarksResult, toggleSavedWord } from '../../lib/vocab-store'
 
 // 词表和进度放在模块里，不进 data（data 只放当前这一题要显示的）
 let words: StudyWord[] = []
@@ -20,6 +20,9 @@ let byId = new Map<string, StudyWord>()
 let progress: Progress
 let scopedMode = false
 let preservedSession: Session | null = null
+let lastQuery: Record<string, string | undefined> = {}
+let loadSeq = 0
+let activeSeq = 0
 let stepStart = 0
 const player = createAudioPlayer()
 let failedAudio = new Set<string>()
@@ -42,8 +45,8 @@ const SCOPE_TITLES: Record<VocabFilter, string> = {
   mastered: '自测生词',
 }
 
-function persistProgress(): void {
-  saveProgress(scopedMode ? { ...progress, session: preservedSession } : progress)
+function persistProgress(): boolean {
+  return saveProgress(scopedMode ? { ...progress, session: preservedSession } : progress)
 }
 
 Page({
@@ -81,30 +84,51 @@ Page({
   },
 
   async onLoad(query: Record<string, string | undefined>) {
+    const seq = ++loadSeq
+    activeSeq = seq
+    ;(this as unknown as { __loadSeq?: number }).__loadSeq = seq
+    lastQuery = { ...query }
     player.stop()
     failedAudio = new Set<string>()
     const settings = getSettings()
-    scopedMode = query.scope === 'bookmarks'
-    preservedSession = null
-    if (!settings.bookId) {
+    const targetBookId = settings.bookId
+    const isScoped = query.scope === 'bookmarks'
+    const isStale = () => seq !== loadSeq || activeSeq !== seq || getSettings().bookId !== targetBookId
+    if (!targetBookId) {
+      scopedMode = isScoped
+      preservedSession = null
       this.setData({ state: 'empty', emptyTitle: '还没有选教材', emptySub: '请先回到首页选择教材' })
       return
     }
-    if (scopedMode) {
+    if (isScoped) {
       const filter = parseVocabFilter(query.filter) || 'all'
       wx.setNavigationBarTitle({ title: SCOPE_TITLES[filter] })
       try {
-        const [book, dict] = await Promise.all([source.book(settings.bookId), source.bookDict(settings.bookId)])
-        words = allStudyWords(book, dict, MEDIA_BASE)
+        const [book, dict] = await Promise.all([source.book(targetBookId), source.bookDict(targetBookId)])
+        if (isStale()) return
+        const nextWords = allStudyWords(book, dict, MEDIA_BASE)
+        const loaded = loadProgressResult()
+        if (!loaded.ok) {
+          this.setData({ state: 'error', error: '本地学习进度读取失败，已保护原进度不被覆盖，请重试或返回' })
+          return
+        }
+        const bmLoaded = loadBookmarksResult()
+        if (!bmLoaded.ok) {
+          this.setData({ state: 'error', error: '本地生词收藏读取失败，已保护原收藏不被覆盖，请重试或返回' })
+          return
+        }
+        scopedMode = true
+        words = nextWords
         byId = new Map(words.map((w) => [w.id, w]))
-        progress = loadProgress()
+        progress = loaded.progress
         preservedSession = progress.session
         const now = Date.now()
-        const summary = vocabSummary(book, dict, loadBookmarks(), progress, now)
+        const summary = vocabSummary(book, dict, bmLoaded.bookmarks, progress, now)
         const targetIds = filterVocab(summary.items, filter).map((item) => item.id)
-        const session = buildWordSetSession(words, targetIds, settings.bookId, progress, studySettings(settings), now)
+        const session = buildWordSetSession(words, targetIds, targetBookId, progress, studySettings(settings), now)
         progress = { ...progress, session }
       } catch (err) {
+        if (isStale()) return
         this.setData({ state: 'error', error: (err as Error).message })
         return
       }
@@ -120,20 +144,34 @@ Page({
       return
     }
 
+    const targetUnit = query.unit !== undefined && query.unit !== '' && !Number.isNaN(Number(query.unit))
+      ? Number(query.unit)
+      : undefined
+    let nextWords: StudyWord[]
     try {
-      words = await loadStudyWords(settings.bookId)
-      byId = new Map(words.map((w) => [w.id, w]))
+      nextWords = await loadStudyWords(targetBookId, targetUnit)
+      if (isStale()) return
     } catch (err) {
+      if (isStale()) return
       this.setData({ state: 'error', error: (err as Error).message })
       return
     }
-    progress = loadProgress()
+    const loaded = loadProgressResult()
+    if (!loaded.ok) {
+      this.setData({ state: 'error', error: '本地学习进度读取失败，已保护原进度不被覆盖，请重试或返回' })
+      return
+    }
+    scopedMode = false
+    preservedSession = null
+    words = nextWords
+    byId = new Map(words.map((w) => [w.id, w]))
+    progress = loaded.progress
     const s = progress.session
-    const resumable = s && !s.finished && s.bookId === settings.bookId && query.unit === undefined && !query.review
+    const resumable = s && !s.finished && s.bookId === targetBookId && targetUnit === undefined && !query.review
     if (!resumable) {
       const now = Date.now()
-      const opts = { unit: query.unit !== undefined ? Number(query.unit) : undefined, reviewOnly: !!query.review }
-      progress = { ...progress, session: buildSession(words, settings.bookId, progress, studySettings(settings), now, opts) }
+      const opts = { unit: targetUnit, reviewOnly: !!query.review }
+      progress = { ...progress, session: buildSession(words, targetBookId, progress, studySettings(settings), now, opts) }
       persistProgress()
     }
     if (!(progress.session as Session).steps.length) {
@@ -147,12 +185,21 @@ Page({
     this.show()
   },
 
+  retry() {
+    this.setData({ state: 'loading', error: '' })
+    return this.onLoad(lastQuery)
+  },
+
   onHide() {
     player.stop()
     if (this.data.playingAudio) this.setData({ playingAudio: false })
   },
 
   onUnload() {
+    const mySeq = (this as unknown as { __loadSeq?: number }).__loadSeq
+    if (mySeq !== undefined && activeSeq === mySeq) {
+      activeSeq = 0
+    }
     player.stop()
   },
 
@@ -234,8 +281,8 @@ Page({
 
   toggleBookmark() {
     if (!this.data.wordId) return
-    const { saved } = toggleSavedWord(this.data.wordId)
-    this.setData({ saved })
+    const res = toggleSavedWord(this.data.wordId)
+    if (res.ok) this.setData({ saved: res.saved })
   },
 
   play() {

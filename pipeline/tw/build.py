@@ -98,6 +98,10 @@ def main():
     qa = {r["id"]: r for r in json.loads(qa_file.read_text(encoding="utf-8"))} if qa_file.exists() else {}
 
     books = build_books(manifest, normalized)
+    if qa_file.exists():
+        missing_qa = sorted({b["id"] for b in books} - set(qa))
+        if missing_qa:
+            raise ValueError(f"QA 报告缺少以下教材（请先运行全量 qa）: {', '.join(missing_qa[:10])}")
     chunks = max(1, math.ceil(len(entries) / CHUNK_SIZE))
     version = time.strftime("%Y%m%d%H%M")
 

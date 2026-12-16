@@ -1,7 +1,7 @@
 // 生词收藏、学习状态分类与分组筛选（纯函数，不碰 wx，可单测）。
 import { Progress } from './progress'
 import { CardState, isMastered } from './srs'
-import { phonetics, shortMeaning } from './text'
+import { displayHeadword, phonetics, shortMeaning } from './text'
 import { Book, BookDict, BookWord } from './types'
 
 export type WordStatus = 'due' | 'unseen' | 'learning' | 'mastered'
@@ -150,7 +150,7 @@ export function bookmarkedWords(
     const status = wordStatus(card, now)
     items.push({
       id,
-      hw: loc.word.hw,
+      hw: displayHeadword(loc.word.hw),
       ipa: phonetics(loc.word, entry).uk,
       meaning: shortMeaning(loc.word, entry),
       req: loc.word.req,

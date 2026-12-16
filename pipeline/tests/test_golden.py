@@ -479,3 +479,130 @@ def test_ipa_integrity_all_146_books():
         books = [b for s in cat["stages"] for e in s["editions"] for b in e["books"]]
         assert len(books) == 146
         assert sum(1 for b in books if b.get("qa")) == 138
+
+
+def test_clean_rebuild_pos_order_and_lexical_isolation():
+    """回归：干净空目录全量重建保持 31,851 位置、17 处确认 adj.、单元顺序、protest/decrease/per 音标及 IT/used 语义隔离。"""
+    import json
+    from pathlib import Path
+    from tw.build import book_word
+    from tw.illustrations import scene_for
+
+    norm_dir = Path(__file__).resolve().parent.parent / "out" / "normalized"
+    enriched_path = Path(__file__).resolve().parent.parent / "out" / "enriched.json"
+    if len(list(norm_dir.glob("*.json"))) < 146 or not enriched_path.is_file():
+        pytest.skip("requires full normalized and enriched outputs")
+
+    books = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted(norm_dir.glob("*.json"))}
+    total_occ = sum(len(u["words"]) for bk in books.values() for u in bk["units"])
+    assert total_occ == 31851
+
+    def find(bid, uname, wid):
+        for u in books[bid]["units"]:
+            if u["name"] == uname:
+                for w in u["words"]:
+                    if w["id"] == wid:
+                        return w
+        raise AssertionError(f"missing {bid} {uname} {wid}")
+
+    # 1) 干净重建缺词/串行/大写恢复
+    assert sum(len(u["words"]) for u in books["jh-pep-7b"]["units"]) == 521
+    assert find("jh-pep-7b", "Unit 11", "grow")["hw"] == "grow"
+    assert find("jh-pep-7b", "Unit 11", "flower")["senses"][0]["zh"] == "花"
+    assert find("jh-pep-7b", "Unit 11", "worry")["senses"][0]["zh"] == "担心；担忧"
+    assert find("jh-pep-7b", "Unit 11", "quite")["senses"] == [{"pos": "adv.", "zh": "相当；完全"}]
+    assert find("jh-pep-7b", "Unit 7", "summer")["senses"][0]["zh"] == "夏天；夏季"
+    assert find("jh-pep-7b", "Unit 7", "winter")["senses"][0]["zh"] == "冬天；冬季"
+    assert find("sh-bsd-x2", "Unit 5", "well-rounded")["hw"] == "well-rounded"
+    tgd = find("sh-hj-b3", "Unit 4", "the_great_depression")
+    assert tgd["hw"] == "the Great Depression" and tgd["kind"] == "proper" and tgd["req"] is False
+    assert "发 生" not in tgd["senses"][0]["zh"]
+    assert find("jh-bsd-9", "Unit 8", "dna")["hw"] == "DNA"
+    assert find("sh-bsd-x4", "Unit 12", "phd")["hw"] == "PhD"
+    assert find("sh-pep-b3", "Unit 2", "per")["ipa"] == "/pə(r); pɜː(r)/"
+
+    # 2) 17 处纸面核实 adj. 词性修正（含 standard 保留第二义 n.）
+    adj_17 = [
+        ("sh-bsd-b1", "Unit 1", "challenging"),
+        ("sh-bsd-b1", "Unit 1", "attractive"),
+        ("sh-bsd-b2", "Unit 4", "fancy"),
+        ("sh-bsd-b2", "Unit 4", "latest"),
+        ("sh-bsd-b2", "Unit 5", "volcanic"),
+        ("sh-bsd-b2", "Unit 5", "crowded"),
+        ("sh-bsd-b2", "Unit 6", "generous"),
+        ("sh-bsd-x2", "Unit 4", "embarrassed"),
+        ("sh-bsd-x2", "Unit 5", "beneficial"),
+        ("sh-bsd-x2", "Unit 6", "definite"),
+        ("sh-bsd-x3", "Unit 8", "continuous"),
+        ("sh-bsd-x3", "Unit 8", "polished"),
+        ("sh-bsd-x4", "Unit 11", "temporary"),
+        ("sh-bsd-x4", "Unit 12", "electric"),
+        ("jh-bsd-9", "Unit 1", "confused"),
+        ("jh-bsd-9", "Unit 1", "standard"),
+        ("jh-pep-8b", "Unit 3", "fair"),
+    ]
+    for bid, uname, wid in adj_17:
+        w = find(bid, uname, wid)
+        assert any("adj." in s["pos"] for s in w["senses"]), f"{bid} {uname} {wid} senses={w['senses']}"
+    std_senses = find("jh-bsd-9", "Unit 1", "standard")["senses"]
+    assert any("adj." in s["pos"] for s in std_senses) and any("n." in s["pos"] for s in std_senses)
+
+    # 3) 两处纸面词条次序校正
+    x1_u2 = [w["id"] for u in books["sh-bsd-x1"]["units"] if u["name"] == "Unit 2" for w in u["words"]]
+    idx_f = x1_u2.index("fashion")
+    assert x1_u2[idx_f : idx_f + 5] == ["fashion", "designer", "bitterly", "promotion", "bridal"]
+    x4_u12 = [w["id"] for u in books["sh-bsd-x4"]["units"] if u["name"] == "Unit 12" for w in u["words"]]
+    idx_s = x4_u12.index("specifically")
+    assert x4_u12[idx_s : idx_s + 3] == ["specifically", "accurate", "electric"]
+
+    # 4) 实听动名词对照音标及 10 处题面/OCR 缺字校正
+    assert find("sh-yl-b3", "Unit 1", "protest")["ipa"] == "/prəˈtest/"
+    assert find("sh-bsd-x1", "Unit 3", "decrease")["ipa"] == "/ˈdiːkriːs/"
+    assert find("sh-hj-x3", "Unit 3", "decrease")["ipa"] == "/dɪˈkriːs/"
+    assert find("jh-yl-9b", "Unit 1", "chopsticks")["senses"] == [{"pos": "n.", "zh": "[复]筷子"}]
+    assert find("jh-yl-9b", "Unit 2", "aircraft")["senses"] == [{"pos": "n.", "zh": "[单复同]飞机，航空器"}]
+    assert find("jh-yl-9b", "Unit 2", "spacecraft")["senses"] == [{"pos": "n.", "zh": "[单复同]宇宙飞船，航天器"}]
+    assert find("sh-pep-b2", "Unit 2", "yangtze_river_dolphin")["senses"] == [{"pos": "", "zh": "白暨豚"}]
+    yo = find("ps-yl-5a", "Unit 6", "..._years_old")
+    assert yo["hw"] == "… years old" and yo["senses"] == [{"pos": "", "zh": "……岁"}]
+    assert find("jh-yl-8b", "Unit 4", "on_time")["senses"] == [{"pos": "", "zh": "准时"}]
+    assert find("jh-yl-8b", "Unit 4", "hand")["senses"] == [{"pos": "vt.", "zh": "交，递，给"}]
+    assert find("jh-yl-9a", "Unit 7", "mistake")["senses"] == [{"pos": "vt.", "zh": "误以为"}]
+    assert find("jh-yl-9a", "Unit 7", "mistake_..._for")["senses"] == [{"pos": "", "zh": "把…误认为…"}]
+    assert find("jh-yl-9b", "Unit 4", "agreement")["senses"] == [{"pos": "n.", "zh": "一致，同意"}]
+    # 沪教高中 5 处专名大小写与 Proper nouns 附表整组 req=False（不误伤正文 Confucianism 边界）
+    assert find("sh-hj-x2", "Unit 1", "daily_territorial_enterprise")["hw"] == "Daily Territorial Enterprise"
+    assert find("sh-hj-x2", "Unit 1", "virginia")["hw"] == "Virginia"
+    assert find("sh-hj-x2", "Unit 1", "walworth_high_school")["hw"] == "Walworth High School"
+    assert find("sh-hj-x3", "Unit 1", "hawaii")["hw"] == "Hawaii"
+    assert find("sh-hj-x3", "Unit 4", "twelfth_night")["hw"] == "Twelfth Night"
+    for bid, uname, wid in (
+        ("sh-hj-b1", "Unit 1", "people's_republic_of_china"),
+        ("sh-hj-b1", "Unit 2", "romeo_and_juliet"),
+        ("sh-hj-b3", "Unit 1", "a_bite_of_china"),
+        ("sh-hj-b3", "Unit 3", "tibetan_costume"),
+        ("sh-hj-b3", "Unit 4", "route_66"),
+        ("sh-hj-x2", "Unit 3", "a_dream_of_red_mansions"),
+        ("sh-hj-x3", "Unit 4", "the_simpsons"),
+        ("sh-hj-x3", "Unit 4", "twelfth_night"),
+    ):
+        assert find(bid, uname, wid)["req"] is False, f"{bid} {uname} {wid} should be req=False"
+
+    # 5) IT 与 used 共享词典语义隔离，A.M./P.M. 保留词光 a-m/p-m 双音
+    enriched = json.loads(enriched_path.read_text(encoding="utf-8"))
+    assert enriched["it_abbr"]["src"] == "textbook"
+    assert enriched["it_abbr"].get("ex") is None and enriched["it_abbr"].get("col") is None
+    assert enriched["it_abbr"].get("uk") == "/ˌaɪ ˈtiː/" and enriched["it_abbr"].get("us") == "/ˌaɪ ˈtiː/"
+    assert enriched["a.m"]["src"] == "atlas" and enriched["a.m"]["aid"] == "a-m"
+    assert enriched["p.m"]["src"] == "atlas" and enriched["p.m"]["aid"] == "p-m"
+    assert enriched["used"].get("lemma") != "use"
+    assert enriched["used"].get("aid") != "use"
+
+    # 6) 31,851/31,851 全量插画绑定零缺失
+    missing_art = []
+    for bid, bk in books.items():
+        for u in bk["units"]:
+            for w in u["words"]:
+                if scene_for(bid, u["name"], book_word(w, False)) is None:
+                    missing_art.append((bid, u["name"], w["id"]))
+    assert not missing_art, f"缺插画绑定 {len(missing_art)} 处，首 5 处: {missing_art[:5]}"

@@ -831,6 +831,85 @@ def test_ear_audited_abbreviations_and_unit_heteronyms():
         r_con = pronunciation.rule_for_entry(bid, "contrast", ["contrast"], rules)
         assert r_con is not None and r_con.action == "local_prompt"
         assert (r_con.local_uk_prompt, r_con.local_us_prompt) == ("cun-trahst", "cun-trast")
+    # used / used to / be used to / get used to / be/get used to 全部 12 处均读 /juːst/（仅个人本机补读）
+    used_checks = [
+        ("jh-bsd-9", "used", "used", "yoost"),
+        ("jh-bsd-8b", "used_to", "used to", "yoost to"),
+        ("jh-hj-7b", "used_to", "used to", "yoost to"),
+        ("jh-pep-8b", "used_to", "used to", "yoost to"),
+        ("jh-wy-9b", "used_to", "used to", "yoost to"),
+        ("jh-yl-8b", "used_to", "used to", "yoost to"),
+        ("sh-bsd-x1", "used_to", "used to", "yoost to"),
+        ("jh-pep-8b", "be_used_to", "be used to", "be yoost to"),
+        ("jh-bsd-9", "get_used_to", "get used to", "get yoost to"),
+        ("jh-hj-9b", "get_used_to", "get used to", "get yoost to"),
+        ("jh-pep-9", "get_used_to", "get used to", "get yoost to"),
+        ("jh-yl-8b", "be/get_used_to", "be/get used to", "be yoost to || get yoost to"),
+    ]
+    for bid, wid, hw, prompt in used_checks:
+        r_u = pronunciation.rule_for_entry(bid, wid, [hw], rules)
+        assert r_u is not None and r_u.action == "local_prompt"
+        assert (r_u.local_uk_prompt, r_u.local_us_prompt) == (prompt, prompt)
+    # 实听动名词对照：sh-yl-b3 protest（动词）、sh-hj-b3 import（ihm-port）、四册动词 decrease（decrease/dih-crease）、三处“嘘”（shhh）
+    r_protest = pronunciation.rule_for_entry("sh-yl-b3", "protest", ["protest"], rules)
+    assert r_protest is not None and r_protest.action == "exclude_atlas_word"
+    assert (r_protest.local_uk_prompt, r_protest.local_us_prompt) == ("protest", "protest")
+    assert pronunciation.rule_for_entry("sh-bsd-b2", "protest", ["protest"], rules) is None
+    assert pronunciation.rule_for_entry("sh-pep-b2", "protest", ["protest"], rules) is None
+
+    r_import = pronunciation.rule_for_entry("sh-hj-b3", "import", ["import"], rules)
+    assert r_import is not None and r_import.action == "local_prompt"
+    assert (r_import.local_uk_prompt, r_import.local_us_prompt) == ("ihm-port", "ihm-port")
+    assert pronunciation.rule_for_entry("sh-yl-b3", "import", ["import"], rules) is None
+    assert pronunciation.rule_for_entry("sh-pep-b3", "import", ["import"], rules) is None
+
+    for bid in ("sh-yl-x2", "sh-wy-x2", "sh-hj-b1", "sh-hj-x3"):
+        r_dec = pronunciation.rule_for_entry(bid, "decrease", ["decrease"], rules)
+        assert r_dec is not None and r_dec.action == "exclude_atlas_word"
+        assert (r_dec.local_uk_prompt, r_dec.local_us_prompt) == ("decrease", "dih-crease")
+    assert pronunciation.rule_for_entry("sh-bsd-x1", "decrease", ["decrease"], rules) is None
+    assert pronunciation.rule_for_entry("sh-pep-x2", "decrease", ["decrease"], rules) is None
+
+    for bid, wid in (("ps-yl-3b", "shh"), ("ps-wy1-6a", "sh"), ("jh-wy-8a", "ssh")):
+        r_sh = pronunciation.rule_for_entry(bid, wid, [wid], rules)
+        assert r_sh is not None and r_sh.action == "local_prompt"
+        assert (r_sh.local_uk_prompt, r_sh.local_us_prompt) == ("shhh", "shhh")
+
+    for bid, wid, hw, uk_p, us_p in (
+        ("ps-pep-5b", "reading_a_book", "reading a book", "reeding a book", "reading a book"),
+        ("jh-pep-7b", "enjoy_reading", "enjoy reading", "enjoy reeding", "enjoy reading"),
+        ("jh-yl-7a", "reading_room", "reading room", "reeding room", "reading room"),
+    ):
+        r_rd = pronunciation.rule_for_entry(bid, wid, [hw], rules)
+        assert r_rd is not None and r_rd.action == "local_prompt"
+        assert (r_rd.local_uk_prompt, r_rd.local_us_prompt) == (uk_p, us_p)
+    assert pronunciation.rule_for_entry("jh-yl-7a", "reading", ["reading"], rules) is None
+    r_dna = pronunciation.rule_for_entry("jh-bsd-9", "dna", ["DNA"], rules)
+    assert r_dna is not None and r_dna.action == "local_prompt"
+    assert (r_dna.local_uk_prompt, r_dna.local_us_prompt) == ("D.N.A.", "D.N.A.")
+    for bid, wid, uk_p, us_p in (
+        ("jh-pep-9", "clerk", "clerk", "clerk"),
+        ("jh-pep-7a", "tomato", "tomato", "tomato"),
+        ("sh-pep-x3", "vase", "varz", "vase"),
+        ("sh-wy-b1", "schedule", "schedule", "schedule"),
+    ):
+        r_acc = pronunciation.rule_for_entry(bid, wid, [wid], rules)
+        assert r_acc is not None and r_acc.action == "local_prompt"
+        assert (r_acc.local_uk_prompt, r_acc.local_us_prompt) == (uk_p, us_p)
+    for bid, wid, hw, prompt in (
+        ("ps-wy-6b", "taikonaut", "taikonaut", "tie konaut"),
+        ("ps-wy1-6b", "taikonaut", "taikonaut", "tie konaut"),
+        ("jh-pep-8b", "the_yangtze_river", "the Yangtze River", "the Yang tsee River"),
+        ("ps-pep1-6a", "the_yangtze_river", "the Yangtze River", "the Yang tsee River"),
+        ("sh-pep-b2", "yangtze_river_dolphin", "Yangtze River Dolphin", "Yang tsee River Dolphin"),
+        ("jh-bsd-9", "reuse", "reuse", "ree-yooz"),
+        ("ps-yl-6a", "tangyuan", "tangyuan", "tang yuan"),
+        ("ps-yl-5b", "jiaozi", "jiaozi", "jow dzuh"),
+    ):
+        r_fin = pronunciation.rule_for_entry(bid, wid, [hw], rules)
+        assert r_fin is not None and r_fin.action == "local_prompt"
+        assert (r_fin.local_uk_prompt, r_fin.local_us_prompt) == (prompt, prompt)
+
     # 负例：in the lead / close to / 名词册 contrast 保持不受影响
     assert pronunciation.rule_for_entry("sh-wy-b1", "in_the_lead", ["in the lead"], rules) is None
     assert pronunciation.rule_for_entry("jh-pep-8a", "close_to", ["close to"], rules) is None

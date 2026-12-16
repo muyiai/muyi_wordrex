@@ -58,16 +58,17 @@ def lookup_keys(hw):
     return list(dict.fromkeys(keys))
 
 
-def lookup(hw, atlas, ecdict):
+def lookup(hw, atlas, ecdict, *, allow_lemma=True):
     """返回 (atlas_entry, ecdict_row, lemma)。lemma 非空表示是按原形查到的。"""
     keys = lookup_keys(hw)
     a = next((atlas[k] for k in keys if k in atlas), None)
     e = next((dicts.pick_case(ecdict[k], hw) for k in keys if k in ecdict), None)
     if a or e:
         return a, e, ""
-    base = next((dicts.lemmas()[k] for k in keys if k in dicts.lemmas()), "")
-    if base:
-        return atlas.get(base), dicts.pick_case(ecdict[base], base) if base in ecdict else None, base
+    if allow_lemma:
+        base = next((dicts.lemmas()[k] for k in keys if k in dicts.lemmas()), "")
+        if base:
+            return atlas.get(base), dicts.pick_case(ecdict[base], base) if base in ecdict else None, base
     return None, None, ""
 
 
@@ -131,16 +132,66 @@ _INFLECTED_SENSES = {
 }
 
 
+_PHRASE_FUNC_WORDS = frozenset(
+    {"a", "an", "the", "of", "in", "on", "at", "to", "for", "or", "and", "da", "de", "van", "von"}
+)
+
+
+def _is_partial_phrase_ipa(hw, ipa):
+    """与前端 isPartialPhraseIpa 保持一致：识别多词短语/专名中仅覆盖单个或部分词的局部音标。"""
+    stripped = re.sub(r"\([^)]*\)|（[^）]*）", " ", hw)
+    stripped = re.sub(r"\s*=\s*.*$", "", stripped)
+    stripped = re.sub(r"\.{2,}|…+", " ", stripped).strip()
+    tokens = [t for t in stripped.split() if re.search(r"[A-Za-z]", t)]
+    if len(tokens) < 2:
+        return False
+    trimmed = ipa.strip()
+    if not trimmed:
+        return False
+    content = [t for t in tokens if re.sub(r"[^A-Za-z]", "", t).lower() not in _PHRASE_FUNC_WORDS]
+    eff_tokens = content if len(content) >= 2 else tokens
+    if "//" in trimmed or re.search(r"/\s+/", trimmed):
+        segs = [
+            re.sub(r"^/|/$", "", re.split(r"[;,]", s, maxsplit=1)[0]).strip()
+            for s in re.split(r"//|/\s+/", trimmed)
+        ]
+        segs = [s for s in segs if s]
+        if len(segs) >= len(eff_tokens):
+            return False
+        total_content = sum(len(re.sub(r"[^A-Za-z]", "", t)) for t in eff_tokens)
+        phonemes = re.sub(r"\(r\)", "", "".join(segs), flags=re.I)
+        phonemes = re.sub(r"[/ˈˌː:.'\-\s]", "", phonemes)
+        return len(phonemes) < (total_content * 65 + 99) // 100
+    primary = re.split(r"[;,]", trimmed, maxsplit=1)[0].strip()
+    if not primary:
+        return False
+    inner = re.sub(r"^/|/$", "", primary).strip()
+    if re.search(r"\s", inner):
+        return False
+    total_letters = sum(len(re.sub(r"[^A-Za-z]", "", t)) for t in eff_tokens)
+    max_token_letters = max(len(re.sub(r"[^A-Za-z]", "", t)) for t in eff_tokens)
+    phonemes = re.sub(r"\(r\)", "", inner, flags=re.I)
+    phonemes = re.sub(r"[ˈˌː:.'-]", "", phonemes)
+    if inner.count("ˈ") >= 2 and len(eff_tokens) == 2 and len(phonemes) >= (total_letters * 70 + 99) // 100:
+        return False
+    if len(phonemes) >= max(max_token_letters + 3, (total_letters * 72 + 99) // 100):
+        return False
+    return True
+
+
 def build_entry(wid, occ, atlas, ecdict, forged=None):
     """occ：这个词在各书里的第一次出现（normalize 后的 word），用来取展示词头、课本音标和兜底释义。
 
     音标优先级：词光（带重音）> 课本 > ECDICT（老式记法，如 /faiv/）。
-    人名不查词典：ECDICT 的人名释义常有错（Gina -> 吉娜（男子名））。
+    人名与独立缩略词（如 it_abbr / us_abbr 及全大写 abbr 同形小写普通词）不套用词光普通词义与例句。
     """
-    a, e, lemma = lookup(occ["hw"], atlas, ecdict) if occ["kind"] != "name" else (None, None, "")
+    skip_dict = occ["kind"] == "name" or wid.endswith("_abbr")
+    a, e, lemma = lookup(occ["hw"], atlas, ecdict, allow_lemma=(wid != "used")) if not skip_dict else (None, None, "")
+    if a and occ["kind"] == "abbr" and occ["hw"].isupper() and a.get("w", "").islower() and "." not in occ["hw"]:
+        a = None
     if not a and occ["kind"] == "word":
         a = atlas_spelling(occ["hw"], atlas)
-    base = atlas_base_form(e, atlas) if e and not a and occ["kind"] == "word" else None
+    base = atlas_base_form(e, atlas) if e and not a and occ["kind"] == "word" and wid != "used" else None
     entry = {"id": wid, "w": occ["hw"], "kind": occ["kind"]}
     g = (forged or {}).get(wid)
     if g and not a and not base:
@@ -189,11 +240,12 @@ def build_entry(wid, occ, atlas, ecdict, forged=None):
         entry["us"] = "/ˌjuː ˈes/"
     elif not entry.get("uk") and occ.get("ipa"):
         raw_ipa = occ["ipa"].strip()
-        # 多词专名在个别教材中仅注其中一个词的局部音标（如 River Thames /teɪmz/、Pacific Ocean /ˈəʊʃn/），
-        # 保留于本册 BookWord.ipa，但不污染全局共享词典 dictUk 以免影响其他教材
-        is_partial_phrase_ipa = len(occ["hw"].split()) >= 2 and raw_ipa.count("/") <= 2 and " " not in raw_ipa
-        if not is_partial_phrase_ipa:
+        # 多词短语/专名若仅注了其中单个词的局部音标（如 come on /kʌm/、River Thames /teɪmz/），不写入全局共享词典 dictUk
+        if not _is_partial_phrase_ipa(occ["hw"], raw_ipa):
             entry["uk"] = raw_ipa
+    for ipa_key in ("uk", "us"):
+        if entry.get(ipa_key) and _is_partial_phrase_ipa(occ["hw"], entry[ipa_key]):
+            entry[ipa_key] = ""
     if not entry["senses"]:
         entry["senses"] = occ["senses"]
     if wid in _INFLECTED_SENSES and entry.get("senses"):

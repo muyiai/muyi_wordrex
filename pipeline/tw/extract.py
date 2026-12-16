@@ -670,7 +670,12 @@ def parse_entry(lines, hw_colors=None, allow_italic_titles=False):
                     text,
                 )
             # 正文字体里的「空格/右括号 + 斜杠」开始音标（如 fertiliser (NAmE-izer)/.../；斜杠后紧跟空格是并列短语 in good / bad shape，不是音标）
+            # 扫描版无空格贴连 (r)/ 音标（如 summer/sAma(r)/n.夏天；夏季）回溯到前方的开斜杠，避免把 (r)/ 当成音标起点并吞掉中文释义
             slash = re.search(r"(?:^|[\s)])/(?!\s)", text)
+            if s.get("font") == "OCR" and slash and text[slash.start()] == ")":
+                m_ocr_ipa = re.search(r"(?<=[A-Za-z'’])/[^/\u4e00-\u9fff]{1,35}/", text[: slash.end()])
+                if m_ocr_ipa:
+                    slash = m_ocr_ipa
             cjk = HW_END_RE.search(text)
             if slash and (not cjk or slash.start() < cjk.start()):
                 cut = slash.start() + (1 if text[slash.start()] == ")" else 0)
@@ -936,8 +941,11 @@ def open_paren(entry_lines):
 
 def _is_closed_paren_cont(entry_lines, spans):
     """前一条目存在未闭合括号（如 metre 米（美式英语： / child 孩子（复数形式为 / smell （smelt, smelled, / forecast (also / USA (= United States of），
-    而当前行无音标、无独立页码且闭合该括号（如 meter）、children）、smelled）发出……、forecasted, forecasted)、well的比较级形式）、America）），应归为前条续行而非新词。"""
+    而当前行无音标、无独立页码且闭合该括号（如 meter）、children）、smelled）发出……、forecasted, forecasted)、well的比较级形式）、America）），应归为前条续行而非新词。
+    仅用于文字层 PDF；扫描 OCR 行常见未闭合页码圆圈（⑥ 或误识 》，绝不能跨条吞并下一独立词条（如 grow/flower/well-rounded）。"""
     if not entry_lines:
+        return False
+    if any(s.get("font") == "OCR" for s in spans) or any(s.get("font") == "OCR" for s in entry_lines[-1]):
         return False
     prev_full = " ".join(line_text(l) for l in entry_lines)
     unclosed_cjk = prev_full.count("（") > prev_full.count("）")
@@ -1166,6 +1174,7 @@ def extract_lines(doc, lines_of):
             if not has_right_col and at_margin >= len(sample_starts) * 0.55 and indented >= 4:
                 indent_limit = margin + 8
     section = 0
+    in_proper_nouns = False
 
     def flush():
         if entry_lines and current is not None:
@@ -1173,6 +1182,8 @@ def extract_lines(doc, lines_of):
             if not entry["hw"]:
                 warnings.append(f"{current['name']}: 空词头 {line_text(entry_lines[0])!r}")
             else:
+                if in_proper_nouns:
+                    entry["properSection"] = True
                 current["entries"].append(entry)
         entry_lines.clear()
 
@@ -1212,6 +1223,10 @@ def extract_lines(doc, lines_of):
             continue
         if current and current["name"] == "Proper names" and text == "Others":
             continue  # 外研初中九下 Proper names 内的「Others」小类标题，非词条
+        if units and re.fullmatch(r"Proper\s+nouns?", text, re.I):
+            flush()
+            in_proper_nouns = True
+            continue
         if SKIP_RE.match(text):
             if NOTE_START_RE.match(text) and not text.endswith(("。", "）", ")")):
                 note_bottom = (i, spans[0]["bbox"][3])

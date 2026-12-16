@@ -3,7 +3,7 @@ import { createAudioPlayer } from '../../lib/audio'
 import { loadProgress } from '../../lib/progress-store'
 import { source } from '../../lib/source'
 import {
-  collocations, examplesFor, ImageSlot, isCurrentImageError, lexicalEntryFor, mediaUrl, phonetics, tagNames, textbookMeaning, wordImageUrl,
+  collocations, displayHeadword, examplesFor, ImageSlot, isCurrentImageError, lexicalEntryFor, mediaUrl, phonetics, tagNames, textbookMeaning, wordImageUrl,
 } from '../../lib/text'
 import { Example, Sense } from '../../lib/types'
 import { hasBookmark, STATUS_LABELS, wordStatus, WordStatus } from '../../lib/vocab'
@@ -95,12 +95,13 @@ Page({
       const { uk, us } = phonetics(word, entry)
       const image = wordImageUrl(MEDIA_BASE, word)
       const imageToken = this.data.imageToken + 1
-      wx.setNavigationBarTitle({ title: word.hw })
+      const hw = displayHeadword(word.hw)
+      wx.setNavigationBarTitle({ title: hw })
       this.setData({
         state: 'ready',
         count: unit.words.length,
         wordId: word.id,
-        hw: word.hw,
+        hw,
         uk,
         us,
         ukAudio: mediaUrl(MEDIA_BASE, 'uk', entry, word),
@@ -139,8 +140,8 @@ Page({
 
   toggleBookmark() {
     if (!this.data.wordId) return
-    const { saved } = toggleSavedWord(this.data.wordId)
-    this.setData({ saved })
+    const res = toggleSavedWord(this.data.wordId)
+    if (res.ok) this.setData({ saved: res.saved })
   },
 
   play(e: WechatMiniprogram.TouchEvent) {

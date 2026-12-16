@@ -18,10 +18,10 @@ ps-hj-5b	insert_after	Unit 1	let	sock		短袜	核沪教小学五下(paper-pshj):
 ps-hj-5b	insert_after	Unit 8	put_..._on	keep quiet		保持安静	核沪教小学五下(paper-pshj): Unit 8 keep quiet 保持安静（原书总表有录）
 jh-bsd-7a	insert_after	Get Ready C	lot	a lot		很，非常；许多	核北师初中七上(paper-jb): Get Ready C a lot 很，非常
 jh-bsd-7a	insert_after	Get Ready D	half	zoo	n.	动物园	核北师初中七上(paper-jb): Get Ready D zoo 动物园
-jh-bsd-8a	insert_after	Unit 3	athlete	horse-rider	n.	骑马者	核北师初中八上(paper-jb): Unit 3 horse-rider 骑马者（原书总表有录）
+jh-bsd-8a	insert_after	Unit 3	athlete	horse-rider		骑马者	核北师初中八上 p138(audit-pos26): Unit 3 horse-rider 骑马者（单元与总表均无词性标注）
 jh-bsd-8a	insert_after	Unit 3	gold	weightlifter	n.	举重运动员	核北师初中八上(paper-jb): Unit 3 weightlifter 举重运动员
 jh-bsd-8a	insert_after	Unit 4	vitamin	stair	n.	楼梯	核北师初中八上(paper-jb): Unit 4 stair 楼梯（原书总表有录）
-jh-bsd-8a	insert_after	Unit 4	lunchtime	ping-pong	n.	乒乓球	核北师初中八上(paper-jb): Unit 4 ping-pong 乒乓球（原书总表有录）
+jh-bsd-8a	insert_after	Unit 4	lunchtime	ping-pong		乒乓球	核北师初中八上 p139(audit-pos26): Unit 4 ping-pong 乒乓球（单元与总表均无词性标注）
 jh-bsd-9	insert_after	Unit 6	co-founder	*Inc.	abbr.	股份有限（公司）	核北师初中九全p.197(paper-jb/required-checked): Unit 6 *Inc. 股份有限（公司）（带 * 拓展词）
 jh-bsd-9	move_unit	Places and Names	oscar	Antarctic	n.	南极洲	核北师初中九全(paper-jb): Places and Names Antarctic 南极洲（从 Unit 6 归位）
 jh-bsd-9	move_unit	Places and Names	antarctic	Atlantic Ocean		大西洋	核北师初中九全(paper-jb): Places and Names Atlantic Ocean 大西洋（从其他词汇归位）
@@ -75,3 +75,6 @@ ps-jj-4b	insert_after	Unit 4		great		好极的；美妙的	核冀教小学四下
 ps-jj-6b	move_unit	Unit 4		surprise			核冀教小学六下p.82: Vocabulary surprise (19) 归入 Unit 4
 jh-wy-8a	move_unit	Module 9	grow	huge			核外研初中八上p.147: Module 9 huge 归位紧接 grow 后
 jh-pep-7b	move_unit	Unit 12	language	fly			核人教初中七下p.139: Unit 12 fly（飞）归位在 language 后、kite 前
+sh-bsd-x4	move_unit	Unit 12	specifically	accurate			核北师高中选必四p.120: Unit 12 右下原书顺序 specifically -> accurate -> electric
+sh-bsd-x1	move_unit	Unit 2	rejection	fashion			核北师高中选必一p.116: Unit 2 右栏原书顺序 fashion -> designer -> bitterly -> promotion -> bridal
+sh-bsd-x1	move_unit	Unit 2	bitterly	promotion			核北师高中选必一p.116: Unit 2 右栏原书顺序 fashion -> designer -> bitterly -> promotion -> bridal

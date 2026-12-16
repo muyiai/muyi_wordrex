@@ -40,8 +40,22 @@ export function lexicalEntryFor(word: BookWord, entry?: Entry): Entry | undefine
   if (word.kind === 'name' && entry.kind !== 'name') return undefined
   const hw = word.hw.trim()
   const ew = (entry.w || '').trim()
-  if (word.kind === 'abbr' && /^[A-Z]{2,}$/.test(hw) && ew && ew !== hw) return undefined
+  if (word.kind === 'abbr' && /^[A-Z]{2,}$/.test(hw)) {
+    if (ew && ew !== hw) return undefined
+    if (word.id.endsWith('_abbr') && entry.src === 'atlas') return undefined
+  }
   if (word.kind === 'abbr' && hw === 'No.' && ew.toLowerCase() === 'no') return undefined
+  // 上午/午前 am 与 下午/午后 pm：教材按时间缩写教，隔离共享的动词 am（是）或 ECDICT 无关义（出纳员）
+  const tbZh = textbookMeaning(word)
+  if (word.id === 'am' && ((word.ipa && /eɪ\s*ˈ?em/i.test(word.ipa)) || (/[上午午前]/.test(tbZh) && /上午|午前/.test(tbZh)))) {
+    return undefined
+  }
+  if (word.id === 'pm' && /下午|午后/.test(tbZh)) {
+    return undefined
+  }
+  if (word.id === 'used' && entry.lemma === 'use') {
+    return undefined
+  }
   if (word.kind === 'proper' && !word.req && ew && ew === ew.toLowerCase() && hw !== hw.toLowerCase()) {
     return undefined
   }
@@ -190,8 +204,9 @@ function endsWeakAte(core: string): boolean {
   return core.endsWith('ət') || (core.endsWith('ɪt') && !core.endsWith('eɪt'))
 }
 
-/** 仅当课本音标与词典英音存在明确同形异音冲突（重音落点位移、-s/-z、-eɪt/-ət 或上午义 am /ˌeɪˈem/ vs /æm/）时优先展示课本音标。 */
-function conflictsWithTextbookIpa(textbookIpa: string, dictUk: string): boolean {
+/** 仅当课本音标与词典英音存在明确同形异音冲突（重音落点位移、-s/-z、-eɪt/-ət 或上午义 am /ˌeɪˈem/ vs /æm/）时优先展示课本音标。
+ * 若课本首义为动词（如 sh-pep-x1 U5 estimate vt.）但原书仅印了弱读名词音标 /ˈestɪmət/，而词典本身就是正确动词音标 /ˈestɪmeɪt/，则不判作冲突，保留动词读音展示。 */
+function conflictsWithTextbookIpa(textbookIpa: string, dictUk: string, firstPos = ''): boolean {
   const tb = firstIpa(textbookIpa)
   const du = firstIpa(dictUk)
   if (!tb || !du) return false
@@ -217,8 +232,13 @@ function conflictsWithTextbookIpa(textbookIpa: string, dictUk: string): boolean 
     return true
   }
 
-  // 3) -ate 动名/形异读（如 graduate v. /ˈɡrædʒueɪt/ vs n. /ˈɡrædʒuət/；排除 -eɪt 本身含 ɪt 后缀的误判）
-  if ((tbCore.endsWith('eɪt') && endsWeakAte(duCore)) || (endsWeakAte(tbCore) && duCore.endsWith('eɪt'))) {
+  // 3) -ate 动名/形异读（如 graduate v. /ˈɡrædʒueɪt/ vs n. /ˈɡrædʒuət/；排除 -eɪt 本身含 ɪt 后缀的误判；
+  //    当课本首义明确为动词且词典已是动词 -eɪt 时，如 sh-pep-x1 estimate vt. 纸面仅印 /ˈestɪmət/，仍优先展示动词音标）
+  if (tbCore.endsWith('eɪt') && endsWeakAte(duCore)) {
+    return true
+  }
+  if (endsWeakAte(tbCore) && duCore.endsWith('eɪt')) {
+    if (/^v[ti]?\./i.test(firstPos.trim())) return false
     return true
   }
 
@@ -257,18 +277,81 @@ function conflictsWithTextbookIpa(textbookIpa: string, dictUk: string): boolean 
   return false
 }
 
-/** 音标：词光（带重音、英美两种）优先，其次课本；若课本标注明确异读（如 excuse v. / graduate v. / buffet v. / IT / MR / No.）或并列双词形（am/is、have/has），按教材语境修正。 */
+/** 展示用词头：仅在显示层清理原书跨行粘到尾部的中文省略号（如 jh-pep-7a How old ...?……），不改原始字段与指纹。 */
+export function displayHeadword(hw: string): string {
+  return hw.replace(/……+$/, '').trim()
+}
+
+const PHRASE_FUNC_WORDS = new Set([
+  'a', 'an', 'the', 'of', 'in', 'on', 'at', 'to', 'for', 'or', 'and', 'da', 'de', 'van', 'von',
+])
+
+/** 判断音标是否仅为多词短语/专名中某一个（或部分）单词的局部音标（如 come on /kʌm/、of course /kɔː(r)s/、
+ * air conditioner /kənˈdɪʃənə(r)/、Pacific Ocean /ˈəʊʃn/、John Adams /ˈædəms/、Big Ben /ben/、
+ * National Stadium /ˈsteɪdiəm/、Caribbean Sea /ˌkærəˈbiːən/、Great Barrier Reef /ˈbæriə//riːf/）。
+ * 完整短语音标（如 post office /ˈpəʊst ˌɒfɪs/、have/has /hæv; hæz/、am/is /æm; ɪz/、
+ * fairy tale /feəri/,/feri//teɪl/、Walt Disney /wɔːlt//dɪzni/、Cape Town /ˈkeɪptaʊn/）照常保留。 */
+export function isPartialPhraseIpa(hw: string, ipa: string): boolean {
+  const stripped = hw
+    .replace(/\([^)]*\)|（[^）]*）/g, ' ')
+    .replace(/\s*=\s*.*$/, '')
+    .replace(/\.{2,}|…+/g, ' ')
+    .trim()
+  const tokens = stripped.split(/\s+/).filter((t) => /[A-Za-z]/.test(t))
+  if (tokens.length < 2) return false
+  const trimmed = ipa.trim()
+  if (!trimmed) return false
+  const content = tokens.filter((t) => !PHRASE_FUNC_WORDS.has(t.replace(/[^A-Za-z]/g, '').toLowerCase()))
+  const effTokens = content.length >= 2 ? content : tokens
+
+  // 多段斜杠音标（如 /wɔːlt//dɪzni/、/feəri/,/feri//teɪl/ 或 /ˈwɒdzwɜːθ/ /ˈlɒŋˌfeləʊ/）：
+  // 先按双斜杠或带空格斜杠分段，避免把单段内的逗号读音变体拆断
+  if (trimmed.includes('//') || /\/\s+\//.test(trimmed)) {
+    const segs = trimmed.split(/\/\/|\/\s+\//).map((s) => s.split(/[;,]/)[0].replace(/^\/|\/$/g, '').trim()).filter(Boolean)
+    if (segs.length >= effTokens.length) return false
+    const totalContent = effTokens.reduce((sum, t) => sum + t.replace(/[^A-Za-z]/g, '').length, 0)
+    const phonemes = segs.join('').replace(/\(r\)/gi, '').replace(/[/ˈˌː:.'\-\s]/g, '')
+    return phonemes.length < Math.ceil(totalContent * 0.65)
+  }
+
+  const primary = trimmed.split(/[;,]/)[0].trim()
+  if (!primary) return false
+  const inner = primary.replace(/^\/|\/$/g, '').trim()
+  if (/\s/.test(inner)) return false
+
+  // 无空格单段音标：仅当音素总长覆盖整条短语/复合专名时保留，不再因单个多音节词自带 ˈ+ˌ 就放行
+  const totalLetters = effTokens.reduce((sum, t) => sum + t.replace(/[^A-Za-z]/g, '').length, 0)
+  const maxTokenLetters = Math.max(...effTokens.map((t) => t.replace(/[^A-Za-z]/g, '').length))
+  const phonemes = inner.replace(/\(r\)/gi, '').replace(/[ˈˌː:.'-]/g, '')
+  if (
+    (inner.match(/ˈ/g) || []).length >= 2
+    && effTokens.length === 2
+    && phonemes.length >= Math.ceil(totalLetters * 0.70)
+  ) {
+    return false
+  }
+  if (phonemes.length >= Math.max(maxTokenLetters + 3, Math.ceil(totalLetters * 0.72))) {
+    return false
+  }
+  return true
+}
+
+/** 音标：词光（带重音、英美两种）优先，其次课本；若课本标注明确异读（如 excuse v. / graduate v. / buffet v. / IT / MR / No. / 上午 am）或并列双词形（am/is、have/has），按教材语境修正；多词短语若仅有局部单词音标则不当作整条短语全音标展示。 */
 export function phonetics(word: BookWord, entry?: Entry): { uk: string; us: string } {
-  if (word.ipa && word.hw.includes('/') && word.ipa.includes(';')) {
-    return { uk: word.ipa, us: '' }
+  const safeIpa = (ipa?: string): string => (ipa && !isPartialPhraseIpa(word.hw, ipa) ? ipa : '')
+  const wordIpa = safeIpa(word.ipa)
+  const entryUk = safeIpa(entry?.uk)
+  const entryUs = safeIpa(entry?.us)
+  if (wordIpa && word.hw.includes('/') && wordIpa.includes(';')) {
+    return { uk: wordIpa, us: '' }
   }
-  if (word.ipa && word.kind === 'abbr' && !lexicalEntryFor(word, entry)) {
-    return { uk: word.ipa, us: '' }
+  if (wordIpa && word.kind === 'abbr' && !lexicalEntryFor(word, entry)) {
+    return { uk: wordIpa, us: '' }
   }
-  if (word.ipa && entry?.uk && conflictsWithTextbookIpa(word.ipa, entry.uk)) {
-    return { uk: word.ipa, us: '' }
+  if (wordIpa && entryUk && conflictsWithTextbookIpa(wordIpa, entryUk, word.senses[0]?.pos || '')) {
+    return { uk: wordIpa, us: '' }
   }
-  return { uk: entry?.uk || word.ipa || '', us: entry?.us || '' }
+  return { uk: entryUk || wordIpa || '', us: entryUk ? entryUs : '' }
 }
 
 export type MediaKind = 'img' | 'thumb' | 'uk' | 'us' | 'ex'

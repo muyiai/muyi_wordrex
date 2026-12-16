@@ -1406,3 +1406,12 @@ sh-bsd-x3	Unit 8	flutter		flutter	vi. & vt. （在空中）飘扬，飘动；振
 jh-wy-8a	Module 12	What's wrong with...?	……怎么了？	What's wrong with...?	怎么了？	核外研八上 p149: 重抽后保持已冻结图义指纹(058cc9338cdca8ed)与中文释义不变
 jh-wy-8b	Module 2	dreamed; dreamt dreamt		__DROP__		核外研八下 p119: dream 过去式/过去分词折行合并残串，非独立词条
 jh-wy-9a	Module 4	burn		burn	（使）烧焦；（使）烤糊	核外研九上 p151: 补回 burnt 折行去除后 burn 的完整中文释义（保留 pos=v 与冻结指纹）
+sh-hj-b3	Unit 4	the Great Depression		the Great Depression	大萧条（指1929—约1933年发生于美国和其他国家的经济衰退）	核沪教必修三 p090: 原书 Proper nouns 附表大写 the Great Depression，清除“发 生”断行
+sh-bsd-x4	Unit 12	phd		PhD		核北师选必四 p120: 原文大写 PhD，保留原 ID(phd)、P H D 发音与原图
+jh-bsd-9	Unit 8	dna		DNA		核北师九全 p198: 原文大写 DNA，保留原 ID(dna)、D N A 发音与原图
+ps-yl-5a	Unit 6	… years old……		… years old	……岁	核译林五上 p096: 蓝字词头为“… years old”，黑字释义“……岁”的省略号不再粘入英文词头末尾
+sh-hj-x2	Unit 1	Daily territorial Enterprise		Daily Territorial Enterprise		核沪教选必二 p089: Proper nouns 原印大小写 Daily Territorial Enterprise
+sh-hj-x2	Unit 1	virginia		Virginia		核沪教选必二 p089: Proper nouns 原印大小写 Virginia
+sh-hj-x2	Unit 1	Walworth High school		Walworth High School		核沪教选必二 p089: Proper nouns 原印大小写 Walworth High School
+sh-hj-x3	Unit 1	hawaii		Hawaii		核沪教选必三 p101: Proper nouns 原印大小写 Hawaii
+sh-hj-x3	Unit 4	twelfth Night		Twelfth Night		核沪教选必三 p101: Proper nouns 原印大小写 Twelfth Night
