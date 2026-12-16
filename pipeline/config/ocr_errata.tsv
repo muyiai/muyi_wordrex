@@ -1,0 +1,77 @@
+book	action	unit	target	hw	pos	zh	note
+ps-bsd-3a	split_unit	Unit 2	pass	Unit 3			核北师小学三上p.80(wordpages/ps-bsd-3a/p080.jpg): horse(p.17) 与 *pass(p.26) 之间原书为 Unit 3 彩色标题
+ps-bsd-3a	move_unit	Unit 1	my	I		我	核北师小学三上(paper-psbsd): Unit 1 I 我（从其他词汇归位）
+ps-bsd-3b	insert_after	Unit 11	read	run		跑	核北师小学三下(paper-psbsd): Unit 11 run 跑（原书总表有录）
+ps-bsd-3b	insert_after	Unit 11	run	walk		走	核北师小学三下(paper-psbsd): Unit 11 walk 走（原书总表有录）
+ps-bsd-4b	move_unit	Unit 11	arm	leg		腿	核北师小学四下(paper-psbsd): Unit 11 leg 腿（归位至 arm 后）
+ps-bsd-4b	move_unit	Unit 11	leg	hair		头发	核北师小学四下(paper-psbsd): Unit 11 hair 头发（归位至 leg 后）
+ps-wy-4a	insert_after	Module 4	want	some		一些	核外研小学四上(paper-psbsd): Module 4 some 一些（原书总表有录）
+ps-hj-3a	move_unit	Unit 2	mrs	thank		谢谢	核沪教小学三上(paper-pshj): Unit 2 thank 谢谢（从其他词汇归位）
+ps-hj-3a	insert_after	Unit 10	nine	one		一	核沪教小学三上(paper-pshj): Unit 10 one 一
+ps-hj-3a	insert_after	Unit 10	six	ten		十	核沪教小学三上(paper-pshj): Unit 10 ten 十
+ps-hj-3a	insert_after	Unit 10	three	two		二	核沪教小学三上(paper-pshj): Unit 10 two 二
+ps-hj-3b	move_unit	Unit 5	kite	lovely		可爱的	核沪教小学三下(paper-pshj): Unit 5 lovely 可爱的（从其他词汇归位）
+ps-hj-3b	move_unit	Unit 10	foot	hand		手	核沪教小学三下(paper-pshj): Unit 10 hand 手（从其他词汇归位）
+ps-hj-4a	insert_after	Unit 12	sun	wind		风	核沪教小学四上(paper-pshj): Unit 12 wind 风（原书总表有录）
+ps-hj-4b	insert_after	Unit 11	song	zoo		动物园	核沪教小学四下(paper-pshj): Unit 11 zoo 动物园
+ps-hj-5b	insert_after	Unit 1	let	sock		短袜	核沪教小学五下(paper-pshj): Unit 1 sock 短袜（原书总表有录）
+ps-hj-5b	insert_after	Unit 8	put_..._on	keep quiet		保持安静	核沪教小学五下(paper-pshj): Unit 8 keep quiet 保持安静（原书总表有录）
+jh-bsd-7a	insert_after	Get Ready C	lot	a lot		很，非常；许多	核北师初中七上(paper-jb): Get Ready C a lot 很，非常
+jh-bsd-7a	insert_after	Get Ready D	half	zoo	n.	动物园	核北师初中七上(paper-jb): Get Ready D zoo 动物园
+jh-bsd-8a	insert_after	Unit 3	athlete	horse-rider	n.	骑马者	核北师初中八上(paper-jb): Unit 3 horse-rider 骑马者（原书总表有录）
+jh-bsd-8a	insert_after	Unit 3	gold	weightlifter	n.	举重运动员	核北师初中八上(paper-jb): Unit 3 weightlifter 举重运动员
+jh-bsd-8a	insert_after	Unit 4	vitamin	stair	n.	楼梯	核北师初中八上(paper-jb): Unit 4 stair 楼梯（原书总表有录）
+jh-bsd-8a	insert_after	Unit 4	lunchtime	ping-pong	n.	乒乓球	核北师初中八上(paper-jb): Unit 4 ping-pong 乒乓球（原书总表有录）
+jh-bsd-9	insert_after	Unit 6	co-founder	*Inc.	abbr.	股份有限（公司）	核北师初中九全p.197(paper-jb/required-checked): Unit 6 *Inc. 股份有限（公司）（带 * 拓展词）
+jh-bsd-9	move_unit	Places and Names	oscar	Antarctic	n.	南极洲	核北师初中九全(paper-jb): Places and Names Antarctic 南极洲（从 Unit 6 归位）
+jh-bsd-9	move_unit	Places and Names	antarctic	Atlantic Ocean		大西洋	核北师初中九全(paper-jb): Places and Names Atlantic Ocean 大西洋（从其他词汇归位）
+jh-bsd-9	move_unit	Places and Names	atlantic_ocean	Europe	n.	欧洲	核北师初中九全(paper-jb): Places and Names Europe 欧洲（从其他词汇归位）
+jh-bsd-9	move_unit	Places and Names	europe	Indian Ocean		印度洋	核北师初中九全(paper-jb): Places and Names Indian Ocean 印度洋（从其他词汇归位）
+jh-pep-7b	insert_after	Unit 1	lisa	Jill		吉尔（女名）	核人教初中七下p.130(wordpages/jh-pep-7b/p130.jpg): Unit 1 Jill 吉尔（女名）
+jh-pep-7b	insert_after	Unit 5	panda	zoo	n.	动物园	核人教初中七下(paper-jp): Unit 5 zoo 动物园
+jh-pep-7b	insert_after	Unit 7	sit	juice	n.	果汁；饮料	核人教初中七下(paper-jp): Unit 7 juice 果汁；饮料（原书总表有录）
+jh-pep-7b	insert_after	Unit 8	office	post office		邮局	核人教初中七下(paper-jp): Unit 8 post office 邮局
+jh-pep-7b	insert_after	Unit 8	left	turn right/left		向右/左转	核人教初中七下(paper-jp): Unit 8 turn right/left 向右/左转（原书总表有录）
+jh-pep-7b	insert_after	Unit 11	quite	quite a lot (of...)		许多	核人教初中七下(paper-jp): Unit 11 quite a lot (of...) 许多
+jh-pep-7b	insert_after	Unit 11	flower	worry	v. & n.	担心；担忧	核人教初中七下(paper-jp): Unit 11 worry 担心；担忧（原书总表有录）
+jh-pep-7b	insert_after	Unit 12	kite	fly a kite		放风筝	核人教初中七下(paper-jp): Unit 12 fly a kite 放风筝
+jh-pep-8b	insert_after	Unit 2	lonely	care for		照顾；非常喜欢	核人教初中八下(paper-jp): Unit 2 care for 照顾；非常喜欢（原书总表有录）
+jh-pep-8b	insert_after	Unit 2	strong	feeling	n.	感觉；感触	核人教初中八下(paper-jp): Unit 2 feeling 感觉；感触（原书总表有录）
+jh-pep-8b	insert_after	Unit 2	midnight	alone	adv.	独自；单独	核人教初中八下(paper-jp): Unit 2 alone 独自；单独（原书总表有录）
+jh-pep-8b	merge_next	Unit 5	martin_luther	Martin Luther King		马丁·路德·金	核人教初中八下(paper-jp): Unit 5 合并折行专名 Martin Luther King
+jh-pep-8b	insert_after	Unit 6	little_red_riding_hood	Hansel and Gretel		《韩塞尔与葛雷特》（《糖果屋》）	核人教初中八下(paper-jp): Unit 6 Hansel and Gretel
+jh-pep-8b	insert_after	Unit 7	the_caspian_sea	the Sahara		撒哈拉沙漠	核人教初中八下(paper-jp): Unit 7 the Sahara 撒哈拉沙漠
+jh-pep-8b	merge_next	Unit 7	the_amazon	the Amazon River		亚马逊河	核人教初中八下(paper-jp): Unit 7 合并折行专名 the Amazon River
+jh-pep-8b	merge_next	Unit 8	country_music_hall_of_fame	Country Music Hall of Fame and Museum		乡村音乐名人堂与博物馆	核人教初中八下(paper-jp): Unit 8 合并折行专名
+jh-pep-8b	insert_after	Unit 9	german	theme	n.	主题	核人教初中八下(paper-jp): Unit 9 theme 主题（原书总表有录）
+jh-pep-8b	insert_after	Unit 9	province	thousand	num.	一千	核人教初中八下(paper-jp): Unit 9 thousand 一千（原书总表有录）
+jh-pep-8b	merge_next	Unit 9	international	International Museum of Toilets		国际厕所博物馆	核人教初中八下(paper-jp): Unit 9 合并折行专名
+jh-pep-8b	insert_after	Unit 10	check_out	board	n.	板；木板	核人教初中八下(paper-jp): Unit 10 board 板；木板（原书总表有录）
+sh-bsd-b1	move_unit	Unit 1	teen	laptop	n.	笔记本电脑，便携式电脑	核北师高中必修一(paper-sb): Unit 1 laptop 归位至 teen 后
+sh-bsd-b1	move_unit	Unit 1	tension	organise	vt.	组织，筹划	核北师高中必修一(paper-sb): Unit 1 organise 从其他词汇归位
+sh-bsd-b1	move_unit	Unit 1	function	seek	v.	寻求；请求	核北师高中必修一(paper-sb): Unit 1 seek 归位至 function 后
+sh-bsd-b1	move_unit	Unit 1	certificate	inspire	v.	鼓励，激励	核北师高中必修一(paper-sb): Unit 1 inspire 归位至 certificate 后
+sh-bsd-b1	move_unit	Unit 2	particular	in particular		尤其，特别	核北师高中必修一(paper-sb): Unit 2 in particular 归位至 particular 后
+sh-bsd-b1	move_unit	Unit 3	gathering	snack	n.	（正餐以外的）小吃，点心	核北师高中必修一(paper-sb): Unit 3 snack 从其他词汇归位
+sh-bsd-b3	move_unit	Unit 7	mysterious	visual	adj.	视觉的，视力的	核北师高中必修三(paper-sb): Unit 7 visual 从其他词汇归位
+sh-bsd-b3	move_unit	Unit 8	desert	global	adj.	全球的，全世界的	核北师高中必修三(paper-sb): Unit 8 global 归位至 desert 后
+sh-bsd-b3	move_unit	Unit 9	seafood	gap	n.	（大的）差距，差额，差别	核北师高中必修三(paper-sb): Unit 9 gap 从其他词汇归位
+sh-bsd-x1	move_unit	Unit 1	raise	highlight	v.	标出；突出显示	核北师高中选必一(paper-sb): Unit 1 highlight 归位至 raise 后
+sh-bsd-x2	move_unit	Unit 4	clown	deserve	vt.	应得，应受到	核北师高中选必二(paper-sb): Unit 4 deserve 归位至 clown 后
+sh-bsd-x2	move_unit	Unit 4	criticise	log	n.	大木头，原木；（事件的）正式记录	核北师高中选必二(paper-sb): Unit 4 log 归位至 criticise 后
+sh-bsd-x3	insert_after	Unit 7	cv	bachelor's degree		学士学位	核北师高中选必三p.114(paper-sb): Unit 7 bachelor's degree 学士学位
+sh-bsd-x4	move_unit	Unit 12	bonus	gravity	n.	重力，引力	核北师高中选必四(paper-sb): Unit 12 gravity 归位至 bonus 后
+jh-yl-7b	move_unit	Unit 5	per	at least			核译林初中七下p.128: Unit 5 at least 紧随 per 后
+jh-yl-8a	move_unit	Unit 4	whoops	advise			核译林初中八上p.128: Unit 4 advise 紧随 whoops 后
+jh-yl-8a	move_unit	Unit 6	binoculars	clearly			核译林初中八上p.130: Unit 6 clearly 紧随 binoculars 后
+jh-yl-8a	move_unit	Unit 7	a_bit	blow			核译林初中八上p.131: Unit 7 blow 紧随 a bit 后
+ps-jj-3b	move_unit	Unit 1		you			核冀教小学三下p.76: Vocabulary you (3) 归入 Unit 1
+ps-jj-3b	move_unit	Unit 3		would			核冀教小学三下p.76: Vocabulary would (14) 归入 Unit 3
+ps-jj-4a	insert_after	Unit 3		miss		想念；怀念	核冀教小学四上p.73: Vocabulary 动词 miss (18) 归入 Unit 3（与 Unit 1 Miss 区分）
+ps-jj-4b	insert_after	Unit 1		game		游戏	核冀教小学四下p.73(印p.69): Vocabulary game (4) 归入 Unit 1
+ps-jj-4b	insert_after	Unit 1		girl		女孩	核冀教小学四下p.73(印p.69): Vocabulary girl (6) 归入 Unit 1
+ps-jj-4b	insert_after	Unit 3		get		开始；得到；到达	核冀教小学四下p.73(印p.69): Vocabulary get (14) 归入 Unit 3
+ps-jj-4b	insert_after	Unit 4		great		好极的；美妙的	核冀教小学四下p.73(印p.69): Vocabulary great (21) 归入 Unit 4
+ps-jj-6b	move_unit	Unit 4		surprise			核冀教小学六下p.82: Vocabulary surprise (19) 归入 Unit 4
+jh-wy-8a	move_unit	Module 9	grow	huge			核外研初中八上p.147: Module 9 huge 归位紧接 grow 后
+jh-pep-7b	move_unit	Unit 12	language	fly			核人教初中七下p.139: Unit 12 fly（飞）归位在 language 后、kite 前

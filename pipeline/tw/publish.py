@@ -416,6 +416,54 @@ def main(
                         merged_entry = prev
                 merged_dict[wid] = merged_entry
 
+            # 处理同册跨单元异读词（pronunciation.tsv 中 book#Unit Name 规则）：
+            # 仅在对应单元的 BookWord 上写入 unit-level aid/m，不污染同册另一单元的词典读音，且常规包严格隔离本地音。
+            for unit in book.get("units", []):
+                uname = unit.get("name", "")
+                for w in unit.get("words", []):
+                    if not local_preview and is_local_only_audio(w.get("aid") or ""):
+                        w.pop("aid", None)
+                        w.pop("m", None)
+                    urule = pronunciation.rule_for_unit_word(bid, uname, w["id"], w["hw"], rules)
+                    if urule is None:
+                        continue
+                    if local_preview and urule.action in ("exclude_atlas_word", "local_prompt") and urule.local_uk_prompt and urule.local_us_prompt:
+                        uaid = pronunciation.local_aid_for(w["id"], urule.local_uk_prompt, urule.local_us_prompt)
+                        uk_src = audio_source(f"audio/uk/{uaid}.mp3", preserved)
+                        us_src = audio_source(f"audio/us/{uaid}.mp3", preserved)
+                        um = 0
+                        if uk_src is not None:
+                            linked_media[f"audio/uk/{uaid}.mp3"] = uk_src
+                            um |= 2
+                        if us_src is not None:
+                            linked_media[f"audio/us/{uaid}.mp3"] = us_src
+                            um |= 4
+                        if um:
+                            w["aid"] = uaid
+                            w["m"] = um
+                            published_audio_bits[uaid] = published_audio_bits.get(uaid, 0) | um
+                        else:
+                            w.pop("aid", None)
+                            w["m"] = 0
+                    elif urule.action == "atlas_alias" and urule.atlas_aid:
+                        um = 0
+                        for folder, bit in (("audio/uk", 2), ("audio/us", 4)):
+                            rel = f"{folder}/{urule.atlas_aid}.mp3"
+                            src = audio_source(rel, preserved)
+                            if src is not None:
+                                linked_media[rel] = src
+                                um |= bit
+                        if um:
+                            w["aid"] = urule.atlas_aid
+                            w["m"] = um
+                            published_audio_bits[urule.atlas_aid] = published_audio_bits.get(urule.atlas_aid, 0) | um
+                        else:
+                            w.pop("aid", None)
+                            w["m"] = 0
+                    elif urule.action in ("exclude_atlas_word", "skip_audio"):
+                        w.pop("aid", None)
+                        w["m"] = 0
+
             _write_json(staging / "data" / "books" / f"{bid}.json", book)
             _write_json(staging / "data" / "books" / f"{bid}.dict.json", bdict)
             book_reports.append((bid, sum(bool(r["art"]) for r in report), len(report), word_audio_count, len(bdict)))

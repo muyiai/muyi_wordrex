@@ -47,6 +47,8 @@ export interface BookWord {
   ipa?: string // 课本音标
   kind?: 'phrase' | 'abbr' | 'proper' | 'name'
   art?: string // 当前单元中这个词义的 Wordrex 原创插图内容标识
+  aid?: string // 同册跨单元异读词（如 record n./v.、survey n./v.、increase v./n.）的单元级音频覆盖
+  m?: number // 同册跨单元异读覆盖音频位（2 英音、4 美音；0 表示该单元禁播默认词典异读）
 }
 
 export interface Unit {

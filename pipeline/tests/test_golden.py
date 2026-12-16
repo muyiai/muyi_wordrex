@@ -3,6 +3,7 @@ import pytest
 
 from tw.extract import extract_book
 from tw.normalize import entry_id, normalize_book
+from tw.ocr import cjk_cache_path
 from tw.paths import PDF_DIR
 from tw.qa import check_book
 
@@ -17,8 +18,8 @@ GOLDEN = {
     "ps-jj-3a": (4, 164, 164, ("Unit 2", "window", "", "窗户")),
     # 北师大小学：扫描版 OCR；原书印刷页 86-88 分单元 13/17/21/22/19/5=97 条，印刷页 89-92 总表 30/26/27/14=97 条
     "ps-bsd-6a": (6, 97, 97, ("Unit 2", "film", "", "电影")),
-    # 沪教初中：中文字体映射损坏（释义丢弃，zh=None）、KK 音标、通栏标题切分双栏
-    "jh-hj-7b": (8, 215, 215, ("Unit 2", "flag", "/flæɡ/", None)),
+    # 沪教初中：中文字体映射损坏（叠加 OCR 中文释义后补齐）、KK 音标、通栏标题切分双栏，含 7 条全角（be）短语及 p.131 (not) at all 还原（单元 223、总表 221）
+    "jh-hj-7b": (8, 223, 221, ("Unit 2", "flag", "/flæɡ/", None)),
 }
 
 
@@ -41,7 +42,10 @@ def test_golden(book_id):
     [w] = [w for w in u["words"] if w["hw"] == hw]
     assert w["ipa"] == ipa
     if zh is None:
-        assert w.get("zhBad") and not w["senses"]
+        if cjk_cache_path(book_id).exists():
+            assert w["senses"] and w["senses"][0]["zh"]
+        else:
+            assert w.get("zhBad") and not w["senses"]
     else:
         assert w["senses"][0]["zh"] == zh
 
@@ -133,3 +137,256 @@ def test_ps_bsd_6a_ground_truth():
     assert "六学出版不" not in extracted["index"][88]["senses"][0]["zh"]
     assert extracted["index"][95]["senses"] == [{"pos": "", "zh": "昨天"}]
     assert "年轻的；年幼的" in extracted["index"][96]["senses"][0]["zh"]
+
+
+def test_pilot_908_illustration_fingerprints_intact():
+    """原三册（ps-pep-3a / jh-pep-7a / sh-wy-b1）908 条插画释义指纹必须 100% 与 config/illustrations.tsv 精确对齐，杜绝任何隐性漂移。"""
+    import csv
+    from tw.build import book_word
+    from tw.illustrations import sense_id
+    from tw.paths import CONFIG
+
+    pilots = ("ps-pep-3a", "jh-pep-7a", "sh-wy-b1")
+    for bid in pilots:
+        if not (PDF_DIR / f"{bid}.pdf").exists():
+            pytest.skip(f"{bid} 未下载")
+
+    expected = {}
+    with open(CONFIG / "illustrations.tsv", encoding="utf-8") as f:
+        for row in csv.DictReader(f, delimiter="\t"):
+            if row["book"] in pilots:
+                expected[(row["book"], row["unit"], row["id"])] = row["sense"]
+    assert len(expected) == 908
+
+    mismatches = []
+    matched = 0
+    for bid in pilots:
+        extracted = {"id": bid, **extract_book(PDF_DIR / f"{bid}.pdf")}
+        normalized = normalize_book(extracted)
+        for u in normalized["units"]:
+            for w in u["words"]:
+                key = (bid, u["name"], w["id"])
+                if key in expected:
+                    bw = book_word(w, False)
+                    actual_sense = sense_id(bw)
+                    if actual_sense == expected[key]:
+                        matched += 1
+                    else:
+                        mismatches.append((key, expected[key], actual_sense, bw["hw"], bw["senses"]))
+    assert not mismatches, f"原三册插画指纹偏移 {len(mismatches)} 处: {mismatches[:5]}"
+    assert matched == 908
+
+
+def test_non_pilot_gloss_hygiene_and_tags():
+    """回归：已构建的 143 册非原三册不得残留裸尖括号 < / >、未闭合括号、pl. 覆盖正词性，且保留 〈英〉/〈美〉/〈口〉标签与 LCD/译林末词原义。"""
+    import json
+    from tw.normalize import NORMALIZED_DIR
+
+    files = sorted(NORMALIZED_DIR.glob("*.json"))
+    if len(files) < 146:
+        pytest.skip("尚未全量 normalize 146 册")
+
+    pilots = {"ps-pep-3a", "jh-pep-7a", "sh-wy-b1"}
+    stray_angles = []
+    bad_parens_or_pl = []
+    stray_index_headers = []
+    lcd_zh = None
+    yl_tags = {}
+    ps_yl_tails = {}
+
+    for p in files:
+        bid = p.stem
+        if bid in pilots:
+            continue
+        book = json.loads(p.read_text(encoding="utf-8"))
+        for u in book["units"]:
+            for w in u["words"]:
+                pos_list = [s.get("pos", "").strip() for s in w["senses"]]
+                zh_all = "；".join(s.get("zh", "") for s in w["senses"])
+                if "<" in zh_all or ">" in zh_all:
+                    stray_angles.append((bid, u["name"], w["hw"], zh_all))
+                if any(pp in {"pl.", "pl"} for pp in pos_list):
+                    bad_parens_or_pl.append((bid, u["name"], w["hw"], pos_list, zh_all))
+                if (zh_all.count("(") + zh_all.count("（")) != (zh_all.count(")") + zh_all.count("）")):
+                    bad_parens_or_pl.append((bid, u["name"], w["hw"], pos_list, zh_all))
+                if "in alphabetical order" in zh_all.lower() or "(Project)" in zh_all or "NAmEgas" in zh_all or "BrEunderground" in zh_all or "ofObstetrics" in zh_all:
+                    stray_index_headers.append((bid, u["name"], w["hw"], zh_all))
+                if bid == "jh-bsd-8b" and u["name"] == "Unit 1" and w["id"] == "lcd":
+                    lcd_zh = zh_all
+                if bid == "ps-pep-3b" and u["name"] == "Unit 3" and w["id"] == "short":
+                    yl_tags["ps-pep-3b:short"] = zh_all
+                if bid == "jh-bsd-7a" and u["name"] == "Unit 1" and w["hw"] == "same ... as ...":
+                    yl_tags["jh-bsd-7a:same"] = zh_all
+                if bid == "jh-bsd-7a" and u["name"] == "Unit 2" and w["hw"] == "Excuse me.":
+                    yl_tags["jh-bsd-7a:excuse_me"] = zh_all
+                if bid == "sh-pep-b1" and w["id"] in {"petrol", "subway"}:
+                    yl_tags[f"sh-pep-b1:{w['id']}"] = zh_all
+                if bid == "sh-pep-b3" and w["hw"] == "the OB-GYN department":
+                    yl_tags["sh-pep-b3:obgyn"] = zh_all
+                if bid == "jh-yl-8a" and w["id"] in {"biscuit", "eraser", "yummy"}:
+                    yl_tags[w["id"]] = zh_all
+                if bid == "jh-yl-9a" and w["id"] in {"junior_high", "junior_college"}:
+                    yl_tags[w["id"]] = zh_all
+        if bid.startswith("ps-yl-"):
+            last_w = book["units"][-1]["words"][-1]
+            ps_yl_tails[bid] = (last_w["hw"], "；".join(s.get("zh", "") for s in last_w["senses"]))
+
+    assert not stray_angles, f"残留尖括号: {stray_angles[:10]}"
+    assert not bad_parens_or_pl, f"残留未闭合括号或 pl. 词性: {bad_parens_or_pl[:10]}"
+    assert not stray_index_headers, f"残留索引标题或粘连英文标签: {stray_index_headers[:10]}"
+    assert lcd_zh == "液晶显示器", f"jh-bsd-8b LCD 异常: {lcd_zh!r}"
+    assert yl_tags["sh-pep-b1:petrol"] == "（NAmE gas）汽油"
+    assert yl_tags["sh-pep-b1:subway"] == "（BrE underground）地铁"
+    assert "of Obstetrics" in yl_tags["sh-pep-b3:obgyn"]
+
+    # 验证 poslead26 词性粘连清理与等号别名分隔
+    def get_senses(bid, unit_name, hw):
+        bk = json.loads((NORMALIZED_DIR / f"{bid}.json").read_text(encoding="utf-8"))
+        for u in bk["units"]:
+            if u["name"] == unit_name:
+                for w in u["words"]:
+                    if w["hw"] == hw:
+                        return w["senses"]
+        raise AssertionError(f"missing {bid} {unit_name} {hw}")
+
+    assert get_senses("jh-bsd-7a", "Get Ready A", "my")[0] == {"pos": "det.", "zh": "我的"}
+    assert get_senses("jh-bsd-7a", "Get Ready C", "really")[0] == {"pos": "adv.", "zh": "确实，的确"}
+    assert get_senses("jh-bsd-7a", "Get Ready B", "thanks")[0] == {"pos": "excl. & n.", "zh": "谢谢，感谢"}
+    assert get_senses("jh-bsd-8a", "Unit 1", "kick")[0] == {"pos": "n. & v.", "zh": "踢"}
+    assert get_senses("jh-hj-8b", "Unit 1", "spirits")[0] == {"pos": "n. (pl.)", "zh": "情绪； 心境"} or get_senses("jh-hj-8b", "Unit 1", "spirits")[0] == {"pos": "n. (pl.)", "zh": "情绪；心境"}
+    assert get_senses("sh-wy-x3", "UNIT 6", "dozen")[0] == {"pos": "number", "zh": "一打；许多"}
+    assert get_senses("jh-yl-7a", "Unit 7", "CD")[0] == {"pos": "abbr.", "zh": "= compact disc 光盘，激光唱片"}
+    assert get_senses("sh-hj-b3", "Unit 1", "soccer")[0] == {"pos": "n.", "zh": "（= football）足球运动"}
+    assert yl_tags["ps-pep-3b:short"] == "矮的；短的"
+    assert yl_tags["jh-bsd-7a:same"] == "跟……同样……"
+    assert yl_tags["jh-bsd-7a:excuse_me"] == "请原谅。/对不起。"
+    assert yl_tags["biscuit"] == "〈英〉饼干"
+    assert yl_tags["eraser"] == "〈美〉橡皮"
+    assert yl_tags["yummy"] == "〈口〉美味的，可口的"
+    assert yl_tags["junior_high"] == "〈美〉初级中学"
+    assert yl_tags["junior_college"] == "〈美〉两年制专科学校"
+    assert len(ps_yl_tails) == 8 and all(zh for _, zh in ps_yl_tails.values()), f"译林小学末词丢义: {ps_yl_tails}"
+
+
+def test_req_and_core_semantics_across_series():
+    """回归：保留 core（黑体四会）与 req（要求掌握）独立语义；核验外研初中脚注、人教五六年级/九全与扫描册假阴性修复。"""
+    import json
+    from tw.normalize import NORMALIZED_DIR
+
+    if len(list(NORMALIZED_DIR.glob("*.json"))) < 146:
+        pytest.skip("尚未全量 normalize 146 册")
+
+    def load(bid):
+        return json.loads((NORMALIZED_DIR / f"{bid}.json").read_text(encoding="utf-8"))
+
+    def find(book, unit_name, hw):
+        for u in book["units"]:
+            if u["name"] == unit_name:
+                for w in u["words"]:
+                    if w["hw"] == hw:
+                        return w
+        raise AssertionError(f"not found: {book['id']} {unit_name} {hw}")
+
+    # 1) 人教小学五六年级：core 区分黑体/白体（含同词跨单元），req 恢复 ps-pep-5b 总表漏印的 go for a walk / shop
+    b5a, b5b, b6a, b6b = load("ps-pep-5a"), load("ps-pep-5b"), load("ps-pep-6a"), load("ps-pep-6b")
+    assert find(b5a, "Unit 5", "house")["core"] is False and find(b5a, "Unit 6", "house")["core"] is True
+    assert find(b5a, "Unit 5", "above")["core"] is True and find(b5a, "Unit 4", "any")["core"] is False
+    assert find(b5b, "Unit 1", "go for a walk")["core"] is True and find(b5b, "Unit 1", "go for a walk")["req"] is True
+    assert find(b5b, "Unit 1", "shop")["core"] is False and find(b5b, "Unit 1", "shop")["req"] is True
+    assert find(b5b, "Unit 1", "go swimming")["core"] is False and find(b5b, "Unit 2", "go swimming")["core"] is True
+    assert find(b6a, "Unit 5", "coach")["core"] is True and find(b6a, "Unit 2", "Alaska")["core"] is False
+    assert find(b6b, "Unit 1", "younger")["core"] is True and find(b6b, "Unit 1", "dinosaur")["core"] is False
+
+    # 2) 人教九全连字缺字恢复：cotton / lift / litter
+    b9 = load("jh-pep-9")
+    for unit_name, hw in (("Unit 5", "cotton"), ("Unit 7", "lift"), ("Unit 13", "litter")):
+        assert find(b9, unit_name, hw)["req"] is True
+
+    # 3) 外研初中 6 册按印刷脚注「黑体要求掌握（含 * 复习强化）、白体只要求理解、Proper names 不要求」
+    wy7a = load("jh-wy-7a")
+    assert find(wy7a, "Starter Module 1", "good morning")["req"] is True
+    assert find(wy7a, "Starter Module 1", "good afternoon")["req"] is True
+    for day in ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"):
+        w = find(wy7a, "Starter Module 4", day)
+        assert w["core"] is True and w["req"] is True
+    tt = find(wy7a, "Starter Module 4", "table tennis")
+    assert tt["core"] is False and tt["req"] is False
+    for u in wy7a["units"]:
+        if u["name"] == "Proper names":
+            assert all(not w["req"] for w in u["words"])
+    wy9b = load("jh-wy-9b")
+    assert find(wy9b, "Module 6", "cheeseburger")["core"] is False
+    assert find(wy9b, "Module 6", "cheeseburger")["req"] is False
+
+    # 4) 扫描册假阴性恢复：ps-hj-3a thank/mouth、ps-pep1-1b on/plane/car/bear/rice/egg
+    hj3a = load("ps-hj-3a")
+    assert find(hj3a, "Unit 2", "thank")["req"] is True and find(hj3a, "Unit 6", "mouth")["req"] is True
+    pep1_1b = load("ps-pep1-1b")
+    for unit_name, hw in (("Unit 1", "on"), ("Unit 3", "plane"), ("Unit 3", "car"), ("Unit 3", "bear"), ("Unit 4", "rice"), ("Unit 4", "egg"), ("Unit 6", "T-shirt")):
+        assert find(pep1_1b, unit_name, hw)["req"] is True
+    assert find(load("ps-pep1-3a"), "Unit 2", "the matter")["req"] is True
+    assert find(load("ps-pep1-5b"), "Unit 2", "Children's Day")["req"] is True
+
+    # 5) 原三册基线 req 口径保持不变
+    assert sum(1 for u in load("ps-pep-3a")["units"] for w in u["words"] if w["req"]) == 64
+    assert sum(1 for u in load("jh-pep-7a")["units"] for w in u["words"] if w["req"]) == 396
+    assert sum(1 for u in load("sh-wy-b1")["units"] for w in u["words"] if w["req"]) == 357
+
+    # 6) 误作专名/词性错识的 27 处普通词恢复小写、正确词性、kind=word 与应有 req（含 *flutter 保持 req=False）
+    for bid, uname, hw, pos, expected_kind, expected_req in (
+        ("jh-bsd-7a", "Get Ready A", "what", "pron.", "word", True),
+        ("jh-bsd-7a", "Get Ready A", "goodbye", "excl.", "word", True),
+        ("jh-bsd-8a", "Unit 2", "paper", "n.", "word", True),
+        ("jh-bsd-8a", "Unit 5", "put up", "", "phrase", True),
+        ("jh-pep-7b", "Unit 6", "pool", "n.", "word", True),
+        ("jh-pep-8b", "Unit 1", "passenger", "n.", "word", True),
+        ("jh-pep-8b", "Unit 7", "protect", "v.", "word", True),
+        ("jh-pep-8b", "Unit 8", "pop", "n.", "word", True),
+        ("jh-pep-8b", "Unit 10", "part", "v.", "word", True),
+        ("sh-bsd-b1", "Unit 1", "volunteer", "vi. & vt.", "word", True),
+        ("sh-bsd-b2", "Unit 5", "breathe", "vi. & vt.", "word", True),
+        ("sh-bsd-x1", "Unit 1", "chase", "vi. & vt.", "word", True),
+        ("sh-bsd-x2", "Unit 4", "whisper", "vi. & vt.", "word", True),
+        ("sh-bsd-x3", "Unit 8", "league", "n.", "word", True),
+        ("sh-bsd-x3", "Unit 8", "flutter", "vi. & vt.", "word", False),
+        ("sh-hj-x2", "Unit 1", "impress", "v.", "word", True),
+        ("sh-hj-x3", "Unit 2", "joint", "adj.", "word", True),
+    ):
+        w = find(load(bid), uname, hw)
+        assert w["kind"] == expected_kind, f"{bid} {uname} {hw} kind={w['kind']}"
+        assert w["req"] is expected_req, f"{bid} {uname} {hw} req={w['req']}"
+        assert w["senses"][0]["pos"] == pos, f"{bid} {uname} {hw} senses={w['senses']}"
+    assert len(find(load("sh-bsd-b1"), "Unit 1", "volunteer")["senses"]) == 2
+
+    # 7) 北师小初高 20 册按印刷单元词表星号与独立专名附表判定 req（不受扫描总表截断/漏行影响）
+    bsd_expected_req = {
+        "ps-bsd-3a": 62,
+        "ps-bsd-3b": 60,
+        "ps-bsd-4a": 80,
+        "ps-bsd-4b": 81,
+        "ps-bsd-5a": 64,
+        "ps-bsd-5b": 54,
+        "ps-bsd-6a": 62,
+        "ps-bsd-6b": 12,
+        "jh-bsd-7a": 527,
+        "jh-bsd-7b": 439,
+        "jh-bsd-8a": 302,
+        "jh-bsd-8b": 292,
+        "jh-bsd-9": 253,
+        "sh-bsd-b1": 346,
+        "sh-bsd-b2": 286,
+        "sh-bsd-b3": 251,
+        "sh-bsd-x1": 268,
+        "sh-bsd-x2": 309,
+        "sh-bsd-x3": 239,
+        "sh-bsd-x4": 197,
+    }
+    for bid, exp_req in bsd_expected_req.items():
+        bk = load(bid)
+        got = sum(1 for u in bk["units"] for w in u["words"] if w["req"])
+        assert got == exp_req, f"{bid} req={got} != {exp_req}"
+    assert find(load("jh-bsd-8a"), "Unit 4", "stair")["req"] is False
+    assert find(load("jh-bsd-8a"), "Unit 4", "ping-pong")["req"] is False
+    assert find(load("jh-bsd-9"), "Unit 6", "Inc.")["req"] is False
+    assert all(not w["req"] for u in load("jh-bsd-9")["units"] if u["name"] == "Places and Names" for w in u["words"])
+    assert find(load("sh-bsd-x3"), "Unit 7", "bachelor's degree")["req"] is False

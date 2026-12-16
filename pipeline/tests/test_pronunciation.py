@@ -735,3 +735,112 @@ def test_sh_wy_b2_am_rule_never_falls_back_to_verb_am():
     entry = {"id": "am", "w": "am", "kind": "word", "senses": [{"pos": "", "zh": "午前，上午"}], "src": "ecdict"}
     assert pronunciation.resolve_local_prompts("sh-wy-b2", "am", entry, ["am"]) is None
     assert pronunciation.resolve_local_prompts("jh-pep-7a", "am", entry, ["am"]) == ("am", "am")
+
+
+def test_ear_audited_abbreviations_and_unit_heteronyms():
+    """实听纠音回归：缩写尾点保留（U.S.A./C.B.A.）、MR/FIFA/mm/read/close/use 及同册跨单元异读（record/survey/increase）。"""
+    assert pronunciation.auto_say_prompts("USA") == ("U.S.A.", "U.S.A.")
+    assert pronunciation.auto_say_prompts("CBA") == ("C.B.A.", "C.B.A.")
+    assert pronunciation.auto_say_prompts("FIFA") == ("feefa", "feefa")
+    assert pronunciation.auto_say_prompts("MR") == ("M R", "M R")
+    assert pronunciation.auto_say_prompts("Mr.") == ("Mister", "Mister")
+
+    rules = pronunciation.load_rules()
+    # 默认 Word Atlas read 为 /red/：现在式 read 排除词光并用 reed，过去式 ps-pep-6b 直用词光 /red/
+    r_read_pres = pronunciation.rule_for_entry("ps-pep-5a", "read", ["read"], rules)
+    assert r_read_pres is not None and r_read_pres.action == "exclude_atlas_word"
+    assert (r_read_pres.local_uk_prompt, r_read_pres.local_us_prompt) == ("reed", "reed")
+    assert pronunciation.rule_for_entry("ps-pep-6b", "read", ["read"], rules) is None
+
+    # 同册跨单元异读（book#Unit Name）
+    assert pronunciation.rule_for_unit_word("jh-yl-9a", "Unit 4", "record", "record", rules) is None
+    r_rec_v = pronunciation.rule_for_unit_word("jh-yl-9a", "Unit 6", "record", "record", rules)
+    assert r_rec_v is not None and (r_rec_v.local_uk_prompt, r_rec_v.local_us_prompt) == ("record", "record")
+
+    assert pronunciation.rule_for_unit_word("jh-hj-9a", "Unit 5", "survey", "survey", rules) is None
+    r_srv_v = pronunciation.rule_for_unit_word("jh-hj-9a", "Unit 7", "survey", "survey", rules)
+    assert r_srv_v is not None and (r_srv_v.local_uk_prompt, r_srv_v.local_us_prompt) == ("sur-vay", "sur-vay")
+
+    assert pronunciation.rule_for_unit_word("jh-yl-9b", "Unit 4", "increase", "increase", rules) is None
+    r_inc_v = pronunciation.rule_for_unit_word("jh-yl-9b", "Unit 2", "increase", "increase", rules)
+    assert r_inc_v is not None and (r_inc_v.local_uk_prompt, r_inc_v.local_us_prompt) == ("increase", "increase")
+
+    # 第二组实听分义正反例：buffet/advocate/separate/suspect/export/extract/defect/abuse/refuse
+    assert pronunciation.rule_for_entry("sh-pep-x1", "buffet", ["buffet"], rules).local_uk_prompt == "buffit"
+    assert pronunciation.rule_for_entry("sh-yl-x1", "buffet", ["buffet"], rules) is None
+    assert pronunciation.rule_for_entry("sh-pep-x1", "advocate", ["advocate"], rules).local_uk_prompt == "advo-kate"
+    assert pronunciation.rule_for_entry("sh-bsd-b2", "advocate", ["advocate"], rules) is None
+    assert pronunciation.rule_for_entry("jh-pep-9", "separate", ["separate"], rules).local_uk_prompt == "separate"
+    assert pronunciation.rule_for_entry("jh-yl-8b", "separate", ["separate"], rules) is None
+    assert pronunciation.rule_for_entry("jh-yl-9a", "suspect", ["suspect"], rules) is None
+    assert pronunciation.rule_for_entry("sh-pep-x2", "suspect", ["suspect"], rules).local_uk_prompt == "suspect"
+    assert pronunciation.rule_for_entry("sh-hj-b3", "export", ["export"], rules).local_uk_prompt == "ex-port"
+    assert pronunciation.rule_for_entry("sh-pep-x1", "extract", ["extract"], rules).local_uk_prompt == "ex-tract"
+    assert pronunciation.rule_for_entry("sh-wy-x3", "defect", ["defect"], rules).local_uk_prompt == "defect"
+    assert pronunciation.rule_for_entry("sh-pep-x3", "abuse", ["abuse"], rules).local_uk_prompt == "abyooss"
+    assert pronunciation.rule_for_entry("sh-yl-x2", "abuse", ["abuse"], rules) is None
+    assert pronunciation.rule_for_entry("jh-pep-8a", "refuse", ["refuse"], rules) is None
+
+    # 第三组实听纠音：月份缩写、单位缩写与 jh-bsd-7b graduate 名词优先
+    assert pronunciation.auto_say_prompts("Jun.") == ("June", "June")
+    assert pronunciation.auto_say_prompts("Jul.") == ("July", "July")
+    assert pronunciation.rule_for_entry("ps-jj-4b", "jun", ["Jun."], rules).atlas_aid == "june"
+    assert pronunciation.rule_for_entry("ps-jj-4b", "jul", ["Jul."], rules).atlas_aid == "july"
+    assert pronunciation.rule_for_entry("jh-yl-8a", "sec", ["sec"], rules).atlas_aid == "second"
+    assert pronunciation.rule_for_entry("jh-bsd-9", "cm", ["cm"], rules).atlas_aid == "centimetre"
+    r_grad_n = pronunciation.rule_for_entry("jh-bsd-7b", "graduate", ["graduate"], rules)
+    assert r_grad_n is not None and r_grad_n.action == "exclude_atlas_word"
+    assert (r_grad_n.local_uk_prompt, r_grad_n.local_us_prompt) == ("gradjewit", "gradjuut")
+    assert pronunciation.rule_for_entry("sh-wy-b1", "graduate", ["graduate"], rules).local_uk_prompt == "gradjooate"
+
+    # 第四组实听短语纠音（仅本地补读，不动常规包与原三册）：lead/row/tear/close/desert/content/snowman
+    phrase_checks = [
+        ("jh-bsd-8b", "lead_to", "lead to", "leed to"),
+        ("jh-hj-7b", "lead_(sb.)_to", "lead (sb.) to", "leed somebody to"),
+        ("jh-yl-9a", "take_the_lead", "take the lead", "take the leed"),
+        ("sh-hj-x2", "have_a_row_with", "have a row with", "have a rauw with"),
+        ("sh-bsd-x4", "tear-stained", "tear-stained", "tier stained"),
+        ("sh-pep-x1", "wear_and_tear", "wear and tear", "wear and tare"),
+        ("sh-yl-x1", "tear_apart", "tear apart", "tare apart"),
+        ("sh-yl-x4", "tear_down", "tear down", "tare down"),
+        ("jh-wy-8a", "close_down", "close down", "cloze down"),
+        ("jh-bsd-9", "the_gobi_desert", "the Gobi Desert", "the Gobi dezzert"),
+        ("sh-wy-b2", "to_one's_heart's_content", "to one's heart's content", "to one's heart's cun-tent"),
+        ("ps-pep-5b", "snowman", "snowman", "snow man"),
+        ("ps-pep-5b", "make_a_snowman", "make a snowman", "make a snow man"),
+        ("jh-hj-7a", "make_snowmen", "make snowmen", "make snow men"),
+        ("ps-wy1-1b", "miaow", "miaow", "meow"),
+        ("jh-yl-7b", "miaow", "miaow", "meow"),
+    ]
+    for bid, wid, hw, prompt in phrase_checks:
+        r = pronunciation.rule_for_entry(bid, wid, [hw], rules)
+        assert r is not None and r.action == "local_prompt"
+        assert (r.local_uk_prompt, r.local_us_prompt) == (prompt, prompt)
+    # 负例：in the lead / close to / row 保持不受影响
+    assert pronunciation.rule_for_entry("sh-wy-b1", "in_the_lead", ["in the lead"], rules) is None
+    assert pronunciation.rule_for_entry("jh-pep-8a", "close_to", ["close to"], rules) is None
+
+
+def test_auto_say_prompts_sb_sth_and_multi_slash_phrases():
+    """回归：sb.'s / sb./sth. / sb/sth 绝不残留字母 sb/sth，N 路斜线短语全部扩为完整短语。"""
+    cases = {
+        "take sb.'s place": "take somebody's place",
+        "take sb.'s temperature": "take somebody's temperature",
+        "keep sb./sth. away": "keep somebody away||keep something away",
+        "remind sb of sb/sth": "remind somebody of somebody||remind somebody of something",
+        "absorbed in sth/sb": "absorbed in something||absorbed in somebody",
+        "at the mercy of sb/sth": "at the mercy of somebody||at the mercy of something",
+        "weigh on sb/sth": "weigh on somebody||weigh on something",
+        "keep pace with sb/sth": "keep pace with somebody||keep pace with something",
+        "in good / bad shape": "in good shape||in bad shape",
+        "scare sb / sth away": "scare somebody away||scare something away",
+        "set sb / sth apart": "set somebody apart||set something apart",
+        "good/bad-tempered": "good-tempered||bad-tempered",
+        "here is/are ...": "here is||here are",
+        "have breakfast/lunch/dinner": "have breakfast||have lunch||have dinner",
+        "in the morning/afternoon/evening": "in the morning||in the afternoon||in the evening",
+        "by train/bus/ship/bike": "by train||by bus||by ship||by bike",
+    }
+    for hw, expected in cases.items():
+        got = pronunciation.auto_say_prompts(hw)
+        assert got == (expected, expected), f"{hw!r} -> {got!r} != {expected!r}"

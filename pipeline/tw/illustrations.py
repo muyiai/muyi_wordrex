@@ -4,10 +4,12 @@ One reviewed row is one book, unit, word ID and sense signature. A changed
 meaning or a new edition requires an explicit match, never a guess by spelling.
 """
 
+import concurrent.futures as cf
 import csv
 import hashlib
 import io
 import json
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -41,6 +43,7 @@ from .art import (
     voices,
     wildlife,
 )
+from . import art_packs
 from .art.ink import svg
 from .paths import BUILD_DIR, CONFIG, OUT
 
@@ -72,6 +75,7 @@ GROUPS = (
     characters,
 )
 PLAN = CONFIG / "illustrations.tsv"
+ART_CACHE = OUT / "cache" / "art-webp"
 WIDTH = 640
 HEIGHT = 400
 
@@ -85,6 +89,11 @@ def artwork() -> dict[str, str]:
         if overlap:
             raise ValueError(f"重复的画稿名 {sorted(overlap)}")
         drawings.update(scenes)
+    external = art_packs.load_all()
+    overlap = drawings.keys() & external.keys()
+    if overlap:
+        raise ValueError(f"外部画稿与核心画稿重名 {sorted(overlap)}")
+    drawings.update(external)
     return drawings
 
 
@@ -115,10 +124,17 @@ def scene_for(book: str, unit: str, word: dict) -> str | None:
     return None
 
 
-@lru_cache(maxsize=1024)
-def render(scene: str) -> tuple[str, bytes]:
-    """Rasterize local paths and serialize losslessly. No fonts or external URLs."""
-    source = svg(artwork()[scene], WIDTH)
+def _render_source_webp(scene: str, body: str) -> tuple[str, bytes]:
+    """Rasterize one SVG fragment into a deterministic 640x400 lossless WebP, using content-addressed disk cache."""
+    source = svg(body, WIDTH)
+    prefix = "wr1n-" if scene.startswith("name_") else "wr1-"
+    src_hash = hashlib.sha256(f"{WIDTH}x{HEIGHT}\0{prefix}\0{source}".encode("utf-8")).hexdigest()
+    cache_file = ART_CACHE / src_hash[:2] / f"{src_hash}.webp"
+    if cache_file.is_file():
+        data = cache_file.read_bytes()
+        if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+            return prefix + hashlib.sha256(data).hexdigest()[:24], data
+
     png = resvg_py.svg_to_bytes(svg_string=source, skip_system_fonts=True)
     out = io.BytesIO()
     with Image.open(io.BytesIO(png)) as bitmap:
@@ -126,8 +142,47 @@ def render(scene: str) -> tuple[str, bytes]:
             raise ValueError(f"错误的插图尺寸 {scene} {bitmap.size}")
         bitmap.save(out, format="WEBP", lossless=True, method=3)
     data = out.getvalue()
-    prefix = "wr1n-" if scene.startswith("name_") else "wr1-"
+    try:
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        tmp = cache_file.with_name(f".{cache_file.name}.{os.getpid()}.tmp")
+        tmp.write_bytes(data)
+        tmp.replace(cache_file)
+    except OSError:
+        pass
     return prefix + hashlib.sha256(data).hexdigest()[:24], data
+
+
+def _prewarm_worker(item: tuple[str, str]) -> str:
+    scene, body = item
+    return _render_source_webp(scene, body)[0]
+
+
+def prewarm(scenes: list[str] | None = None, *, workers: int | None = None) -> int:
+    """Parallel pre-warm of deterministic WebP disk cache across CPU cores."""
+    drawings = artwork()
+    names = list(scenes) if scenes is not None else sorted(drawings)
+    missing: list[tuple[str, str]] = []
+    for scene in names:
+        body = drawings[scene]
+        source = svg(body, WIDTH)
+        prefix = "wr1n-" if scene.startswith("name_") else "wr1-"
+        src_hash = hashlib.sha256(f"{WIDTH}x{HEIGHT}\0{prefix}\0{source}".encode("utf-8")).hexdigest()
+        cache_file = ART_CACHE / src_hash[:2] / f"{src_hash}.webp"
+        if not cache_file.is_file():
+            missing.append((scene, body))
+    if not missing:
+        return 0
+    max_workers = workers or min(8, os.cpu_count() or 4)
+    with cf.ProcessPoolExecutor(max_workers=max_workers) as pool:
+        for _ in pool.map(_prewarm_worker, missing, chunksize=16):
+            pass
+    return len(missing)
+
+
+@lru_cache(maxsize=None)
+def render(scene: str) -> tuple[str, bytes]:
+    """Rasterize local paths and serialize losslessly. No fonts or external URLs."""
+    return _render_source_webp(scene, artwork()[scene])
 
 
 def illustrate(book: dict, target: Path, *, dry_run=False) -> list[dict]:

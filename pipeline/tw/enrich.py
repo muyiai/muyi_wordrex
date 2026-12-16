@@ -96,6 +96,36 @@ def atlas_base_form(row, atlas):
     return None
 
 
+# 低年级常见缩写词在 ECDICT 中常返回无关或错序义项（如 what's -> 乌、here's -> 干杯、that's -> 简而言之、she's -> she has）
+_CONTRACTION_SENSES = {
+    "i'm": [{"pos": "", "zh": "我是（= I am）"}],
+    "she's": [{"pos": "", "zh": "她是（= she is）"}],
+    "he's": [{"pos": "", "zh": "他是（= he is）"}],
+    "it's": [{"pos": "", "zh": "它是（= it is）"}],
+    "what's": [{"pos": "", "zh": "什么是（= what is）"}],
+    "that's": [{"pos": "", "zh": "那是（= that is）"}],
+    "here's": [{"pos": "", "zh": "这是；这儿有（= here is）"}],
+    "who's": [{"pos": "", "zh": "谁是（= who is）"}],
+    "we're": [{"pos": "", "zh": "我们是（= we are）"}],
+    "they're": [{"pos": "", "zh": "他们是（= they are）"}],
+    "don't": [{"pos": "", "zh": "不；不要（= do not）"}],
+    "isn't": [{"pos": "", "zh": "不是（= is not）"}],
+    "can't": [{"pos": "", "zh": "不能（= cannot）"}],
+    "we'll": [{"pos": "", "zh": "我们将（= we will）"}],
+}
+
+# ECDICT 对常见动词屈折形式仅给形态说明（如 "be的单数第一人称"、"have的第三人称单数现在式"），
+# 补足中文主词义同时保留形态说明，供无课本释义的词条兜底展示，不改动原书数据与 sense 指纹
+_INFLECTED_SENSES = {
+    "am": {"pos": "v.", "zh": "是（be 的第一人称单数现在式）"},
+    "is": {"pos": "v.", "zh": "是（be 的第三人称单数现在式）"},
+    "are": {"pos": "v.", "zh": "是（be 的复数及第二人称现在式）"},
+    "has": {"pos": "v.", "zh": "有（have 的第三人称单数现在式）"},
+    "did": {"pos": "v.", "zh": "做，干（do 的过去式）"},
+    "does": {"pos": "v.", "zh": "做，干（do 的第三人称单数现在式）"},
+}
+
+
 def build_entry(wid, occ, atlas, ecdict, forged=None):
     """occ：这个词在各书里的第一次出现（normalize 后的 word），用来取展示词头、课本音标和兜底释义。
 
@@ -135,8 +165,14 @@ def build_entry(wid, occ, atlas, ecdict, forged=None):
     elif e:
         entry.update({"uk": occ.get("ipa") or ecdict_ipa(e["phonetic"]), "senses": ecdict_senses(e["translation"]),
                       "src": "ecdict"})
-        if occ["senses"] and (occ["hw"][:1].isupper() or occ["kind"] in ("abbr", "proper", "name")):
-            # 大写词、缩写在 ECDICT 里常查到同形的别的词（Mum -> 菊花），课本有释义就用课本的
+        if wid in _CONTRACTION_SENSES:
+            entry.update({"senses": _CONTRACTION_SENSES[wid], "src": "textbook"})
+        elif occ["senses"] and (
+            occ["hw"][:1].isupper()
+            or occ["kind"] in ("abbr", "proper", "name")
+            or wid in ("mum", "mm", "a")
+        ):
+            # 大写词、缩写及英式常用词/拟声词/不定冠词（mum -> 菊花、mm -> 毫米、a -> 累加器）在 ECDICT 里常查到无关义项，课本有释义就用课本的
             entry.update({"senses": occ["senses"], "src": "textbook"})
     else:
         entry.update({"senses": occ["senses"], "src": "textbook"})
@@ -144,6 +180,10 @@ def build_entry(wid, occ, atlas, ecdict, forged=None):
         entry["uk"] = occ["ipa"]
     if not entry["senses"]:
         entry["senses"] = occ["senses"]
+    if wid in _INFLECTED_SENSES and entry.get("senses"):
+        first_zh = (entry["senses"][0].get("zh") or "").strip()
+        if any(tok in first_zh.lower() for tok in ("be的", "be 的", "have的", "have 的", "do的", "do 的")):
+            entry["senses"] = [_INFLECTED_SENSES[wid], *entry["senses"][1:]]
     if e and e.get("tag"):
         tags = [t for t in e["tag"].split() if t in ECDICT_TAGS]
         if tags:

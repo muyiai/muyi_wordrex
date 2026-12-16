@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { collocations, examplesFor, mediaUrl, phonetics, sensesText, shortMeaning, tagNames, unitStats } from '../miniprogram/lib/text'
+import { collocations, examplesFor, lexicalEntryFor, mediaUrl, phonetics, quizMeaning, sensesText, shortMeaning, tagNames, textbookMeaning, unitStats } from '../miniprogram/lib/text'
 import { BookWord, Entry } from '../miniprogram/lib/types'
 
 const entry: Entry = {
@@ -27,9 +27,63 @@ const entry: Entry = {
 const word = (patch: Partial<BookWord> = {}): BookWord => ({ id: 'library', hw: 'library', senses: [], req: true, ...patch })
 
 describe('text', () => {
-  it('课本释义优先，没有时取词典前两个义项', () => {
+  it('课本释义优先，没有或仅为未闭合括号形态注时回退词典前两个义项，并清理孤立前闭括号', () => {
     expect(shortMeaning(word({ senses: [{ pos: 'n.', zh: '图书馆' }] }), entry)).toBe('n. 图书馆')
     expect(shortMeaning(word(), entry)).toBe('n. 图书馆；藏书室；n. 资料库')
+    expect(shortMeaning(word({ id: 'do', hw: 'do', senses: [{ pos: '', zh: '（第三人称单数形式' }] }), { ...entry, id: 'do', w: 'do', senses: [{ pos: 'v.', zh: '做；进行；完成' }] })).toBe('v. 做；进行；完成')
+    expect(shortMeaning(word({ id: 'found', hw: 'found', senses: [{ pos: '', zh: '）找到；发现' }] }), entry)).toBe('找到；发现')
+    expect(textbookMeaning(word({ id: 'found', hw: 'found', senses: [{ pos: '', zh: '）找到；发现' }] }))).toBe('找到；发现')
+    expect(textbookMeaning(word({ id: 'find', hw: 'find', senses: [{ pos: 'v.', zh: '（过去式、过去分词' }] }))).toBe('')
+    // 剔除粘在前一义项末尾的裸音标，保留第二真实义项与括号内形态注
+    const grad = word({
+      id: 'graduate',
+      hw: 'graduate',
+      senses: [{ pos: 'vi. & vt.', zh: '毕业；获得学位/ˈgrædʒuət/' }, { pos: 'n.', zh: '毕业生' }],
+    })
+    expect(shortMeaning(grad, entry)).toBe('vi. & vt. 毕业；获得学位；n. 毕业生')
+    expect(textbookMeaning(grad)).toBe('vi. & vt. 毕业；获得学位；n. 毕业生')
+    const bow = word({
+      id: 'bow',
+      hw: 'bow',
+      senses: [{ pos: 'vi.', zh: '鞠躬；点头' }, { pos: 'vt.', zh: '低（头）/bəʊ/' }, { pos: 'n.', zh: '弓；蝴蝶结' }],
+    })
+    expect(shortMeaning(bow, entry)).toBe('vi. 鞠躬；点头；vt. 低（头）；n. 弓；蝴蝶结')
+    const readPast = word({ id: 'read', hw: 'read', senses: [{ pos: '', zh: '（read /riːd/ 的过去式） 读' }] })
+    expect(shortMeaning(readPast, entry)).toBe('（read /riːd/ 的过去式） 读')
+    expect(quizMeaning(readPast, entry)).toBe('读')
+    const cd = word({ id: 'cd', hw: 'CD', senses: [{ pos: 'abbr.', zh: '= compact disc 光盘，激光唱片' }] })
+    expect(shortMeaning(cd, entry)).toBe('abbr. = compact disc 光盘，激光唱片')
+    expect(quizMeaning(cd, entry)).toBe('abbr. 光盘，激光唱片')
+    const pop = word({ id: 'pop', hw: 'pop', senses: [{ pos: 'n.', zh: '= pop music 流行音乐' }] })
+    expect(quizMeaning(pop, entry)).toBe('n. 流行音乐')
+    const shes = word({ id: "she's", hw: "she's", senses: [{ pos: '', zh: '她是（= she is）' }] })
+    expect(shortMeaning(shes, entry)).toBe('她是（= she is）')
+    expect(quizMeaning(shes, entry)).toBe('她是')
+    const petrol = word({ id: 'petrol', hw: 'petrol', senses: [{ pos: 'n.', zh: '（NAmE gas）汽油' }] })
+    expect(quizMeaning(petrol, entry)).toBe('n. 汽油')
+    const metre = word({ id: 'metre', hw: 'metre', senses: [{ pos: '', zh: '米（美式英语：meter /ˈmiːtə(r)/）' }] })
+    expect(quizMeaning(metre, entry)).toBe('米')
+    const beat = word({ id: 'beat', hw: 'beat', senses: [{ pos: 'v.', zh: 'beat, beaten 赢； 打败（某人）' }] })
+    expect(quizMeaning(beat, entry)).toBe('v. 赢； 打败（某人）')
+    const net = word({ id: 'net', hw: 'net', senses: [{ pos: 'n.', zh: '=Internet；网' }, { pos: 'adj.', zh: '净得的；纯的' }] })
+    expect(quizMeaning(net, entry)).toBe('n. 网；adj. 净得的；纯的')
+    const realize = word({ id: 'realize', hw: 'realize', senses: [{ pos: '', zh: '意识到；实现 = realise' }] })
+    expect(quizMeaning(realize, entry)).toBe('意识到；实现')
+    const organized = word({ id: 'organized', hw: 'organized', senses: [{ pos: 'adj.', zh: 'also organised有条理的；有效率的' }] })
+    expect(quizMeaning(organized, entry)).toBe('adj. 有条理的；有效率的')
+    // 含常见字母前缀的正常中文词义（T恤衫、X光、AC 米兰队）不被误裁
+    expect(quizMeaning(word({ id: 't_shirt', hw: 'T-shirt', senses: [{ pos: 'n.', zh: 'T恤衫' }] }), entry)).toBe('n. T恤衫')
+    expect(quizMeaning(word({ id: 'x_ray', hw: 'X-ray', senses: [{ pos: 'n.', zh: 'X射线；X光' }] }), entry)).toBe('n. X射线；X光')
+    expect(quizMeaning(word({ id: 'ac_milan', hw: 'AC Milan', senses: [{ pos: '', zh: 'AC 米兰队' }] }), entry)).toBe('AC 米兰队')
+    // 防缩写泄题（DVD 光盘、WWW 万维网）与 be/have/do 形态词纯中文防泄题/防雷同
+    expect(quizMeaning(word({ id: 'dvd', hw: 'DVD', kind: 'abbr', senses: [{ pos: '', zh: '数字化视频光盘，DVD光盘' }] }), entry)).toBe('数字化视频光盘')
+    expect(quizMeaning(word({ id: 'the_world_wide_web', hw: 'the World Wide Web', kind: 'abbr', senses: [{ pos: 'abbr.', zh: 'WWW万维网；环球信息网' }] }), entry)).toBe('abbr. 万维网；环球信息网')
+    expect(shortMeaning(word({ id: 'am', hw: 'am/is', senses: [] }), entry)).toBe('v. 是（be 的第一、第三人称单数现在式）')
+    expect(quizMeaning(word({ id: 'am', hw: 'am/is', senses: [] }), entry)).toBe('v. 是（第一、第三人称单数现在式）')
+    expect(quizMeaning(word({ id: 'has', hw: 'has', senses: [{ pos: '', zh: '（have 的第三人称单数现在式）' }] }), entry)).toBe('有（第三人称单数现在式）')
+    expect(quizMeaning(word({ id: 'did', hw: 'did', senses: [{ pos: '', zh: 'do的过去式' }] }), entry)).toBe('做，干（过去式）')
+    expect(quizMeaning(word({ id: 'does', hw: 'does', senses: [{ pos: '', zh: 'do的第三人称单数形式' }] }), entry)).toBe('做，干（第三人称单数形式）')
+    expect(quizMeaning(word({ id: "we'll", hw: "we'll", senses: [] }), { ...entry, id: "we'll", w: "we'll", senses: [{ pos: '', zh: '我们将（= we will）' }] })).toBe('我们将')
     expect(shortMeaning(word())).toBe('')
   })
 
@@ -76,6 +130,51 @@ describe('text', () => {
     expect(tagNames()).toEqual([])
     expect(tagNames({ ...entry, tags: undefined })).toEqual([])
     expect(tagNames({ ...entry, tags: [] })).toEqual([])
+  })
+
+  it('人名共享普通词典词条（如 Bill/bill、Wood/wood）时仅复用同音英美读音，隔离普通义项、例句与例句音频', () => {
+    const billDict: Entry = {
+      ...entry,
+      id: 'bill',
+      w: 'bill',
+      kind: 'word',
+      uk: '/bɪl/',
+      us: '/bɪl/',
+      senses: [{ pos: 'n.', zh: '账单；钞票' }],
+      ex: [{ en: 'Could we have the bill, please?', zh: '请问可以结账吗？' }],
+      aid: 'bill',
+      m: 2 | 4 | 8,
+    }
+    const personBill = word({ id: 'bill', hw: 'Bill', kind: 'name', senses: [{ pos: '', zh: '比尔（男名）' }], req: false })
+    const commonBill = word({ id: 'bill', hw: 'bill', senses: [{ pos: 'n.', zh: '账单' }], req: true })
+
+    expect(lexicalEntryFor(personBill, billDict)).toBeUndefined()
+    expect(lexicalEntryFor(commonBill, billDict)).toBe(billDict)
+    // 人名保留同音英美读音与音标，绝不播放普通词例句音频
+    expect(phonetics(personBill, billDict)).toEqual({ uk: '/bɪl/', us: '/bɪl/' })
+    expect(mediaUrl('https://cdn.x', 'uk', billDict, personBill)).toBe('https://cdn.x/audio/uk/bill.mp3')
+    expect(mediaUrl('https://cdn.x', 'us', billDict, personBill)).toBe('https://cdn.x/audio/us/bill.mp3')
+    expect(mediaUrl('https://cdn.x', 'ex', billDict, personBill)).toBe('')
+    // 同名普通词不受影响，保留例句音频
+    expect(mediaUrl('https://cdn.x', 'ex', billDict, commonBill)).toBe('https://cdn.x/audio/ex/bill.mp3')
+    // 即使人名意外无课本释义也不回退普通词义项
+    expect(shortMeaning(word({ id: 'bill', hw: 'Bill', kind: 'name', senses: [] }), billDict)).toBe('')
+    expect(quizMeaning(personBill, billDict)).toBe('比尔（男名）')
+
+    // 全大写缩略词（FAST 中国天眼、MR 混合现实）与拓展专名（Guy 盖伊）同样隔离普通词词典语义与例句，保留同音英美读音
+    const fastDict: Entry = { ...billDict, id: 'fast', w: 'fast', aid: 'fast', senses: [{ pos: 'adj.', zh: '快速的' }] }
+    const fastAbbr = word({ id: 'fast', hw: 'FAST', kind: 'abbr', req: false, senses: [{ pos: '', zh: '500米口径球面射电望远镜，也被誉为“中国天眼”' }] })
+    expect(lexicalEntryFor(fastAbbr, fastDict)).toBeUndefined()
+    expect(mediaUrl('https://cdn.x', 'uk', fastDict, fastAbbr)).toBe('https://cdn.x/audio/uk/fast.mp3')
+    expect(mediaUrl('https://cdn.x', 'ex', fastDict, fastAbbr)).toBe('')
+    const guyDict: Entry = { ...billDict, id: 'guy', w: 'guy', aid: 'guy', senses: [{ pos: 'n.', zh: '男人；小伙子' }] }
+    const guyProper = word({ id: 'guy', hw: 'Guy', kind: 'proper', req: false, senses: [{ pos: '', zh: '盖伊' }] })
+    expect(lexicalEntryFor(guyProper, guyDict)).toBeUndefined()
+    expect(mediaUrl('https://cdn.x', 'ex', guyDict, guyProper)).toBe('')
+    // 常规大写专名（如 China，词典 w 同为 China）与普通词（fast/guy）不受影响
+    const chinaDict: Entry = { ...billDict, id: 'china', w: 'China', aid: 'china', senses: [{ pos: 'n.', zh: '中国' }] }
+    expect(lexicalEntryFor(word({ id: 'china', hw: 'China', kind: 'proper', req: true, senses: [{ pos: '', zh: '中国' }] }), chinaDict)).toBe(chinaDict)
+    expect(lexicalEntryFor(word({ id: 'fast', hw: 'fast', req: true, senses: [{ pos: 'adj.', zh: '快速的' }] }), fastDict)).toBe(fastDict)
   })
 
   it('单元统计', () => {

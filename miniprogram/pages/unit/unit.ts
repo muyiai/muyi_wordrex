@@ -75,7 +75,7 @@ Page({
         index,
         hw: w.hw,
         ipa: phonetics(w, dict[w.id]).uk,
-        audio: primaryAudioUrl(MEDIA_BASE, dict[w.id]).url,
+        audio: primaryAudioUrl(MEDIA_BASE, dict[w.id], w).url,
         meaning: shortMeaning(w, dict[w.id]),
         req: w.req,
         core: !!w.core,

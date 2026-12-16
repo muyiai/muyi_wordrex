@@ -16,7 +16,7 @@ export const STATUS_LABELS: Record<WordStatus, string> = {
   mastered: '记得牢',
 }
 
-export const MAX_BOOKMARKS = 2000
+export const MAX_BOOKMARKS = 20000
 
 const STATUS_RANK: Record<WordStatus, number> = {
   due: 0,

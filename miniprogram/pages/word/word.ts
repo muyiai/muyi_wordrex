@@ -3,7 +3,7 @@ import { createAudioPlayer } from '../../lib/audio'
 import { loadProgress } from '../../lib/progress-store'
 import { source } from '../../lib/source'
 import {
-  collocations, examplesFor, ImageSlot, isCurrentImageError, mediaUrl, phonetics, sensesText, tagNames, wordImageUrl,
+  collocations, examplesFor, ImageSlot, isCurrentImageError, lexicalEntryFor, mediaUrl, phonetics, tagNames, textbookMeaning, wordImageUrl,
 } from '../../lib/text'
 import { Example, Sense } from '../../lib/types'
 import { hasBookmark, STATUS_LABELS, wordStatus, WordStatus } from '../../lib/vocab'
@@ -91,6 +91,7 @@ Page({
       const unit = book.units[this.data.unitIndex]
       const word = unit.words[this.data.index]
       const entry = dict[word.id]
+      const lex = lexicalEntryFor(word, entry)
       const { uk, us } = phonetics(word, entry)
       const image = wordImageUrl(MEDIA_BASE, word)
       const imageToken = this.data.imageToken + 1
@@ -102,25 +103,25 @@ Page({
         hw: word.hw,
         uk,
         us,
-        ukAudio: mediaUrl(MEDIA_BASE, 'uk', entry),
-        usAudio: mediaUrl(MEDIA_BASE, 'us', entry),
-        exAudio: mediaUrl(MEDIA_BASE, 'ex', entry),
+        ukAudio: mediaUrl(MEDIA_BASE, 'uk', entry, word),
+        usAudio: mediaUrl(MEDIA_BASE, 'us', entry, word),
+        exAudio: mediaUrl(MEDIA_BASE, 'ex', lex, word),
         playingAudio: '',
         audioError: '',
         image,
         imageToken,
         imageSlots: image ? [{ token: imageToken, src: image }] : [],
         imageFailed: false,
-        tags: tagNames(entry),
-        textbook: sensesText(word.senses),
-        senses: entry ? entry.senses : [],
-        examples: entry ? examplesFor(entry, book.stage) : [],
-        cols: entry ? collocations(entry) : [],
-        fam: (entry?.fam || []).join('；'),
-        syn: (entry?.syn || []).join('；'),
-        ant: (entry?.ant || []).join('；'),
-        tip: entry?.tip || '',
-        lemma: entry?.lemma || '',
+        tags: tagNames(lex),
+        textbook: textbookMeaning(word),
+        senses: lex ? lex.senses : [],
+        examples: lex ? examplesFor(lex, book.stage) : [],
+        cols: lex ? collocations(lex) : [],
+        fam: (lex?.fam || []).join('；'),
+        syn: (lex?.syn || []).join('；'),
+        ant: (lex?.ant || []).join('；'),
+        tip: lex?.tip || '',
+        lemma: lex?.lemma || '',
       })
       this.refreshMeta(word.id)
     } catch (err) {

@@ -69,9 +69,9 @@
     <view class="muted">{{playingAudio ? '正在播放…' : '点击再听一遍'}}</view>
   </view>
 
-  <!-- 拼写：作答前不显示插画，避免提前泄露答案 -->
+  <!-- 拼写：作答前不显示插画，题面使用防泄题中文主释义 -->
   <view wx:elif="{{kind === 'spell'}}" class="card prompt">
-    <view class="meaning">{{meaning}}</view>
+    <view class="meaning">{{promptMeaning}}</view>
     <view wx:if="{{cloze.before || cloze.after}}" class="muted">{{cloze.before}}_____{{cloze.after}}</view>
     <input class="spell-input" value="{{typed}}" bindinput="onType" bindconfirm="submitSpelling" disabled="{{answered}}"
            placeholder="输入英文" auto-focus confirm-type="done" />

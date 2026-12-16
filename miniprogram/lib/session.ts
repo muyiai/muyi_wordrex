@@ -3,7 +3,7 @@
 import { Book, BookDict, StageCode } from './types'
 import { Grade, isMastered, Rating, review } from './srs'
 import { bumpDay, dayKey, Progress, QuizKind, Session, Step } from './progress'
-import { examplesFor, phonetics, primaryAudioUrl, shortMeaning, wordImageUrl } from './text'
+import { examplesFor, lexicalEntryFor, phonetics, primaryAudioUrl, quizMeaning, shortMeaning, wordImageUrl } from './text'
 
 /** 一本书里参与学习的词（只取要求掌握的），带出题需要的信息。 */
 export interface StudyWord {
@@ -11,6 +11,7 @@ export interface StudyWord {
   hw: string
   ipa: string
   meaning: string
+  quizMeaning?: string // 作答前选义选项与拼写题面用，剔除英文别名/展开等防泄题线索
   pos: string
   unit: number
   order: number
@@ -71,20 +72,22 @@ function makeStudyWord(
   mediaBase: string,
 ): StudyWord {
   const entry = dict[w.id]
-  const example = entry ? examplesFor(entry, stage)[0] : undefined
+  const lex = lexicalEntryFor(w, entry)
+  const example = lex ? examplesFor(lex, stage)[0] : undefined
   return {
     id: w.id,
     hw: w.hw,
     ipa: phonetics(w, entry).uk,
     meaning: shortMeaning(w, entry),
-    pos: (w.senses[0] && w.senses[0].pos) || (entry && entry.senses[0] ? entry.senses[0].pos : ''),
+    quizMeaning: quizMeaning(w, entry),
+    pos: (w.senses[0] && w.senses[0].pos) || (lex && lex.senses[0] ? lex.senses[0].pos : ''),
     unit,
     order,
     isPhrase: /\s/.test(w.hw.trim()),
     example,
     cloze: example ? clozeOf(w.hw, example.en) : undefined,
     image: wordImageUrl(mediaBase, w),
-    audio: primaryAudioUrl(mediaBase, entry).url,
+    audio: primaryAudioUrl(mediaBase, entry, w).url,
   }
 }
 
@@ -244,12 +247,15 @@ function soundsIdentical(a: StudyWord, b: StudyWord): boolean {
  * （书里短语不够时也用单词，免得只剩正确答案一个选项）；听音题排除同音词与同音频项。 */
 export function distractors(words: StudyWord[], target: StudyWord, kind: QuizKind, seed: number): string[] {
   const scored: [number, StudyWord][] = []
-  const tCore = coreZh(target.meaning)
+  const meaningOf = (w: StudyWord) => w.quizMeaning || w.meaning
+  const tMeaning = meaningOf(target)
+  const tCore = coreZh(tMeaning)
   for (const w of words) {
     if (w.id === target.id || w.hw.toLowerCase() === target.hw.toLowerCase()) continue
     let score = hashSeed(w.id + seed) % 100
     if (kind === 'meaning') {
-      if (!w.meaning || (tCore && w.meaning.includes(tCore))) continue
+      const wMeaning = meaningOf(w)
+      if (!wMeaning || (tCore && wMeaning.includes(tCore))) continue
       if (w.pos && w.pos === target.pos) score += 60
       if (Math.abs(w.order - target.order) < 60) score += 40
     } else {
@@ -261,10 +267,10 @@ export function distractors(words: StudyWord[], target: StudyWord, kind: QuizKin
     scored.push([score, w])
   }
   scored.sort((a, b) => b[0] - a[0])
-  const keys = new Set<string>([kind === 'meaning' ? target.meaning : target.hw.toLowerCase()])
+  const keys = new Set<string>([kind === 'meaning' ? tMeaning : target.hw.toLowerCase()])
   const picks: string[] = []
   for (const [, w] of scored) {
-    const key = kind === 'meaning' ? w.meaning : w.hw.toLowerCase()
+    const key = kind === 'meaning' ? meaningOf(w) : w.hw.toLowerCase()
     if (keys.has(key)) continue
     keys.add(key)
     picks.push(w.id)

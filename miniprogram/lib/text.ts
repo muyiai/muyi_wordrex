@@ -9,10 +9,144 @@ export function sensesText(senses: Sense[]): string {
   return senses.map((s) => (s.pos ? `${s.pos} ${s.zh}` : s.zh)).join('；')
 }
 
-/** 列表里显示的释义：课本释义优先（更贴近课堂），没有时用词典的。 */
+const TRUNCATED_NOTE_RE = /^[（(][^）)]*$/
+const LEADING_ORPHAN_CLOSE_RE = /^[）)]\s*/
+// 剥离教材印刷中第二词性音标粘在前一义项末尾的裸 /IPA/（如 sh-pep-b1 graduate 的「毕业；获得学位/ˈgrædʒuət/」），保留括号内形态注与全部后续真义项
+const TRAILING_BARE_IPA_RE = /\s*\/[^/\u4e00-\u9fff]{2,35}\/\s*$/
+
+function cleanSenseForDisplay(s: Sense): Sense | null {
+  const raw = (s.zh || '').trim()
+  if (!raw || TRUNCATED_NOTE_RE.test(raw)) return null
+  // 清理旧册遗留孤立前闭括号（如 jh-pep-7a found 的「）找到；发现」）与义项末尾粘连的裸音标，不改动原书数据与 908 指纹
+  const zh = raw.replace(LEADING_ORPHAN_CLOSE_RE, '').replace(TRAILING_BARE_IPA_RE, '').trim()
+  if (!zh) return null
+  return zh === s.zh ? s : { pos: s.pos, zh }
+}
+
+/** 详情页展示的课本释义：过滤未闭合残缺形态注并去掉孤立前闭括号。 */
+export function textbookMeaning(word: BookWord): string {
+  const usable = word.senses.map(cleanSenseForDisplay).filter((s): s is Sense => s !== null)
+  return usable.length ? sensesText(usable) : ''
+}
+
+/** 词条是否与普通词典语义匹配：
+ * 1) 人名（word.kind === 'name'）共享普通词词条（如 Bill/bill、Green/green、Wood/wood）；
+ * 2) 全大写缩略词（word.kind === 'abbr' 且 /^[A-Z]{2,}$/，如 sh-hj-b3 FAST 中国天眼、sh-bsd-b2 MR 混合现实）与非全大写普通词条；
+ * 3) 带缩略点缩写 No.（number 缩写）与普通词 no；
+ * 4) 拓展专名（word.kind === 'proper' 且 !word.req，如 sh-hj-b1 Guy 盖伊）与全小写普通词词条。
+ * 以上情形仅保留同音英美读音与音标，严格隔离普通词典义项、例句、例句音频、搭配、词族、近反义词与考试标签，且绝不改变 wordId、hw、sense_id 或同名普通词。 */
+export function lexicalEntryFor(word: BookWord, entry?: Entry): Entry | undefined {
+  if (!entry) return undefined
+  if (word.kind === 'name' && entry.kind !== 'name') return undefined
+  const hw = word.hw.trim()
+  const ew = (entry.w || '').trim()
+  if (word.kind === 'abbr' && /^[A-Z]{2,}$/.test(hw) && ew && ew !== hw) return undefined
+  if (word.kind === 'abbr' && hw === 'No.' && ew.toLowerCase() === 'no') return undefined
+  if (word.kind === 'proper' && !word.req && ew && ew === ew.toLowerCase() && hw !== hw.toLowerCase()) {
+    return undefined
+  }
+  return entry
+}
+
+/** 列表里显示的释义：课本释义优先（更贴近课堂）；若课本释义仅剩未闭合括号形态注（如 jh-pep-7a do/find）或为空，则回退词典主释义，避免破坏旧册 908 指纹。 */
 export function shortMeaning(word: BookWord, entry?: Entry): string {
-  if (word.senses.length) return sensesText(word.senses)
-  return entry ? sensesText(entry.senses.slice(0, 2)) : ''
+  const usable = word.senses.map(cleanSenseForDisplay).filter((s): s is Sense => s !== null)
+  if (usable.length) return sensesText(usable)
+  if (word.hw.trim().toLowerCase() === 'am/is') {
+    return 'v. 是（be 的第一、第三人称单数现在式）'
+  }
+  const lex = lexicalEntryFor(word, entry)
+  if (lex && lex.senses.length) return sensesText(lex.senses.slice(0, 2))
+  return word.senses.length ? sensesText(word.senses) : ''
+}
+
+// 答题前（选义选项 / 拼写题面）剥离可能泄露答案或拼写线索的英文别名/展开/不规则词形/形态注，仅保留中文主释义；新词卡片、答后反馈与详情页仍展示完整释义
+const QUIZ_LEAD_ALIAS_RE = /^(?:=\s*[A-Za-z][A-Za-z0-9 '’.,/\-]*[；;，,\s]*|also\s+[A-Za-z][A-Za-z'’\-]*\s*|[a-z][a-z'’\-]*,\s*[a-z][a-z'’\-]*(?:,\s*[a-z][a-z'’\-]*)*\s+)(?=[（(《]?[\u4e00-\u9fff])/
+const QUIZ_TRAIL_ALIAS_RE = /\s*=\s*[A-Za-z][A-Za-z0-9 '’.,/\-]*$/
+const QUIZ_LATIN_PAREN_RE = /[（(][^()（）]*[A-Za-z][^()（）]*[）)]\s*/g
+// be/have/do 屈折形式在作答前保留中文动词义与中文形态说明，但隐去英文原形 be/have/do，避免泄题或与其他人称选项雷同
+const MORPH_LEMMA_GLOSS: Record<string, string> = {
+  be: '是',
+  have: '有',
+  do: '做，干',
+}
+const MORPH_PAREN_RE = /[（(]\s*(?:动词\s*)?(be|have|do)\s*的\s*([^()（）]*[\u4e00-\u9fff][^()（）]*)[）)]/gi
+const MORPH_BARE_RE = /^(?:动词\s*)?(be|have|do)\s*的\s*([\u4e00-\u9fff][^；;，,]*)$/i
+
+function sanitizeMorphologyForQuiz(zh: string): string {
+  // 1) 裸形态说明（如 "do的过去式" / "have的第三人称单数现在式"）-> "做，干（过去式）" / "有（第三人称单数现在式）"
+  const bare = zh.match(MORPH_BARE_RE)
+  if (bare) {
+    const gloss = MORPH_LEMMA_GLOSS[bare[1].toLowerCase()]
+    return `${gloss}（${bare[2].trim()}）`
+  }
+  // 2) 括号形态说明（如 "（have 的第三人称单数现在式）" 或 "是（动词be 的第一人称单数现在式）"）：
+  //    隐去英文词干，保留中文形态；若括号外无实质中文主词义，补回对应中文主词义
+  let out = zh
+  let sawLemma = ''
+  out = out.replace(MORPH_PAREN_RE, (_m, lemma: string, desc: string) => {
+    sawLemma = lemma.toLowerCase()
+    return `（${desc.trim()}）`
+  })
+  if (sawLemma) {
+    const outside = out.replace(/[（(][^()（）]*[）)]/g, '').replace(/[；;，,\s]+/g, '').trim()
+    if (!outside) {
+      out = `${MORPH_LEMMA_GLOSS[sawLemma]}${out.trim()}`
+    }
+  }
+  return out
+}
+
+function stripAcronymSpoiler(zh: string, word: BookWord): string {
+  if (word.kind !== 'abbr' && !/^[A-Z]{2,}$/.test(word.hw.trim()) && word.id !== 'the_world_wide_web') {
+    return zh
+  }
+  const tokens: string[] = []
+  const hw = word.hw.trim()
+  if (/^[A-Z]{2,}$/.test(hw)) tokens.push(hw)
+  if (word.id === 'the_world_wide_web') tokens.push('WWW')
+  let cur = zh
+  for (const tok of tokens) {
+    const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    // 剥离如「，DVD光盘」末尾重复缩写分句或「WWW万维网」前缀缩写（前提是剩余仍有中文释义）
+    const noClause = cur.replace(new RegExp(`[，,；;]\\s*${escaped}[^，,；;]*$`), '').trim()
+    if (noClause && /[\u4e00-\u9fff]/.test(noClause)) cur = noClause
+    const noLead = cur.replace(new RegExp(`^${escaped}\\s*(?=[\u4e00-\u9fff])`), '').trim()
+    if (noLead && /[\u4e00-\u9fff]/.test(noLead)) cur = noLead
+  }
+  return cur
+}
+
+function stripQuizSpoilers(s: Sense, word: BookWord): Sense | null {
+  const cleaned = cleanSenseForDisplay(s)
+  if (!cleaned) return null
+  let zh = sanitizeMorphologyForQuiz(cleaned.zh)
+  // 多轮剥离支持嵌套括号（如「米（美式英语：meter /ˈmiːtə(r)/）」）
+  for (let i = 0; i < 3; i++) {
+    const next = zh.replace(QUIZ_LATIN_PAREN_RE, '')
+    if (next === zh) break
+    zh = next
+  }
+  zh = zh.replace(QUIZ_LEAD_ALIAS_RE, '').replace(QUIZ_TRAIL_ALIAS_RE, '').trim()
+  zh = stripAcronymSpoiler(zh, word)
+  zh = zh.replace(/^[；;，,\s]+|[；;，,\s]+$/g, '').trim()
+  if (!zh || !/[\u4e00-\u9fff]/.test(zh)) return null
+  return { pos: cleaned.pos, zh }
+}
+
+/** 作答前题面/选义选项用的防泄题中文主释义：剥离 `= alias`、`（= ...）`、`（NAmE/BrE ...）`、`（read /.../ 的过去式）` 等含英文提示的说明；剥离为空时安全回退 shortMeaning。 */
+export function quizMeaning(word: BookWord, entry?: Entry): string {
+  const safe = word.senses.map((s) => stripQuizSpoilers(s, word)).filter((s): s is Sense => s !== null)
+  if (safe.length) return sensesText(safe)
+  if (word.hw.trim().toLowerCase() === 'am/is') {
+    return 'v. 是（第一、第三人称单数现在式）'
+  }
+  const lex = lexicalEntryFor(word, entry)
+  if (lex && lex.senses.length) {
+    const safeDict = lex.senses.slice(0, 2).map((s) => stripQuizSpoilers(s, word)).filter((s): s is Sense => s !== null)
+    if (safeDict.length) return sensesText(safeDict)
+  }
+  return shortMeaning(word, entry)
 }
 
 /** 词光每个词有两条例句：ex[0] 日常短句，ex[1] 雅思语境长句。小学、初中只给短句。 */
@@ -93,6 +227,24 @@ function conflictsWithTextbookIpa(textbookIpa: string, dictUk: string): boolean 
     return true
   }
 
+  // 5) 典型元音异读同形词（lead /led/ vs /liːd/、read /red/ vs /riːd/、wind /waɪnd/ vs /wɪnd/、
+  //    tear /tɪə(r)/ vs /teə(r)/、bow /baʊ/ vs /bəʊ/、live /laɪv/ vs /lɪv/、Polish /ˈpəʊlɪʃ/ vs polish /ˈpɒlɪʃ/）
+  const tbNoR = tbCore.replace(/r$/, '')
+  const duNoR = duCore.replace(/r$/, '')
+  const VOWEL_HETERONYM_PAIRS: readonly [string, string][] = [
+    ['led', 'lid'],
+    ['red', 'rid'],
+    ['waɪnd', 'wɪnd'],
+    ['tɪə', 'teə'],
+    ['baʊ', 'bəʊ'],
+    ['laɪv', 'lɪv'],
+    ['pəʊlɪʃ', 'pɒlɪʃ'],
+    ['pəʊlɪʃ', 'pɑlɪʃ'],
+  ]
+  if (VOWEL_HETERONYM_PAIRS.some(([a, b]) => (tbNoR === a && duNoR === b) || (tbNoR === b && duNoR === a))) {
+    return true
+  }
+
   return false
 }
 
@@ -107,17 +259,23 @@ export function phonetics(word: BookWord, entry?: Entry): { uk: string; us: stri
 export type MediaKind = 'img' | 'thumb' | 'uk' | 'us' | 'ex'
 const MEDIA_BIT: Record<MediaKind, number> = { img: 0, thumb: 0, uk: 2, us: 4, ex: 8 }
 
-/** 词典媒体只提供录音。保留旧接口的参数，但不再按词典 ID 拼出插图 URL。 */
-export function mediaUrl(base: string, kind: MediaKind, entry?: Entry): string {
-  if (!base || !entry?.aid || !((entry.m || 0) & MEDIA_BIT[kind])) return ''
+/** 词典媒体只提供录音。支持同册跨单元异读词（如 record n./v.）由 word.aid/word.m 按单元覆盖英美音；不再按词典 ID 拼出插图 URL。 */
+export function mediaUrl(base: string, kind: MediaKind, entry?: Entry, word?: BookWord): string {
+  if (!base) return ''
+  if (kind === 'ex' && word && !lexicalEntryFor(word, entry)) return ''
+  if ((kind === 'uk' || kind === 'us') && word && typeof word.m === 'number') {
+    if (!(word.m & MEDIA_BIT[kind]) || !word.aid) return ''
+    return `${base.replace(/\/$/, '')}/audio/${kind}/${word.aid}.mp3`
+  }
+  if (!entry?.aid || !((entry.m || 0) & MEDIA_BIT[kind])) return ''
   return `${base.replace(/\/$/, '')}/audio/${kind}/${entry.aid}.mp3`
 }
 
 /** 词条首选发音地址：英音优先，其次美音；均不可用时返回空串。 */
-export function primaryAudioUrl(base: string, entry?: Entry): { url: string; accent: 'uk' | 'us' | '' } {
-  const uk = mediaUrl(base, 'uk', entry)
+export function primaryAudioUrl(base: string, entry?: Entry, word?: BookWord): { url: string; accent: 'uk' | 'us' | '' } {
+  const uk = mediaUrl(base, 'uk', entry, word)
   if (uk) return { url: uk, accent: 'uk' }
-  const us = mediaUrl(base, 'us', entry)
+  const us = mediaUrl(base, 'us', entry, word)
   if (us) return { url: us, accent: 'us' }
   return { url: '', accent: '' }
 }

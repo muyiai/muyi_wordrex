@@ -14,6 +14,7 @@ import { loadBookmarks } from '../../lib/vocab-store'
 let loadedBook: Book | undefined
 let loadedDict: BookDict | undefined
 let words: StudyWord[] = []
+let loadSeq = 0
 
 interface UnitRow {
   name: string
@@ -48,9 +49,11 @@ Page({
   },
 
   async load(bookId: string) {
+    const seq = ++loadSeq
     this.setData({ state: 'loading', bookId })
     try {
       const [book, dict] = await Promise.all([source.book(bookId), source.bookDict(bookId)])
+      if (seq !== loadSeq) return
       loadedBook = book
       loadedDict = dict
       words = studyWords(book, dict, MEDIA_BASE)
@@ -64,6 +67,7 @@ Page({
       })
       this.refreshToday()
     } catch (err) {
+      if (seq !== loadSeq) return
       this.setData({ state: 'error', error: (err as Error).message })
     }
   },

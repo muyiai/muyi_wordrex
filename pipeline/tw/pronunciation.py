@@ -35,6 +35,131 @@ PAUSE_MS = 280
 
 _VALID_ACTIONS = {"atlas_alias", "exclude_atlas_word", "local_prompt", "skip_audio"}
 _SINGLE_UPPER_RE = re.compile(r"^[A-Z]$")
+_LETTER_PROMPTS_UK: dict[str, str] = {
+    "A": "ay", "B": "bee", "C": "see", "D": "dee", "E": "ee", "F": "eff", "G": "jee",
+    "H": "aitch", "I": "eye", "J": "jay", "K": "kay", "L": "ell", "M": "em", "N": "en",
+    "O": "oh", "P": "pea", "Q": "cue", "R": "are", "S": "ess", "T": "tea", "U": "you",
+    "V": "vee", "W": "double you", "X": "ex", "Y": "why", "Z": "zed",
+}
+_LETTER_PROMPTS_US: dict[str, str] = {**_LETTER_PROMPTS_UK, "Z": "zee"}
+_ABBR_PROMPTS: dict[str, str] = {
+    "OK": "okay",
+    "Mr.": "Mister", "Mr": "Mister",
+    "Mrs.": "Mrs.", "Mrs": "Mrs.",
+    "Ms.": "Mizz", "Ms": "Mizz",
+    "Dr.": "Doctor", "Dr": "Doctor",
+    "St.": "Street",
+    "No.": "number",
+    "kg": "K G", "km": "K M", "cm": "C M", "mm": "M M", "ml": "M L",
+    "P.E.": "P E", "PE": "P E",
+    "TV": "T V", "CD": "C D", "DVD": "D V D", "ID": "I D", "IT": "I T",
+    "AI": "A I", "AR": "A R", "VR": "V R", "VIP": "V I P", "DIY": "D I Y",
+    "GPS": "G P S", "BBC": "B B C", "CCTV": "C C T V", "NBA": "N.B.A.",
+    "CBA": "C.B.A.", "UFO": "U F O", "USA": "U.S.A.", "UK": "U K", "UN": "U N",
+    "FIFA": "feefa", "MR": "M R",
+    "EU": "E U", "WHO": "W H O", "WTO": "W T O", "PRC": "P R C", "BDS": "B D S",
+    "BCE": "B C E", "CE": "C E", "CPR": "C P R", "CV": "C V", "BBQ": "B B Q",
+    "PC": "P C", "ATM": "A T M", "GDP": "G D P", "CEO": "C E O", "NGO": "N G O",
+    "CN": "C N", "HB": "H B", "AC": "A C", "DJ": "D J", "MC": "M C", "MP3": "M P 3",
+    "QR": "Q R", "SMS": "S M S", "USB": "U S B", "GPS": "G P S", "DNA": "D N A",
+    "IOC": "I O C", "WTO": "W T O", "WWF": "W W F", "UNICEF": "UNICEF",
+    "Apr.": "April", "Aug.": "August", "Dec.": "December", "Feb.": "February",
+    "Jan.": "January", "Jun.": "June", "Jul.": "July", "Mar.": "March",
+    "Nov.": "November", "Oct.": "October", "Sept.": "September", "Sep.": "September",
+    "Mon.": "Monday", "Tue.": "Tuesday", "Tues.": "Tuesday", "Wed.": "Wednesday",
+    "Thu.": "Thursday", "Thur.": "Thursday", "Fri.": "Friday", "Sat.": "Saturday", "Sun.": "Sunday",
+}
+_ELLIPSIS_RE = re.compile(r"(?:\.{2,}|…+|⋯+)")
+_SPELLED_ABBR_TOKEN_RE = re.compile(
+    r"\b(TV|CD|DVD|ID|PE|AI|AR|VR|MR|VIP|DIY|GPS|BBC|CCTV|NBA|CBA|UFO|USA|UK|UN|EU|PRC|BDS|BCE|CE|CPR|CV|BBQ|DNA|USB|QR|ATM|GDP|CEO|NGO|CN|AC|HB|MP3|OK|FIFA)\b"
+)
+
+
+def auto_say_prompts(hw: str) -> tuple[str, str] | None:
+    """将未在 pronunciation.tsv 单独列出的普通词/短语/缩写规范为安全可朗读的英美 say 提示词。"""
+    raw = hw.strip()
+    if not raw:
+        return None
+    if _SINGLE_UPPER_RE.match(raw):
+        return _LETTER_PROMPTS_UK[raw], _LETTER_PROMPTS_US[raw]
+    if raw in _ABBR_PROMPTS:
+        spoken = _ABBR_PROMPTS[raw]
+        return spoken, spoken
+
+    # 去掉编辑说明如 (= ...)、[+of] -> of、(informal...)
+    cleaned = re.sub(r"\s*\(=\s*[^)]*\)", "", raw)
+    cleaned = re.sub(r"\s*\(informal[^)]*\)", "", cleaned, flags=re.I)
+    cleaned = re.sub(r"\[\+([^\]]+)\]", r"\1", cleaned)
+    cleaned = re.sub(r"[\[\]]", "", cleaned)
+    cleaned = re.sub(r"\s*=\s*.*$", "", cleaned).strip()
+    # 去掉括号壳保留内部可选词：sign up (for sth) -> sign up for sth，dress (sb) up -> dress sb up
+    cleaned = cleaned.replace("(", " ").replace(")", " ")
+    cleaned = cleaned.replace("’", "'").replace("‘", "'").replace("–", "-").replace("—", " ")
+    # 展开课本短语占位缩写（含 sb.'s / sb./sth. / sb/sth 及斜杠边界，确保在斜杠拆句前彻底展开）
+    cleaned = re.sub(r"\bsb\.?(?:'s|s')(?=\s|$|[?!,;/])", "somebody's", cleaned)
+    cleaned = re.sub(r"\bsth\.?(?:'s)(?=\s|$|[?!,;/])", "something's", cleaned)
+    cleaned = re.sub(r"\bsb\.?(?=\s|$|[?!,;/])", "somebody", cleaned)
+    cleaned = re.sub(r"\bsth\.?(?=\s|$|[?!,;/])", "something", cleaned)
+    cleaned = re.sub(r"\bsp\.?(?=\s|$|[?!,;/])", "somewhere", cleaned)
+    # 常见称谓与缩写词项
+    cleaned = re.sub(r"\bMr\.(?=\s|$)", "Mister", cleaned)
+    cleaned = re.sub(r"\bMs\.(?=\s|$)", "Mizz", cleaned)
+    cleaned = re.sub(r"\bDr\.(?=\s|$)", "Doctor", cleaned)
+    cleaned = re.sub(r"\bP\.E\.(?=\s|$)", "P E", cleaned)
+    cleaned = re.sub(r"\bNo\.(?=\s|\d|$)", "number", cleaned)
+
+    def _expand_token(m: re.Match[str]) -> str:
+        tok = m.group(1)
+        return _ABBR_PROMPTS.get(tok, tok)
+
+    cleaned = _SPELLED_ABBR_TOKEN_RE.sub(_expand_token, cleaned)
+
+    # 按斜杠展开全部并列词形为独立完整短语：
+    # 支持 2..N 路备选、斜杠两侧空格（in good / bad shape、scare somebody / something away）、
+    # 连字符共用词尾（good/bad-tempered -> good-tempered || bad-tempered）及前后共享短语
+    # （by train/bus/ship/bike、have breakfast/lunch/dinner、keep somebody/something away 等）
+    if "/" in cleaned:
+        norm_slash = re.sub(r"(?<=[A-Za-z0-9'])\s*/\s*(?=[A-Za-z0-9'])", "/", cleaned)
+        # 优先匹配带共享前后缀的单项 N 路斜杠组（含 good/bad-tempered）
+        m_group = re.search(r"([A-Za-z0-9']+(?:/[A-Za-z0-9']+)+)(-[A-Za-z']+)?", norm_slash)
+        if m_group and "/" not in norm_slash[: m_group.start()] and "/" not in norm_slash[m_group.end():]:
+            pre = norm_slash[: m_group.start()]
+            alts = [a.strip() for a in m_group.group(1).split("/") if a.strip()]
+            hyph_suf = m_group.group(2) or ""
+            post = norm_slash[m_group.end():]
+            parts = [re.sub(r"\s+", " ", f"{pre}{a}{hyph_suf}{post}").strip() for a in alts]
+        else:
+            parts = [p.strip() for p in norm_slash.split("/") if p.strip()]
+    else:
+        parts = [cleaned]
+
+    # 再按省略号切分为独立停顿片段（过滤纯标点片段）
+    uk_segs: list[str] = []
+    us_segs: list[str] = []
+    for part in parts:
+        # 句末省略号保留问号/感叹号：What about ...? -> What about?
+        part = re.sub(r"\s*" + _ELLIPSIS_RE.pattern + r"\s*([?!])$", r"\1", part)
+        for seg in _ELLIPSIS_RE.split(part):
+            seg = re.sub(r"\s+", " ", seg).strip(" ,;:-_•·")
+            if not seg or not re.search(r"[A-Za-z0-9\u00C0-\u024F]", seg):
+                continue
+            if _SINGLE_UPPER_RE.match(seg):
+                uk_segs.append(_LETTER_PROMPTS_UK[seg])
+                us_segs.append(_LETTER_PROMPTS_US[seg])
+            else:
+                # 孤立大写字母（非 I/A 词中）防止 say 念 capital
+                uk_seg = re.sub(r"(?<!\S)([B-HJ-Z])(?!\S)", lambda m: _LETTER_PROMPTS_UK[m.group(1)], seg)
+                us_seg = re.sub(r"(?<!\S)([B-HJ-Z])(?!\S)", lambda m: _LETTER_PROMPTS_US[m.group(1)], seg)
+                uk_segs.append(uk_seg)
+                us_segs.append(us_seg)
+
+    if not uk_segs:
+        return None
+    uk_prompt = SEGMENT_SEP.join(uk_segs)
+    us_prompt = SEGMENT_SEP.join(us_segs)
+    validate_say_prompt(uk_prompt, context=f"auto:{hw}:uk")
+    validate_say_prompt(us_prompt, context=f"auto:{hw}:us")
+    return uk_prompt, us_prompt
 
 
 @dataclass(frozen=True)
@@ -103,13 +228,25 @@ def rule_for_entry(
     return None
 
 
+def rule_for_unit_word(
+    book_id: str,
+    unit_name: str,
+    word_id: str,
+    hw: str,
+    rules: dict[tuple[str, str, str], PronunciationRule] | None = None,
+) -> PronunciationRule | None:
+    """Resolve an explicit unit-scoped rule matching exact (f"{book_id}#{unit_name}", word_id, hw)."""
+    table = load_rules() if rules is None else rules
+    return table.get((f"{book_id}#{unit_name}", word_id, hw))
+
+
 def atlas_aliases_for_books(book_ids: list[str] | None = None) -> set[str]:
     """Return verified Word Atlas audio IDs referenced via explicit atlas_alias rules."""
     wanted = set(book_ids) if book_ids else None
     return {
         r.atlas_aid
         for r in load_rules().values()
-        if r.action == "atlas_alias" and r.atlas_aid and (wanted is None or r.book in wanted)
+        if r.action == "atlas_alias" and r.atlas_aid and (wanted is None or r.book.split("#", 1)[0] in wanted)
     }
 
 
@@ -168,11 +305,9 @@ def resolve_local_prompts(
         return None
 
     hw = hws[0] if hws else entry.get("w", "")
-    # Default safe guard: skip ambiguous slash or ellipsis forms unless explicitly curated in pronunciation.tsv
-    if not hw or "/" in hw or "..." in hw or "…" in hw or _SINGLE_UPPER_RE.match(hw):
+    if not hw:
         return None
-    validate_say_prompt(hw, context=f"{book_id}:{word_id}")
-    return hw, hw
+    return auto_say_prompts(hw)
 
 
 def synthesize_say_mp3(voice: str, prompt: str, dest: Path, *, rate: str = SAY_RATE, pause_ms: int = PAUSE_MS) -> None:
@@ -183,13 +318,19 @@ def synthesize_say_mp3(voice: str, prompt: str, dest: Path, *, rate: str = SAY_R
         wavs: list[Path] = []
         for idx, seg in enumerate(segments):
             aiff = tdir / f"seg_{idx}.aiff"
-            subprocess.run(
-                ["say", "-r", rate, "-v", voice, "-o", str(aiff), seg],
-                check=True,
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
+            for attempt in range(2):
+                try:
+                    subprocess.run(
+                        ["say", "-r", rate, "-v", voice, "-o", str(aiff), seg],
+                        check=True,
+                        capture_output=True,
+                        text=True,
+                        timeout=45,
+                    )
+                    break
+                except subprocess.TimeoutExpired:
+                    if attempt == 1:
+                        raise
             wav = tdir / f"seg_{idx}.wav"
             subprocess.run(
                 ["ffmpeg", "-hide_banner", "-v", "error", "-y", "-i", str(aiff), "-ac", "1", "-ar", "44100", str(wav)],
@@ -299,6 +440,32 @@ def plan_local_audio(
             )
             if bid not in item["books"]:
                 item["books"].append(bid)
+        # 同步规划同册跨单元异读（book#Unit Name）的单元级本地补读音频
+        for unit in book.get("units", []):
+            uname = unit.get("name", "")
+            for w in unit.get("words", []):
+                wid = w["id"]
+                urule = rule_for_unit_word(bid, uname, wid, w["hw"], table)
+                if urule is None:
+                    continue
+                if urule.action in ("exclude_atlas_word", "local_prompt") and urule.local_uk_prompt and urule.local_us_prompt:
+                    validate_say_prompt(urule.local_uk_prompt, context=f"{bid}#{uname}:{wid}:uk")
+                    validate_say_prompt(urule.local_us_prompt, context=f"{bid}#{uname}:{wid}:us")
+                    uk_p, us_p = urule.local_uk_prompt, urule.local_us_prompt
+                    aid = local_aid_for(wid, uk_p, us_p)
+                    item = seen_aids.setdefault(
+                        aid,
+                        {
+                            "aid": aid,
+                            "word_id": wid,
+                            "hw": w["hw"],
+                            "uk_prompt": uk_p,
+                            "us_prompt": us_p,
+                            "books": [],
+                        },
+                    )
+                    if bid not in item["books"]:
+                        item["books"].append(bid)
     return sorted(seen_aids.values(), key=lambda x: (x["word_id"], x["aid"]))
 
 
@@ -309,7 +476,7 @@ def pronounce_local(
     local_dir: Path | None = None,
     dry_run: bool = False,
     verify: bool = False,
-    workers: int = 4,
+    workers: int = 6,
 ) -> list[dict]:
     """Generate offline macOS `say` MP3s strictly inside out/local-audio/ for personal local preview."""
     items = plan_local_audio(book_ids, build_dir=build_dir)
@@ -408,6 +575,18 @@ def validate_distributable_dir(publish_dir: Path) -> list[str]:
                     errors.append(f"词典 {rel} 条目 {wid} 残留本地补读引用 aid={aid} (m={entry.get('m', 0)})")
                 if (entry.get("m") or 0) & 1:
                     errors.append(f"词典 {rel} 条目 {wid} 包含已废弃的图片位 bit 1")
+        for bdoc in sorted((data_dir / "books").glob("*.json")) if (data_dir / "books").is_dir() else []:
+            if bdoc.name.endswith(".dict.json"):
+                continue
+            try:
+                bdata = json.loads(bdoc.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+                continue
+            for u in bdata.get("units", []):
+                for w in u.get("words", []):
+                    waid = w.get("aid") or ""
+                    if is_local_only_audio(waid):
+                        errors.append(f"教材 {bdoc.name} {u.get('name')} {w.get('id')} 残留本地补读引用 aid={waid}")
     return errors
 
 
@@ -486,8 +665,21 @@ def verify_publish(
                 total_occ += 1
                 wid = w["id"]
                 e = bdict[wid]
-                bits = e.get("m") or 0
-                aid = e.get("aid") or ""
+                if isinstance(w.get("m"), int):
+                    bits = w["m"]
+                    aid = w.get("aid") or ""
+                    if not expect_local_preview and is_local_only_audio(aid):
+                        errors.append(f"可分发教材 {bid}:{u['name']}:{wid} 引用了本地补读 aid={aid}")
+                    for folder, bit in (("audio/uk", 2), ("audio/us", 4)):
+                        if bits & bit:
+                            mp3 = media_dir / folder / f"{aid}.mp3"
+                            if not aid or not mp3.is_file():
+                                errors.append(f"{bid}:{u['name']}:{wid} 声明了单元音频 bit {bit} 但缺少文件 {folder}/{aid}.mp3")
+                            elif mp3 in checks and not checks[mp3]["ok"]:
+                                errors.append(f"{bid}:{u['name']}:{wid} 引用损坏单元音频 {folder}/{aid}.mp3")
+                else:
+                    bits = e.get("m") or 0
+                    aid = e.get("aid") or ""
                 has_word_audio = bool((bits & 2) and (bits & 4))
                 source = "none"
                 if has_word_audio:

@@ -62,6 +62,7 @@ Page({
     hw: '',
     ipa: '',
     meaning: '',
+    promptMeaning: '',
     example: { en: '', zh: '' },
     cloze: { before: '', after: '' },
     image: '',
@@ -185,7 +186,7 @@ Page({
     const options = step.kind !== 'intro' && step.options
       ? step.options.map((id) => {
         const o = byId.get(id)
-        return { id, label: o ? (step.kind === 'meaning' ? o.meaning : o.hw) : id, state: '' as Option['state'] }
+        return { id, label: o ? (step.kind === 'meaning' ? (o.quizMeaning || o.meaning) : o.hw) : id, state: '' as Option['state'] }
       })
       : []
     stepStart = Date.now()
@@ -204,6 +205,7 @@ Page({
       hw: w.hw,
       ipa: w.ipa,
       meaning: w.meaning,
+      promptMeaning: w.quizMeaning || w.meaning,
       example: w.example || { en: '', zh: '' },
       cloze: w.cloze || { before: '', after: '' },
       image: w.image,

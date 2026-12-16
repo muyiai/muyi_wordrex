@@ -205,6 +205,8 @@ describe('页面模板契约与真实交互回退', () => {
         words: [
           makeWord('watch', '注视；观看', { art: watchArt, senses: [{ pos: 'v.', zh: '注视；观看' }] }),
           makeWord('gas', '汽油', { art: petrolArt }),
+          makeWord('bill', '比尔（男名）', { hw: 'Bill', kind: 'name', req: false, art: 'wr1n-' + '9'.repeat(24), senses: [{ pos: '', zh: '比尔（男名）' }] }),
+          makeWord('bill', '账单', { hw: 'bill', req: true, art: rulerArt, senses: [{ pos: 'n.', zh: '账单' }] }),
         ],
       },
     ],
@@ -213,6 +215,17 @@ describe('页面模板契约与真实交互回退', () => {
     watch: makeEntry('watch', { m: 1 }), // 旧数据带有图片位，无音频
     ruler: makeEntry('ruler', { m: 1 | 2 | 4 | 8 }), // 同时含真实音频
     gas: makeEntry('gas', { m: 0 }),
+    bill: makeEntry('bill', {
+      m: 2 | 4 | 8,
+      senses: [{ pos: 'n.', zh: '账单；钞票' }],
+      ex: [{ en: 'Could we have the bill, please?', zh: '请问可以结账吗？' }],
+      col: ['pay the bill｜付账'],
+      fam: ['billing'],
+      syn: ['invoice'],
+      ant: ['credit'],
+      tip: '注意区分 bill 与 check',
+      tags: ['zk', 'gk'],
+    }),
   }
 
   let storage: Record<string, unknown>
@@ -303,6 +316,35 @@ describe('页面模板契约与真实交互回退', () => {
     expect(String(page.data.ukAudio)).toMatch(/\/audio\/uk\/ruler\.mp3$/)
     expect(String(page.data.usAudio)).toMatch(/\/audio\/us\/ruler\.mp3$/)
     expect(String(page.data.exAudio)).toMatch(/\/audio\/ex\/ruler\.mp3$/)
+
+    // 人名 Bill（kind=name）共享 bill 普通词条：保留同音英美读音与人名插画，彻底隔离账单普通词释义/例句/例句音频/搭配/词族/标签
+    ;(page.onLoad as (q: Record<string, string>) => void)({ book: 'jh-t-7a', u: '1', i: '2' })
+    await flush()
+    expect(page.data.hw).toBe('Bill')
+    expect(page.data.textbook).toBe('比尔（男名）')
+    expect(String(page.data.image)).toMatch(/\/art\/wr1n-999999999999999999999999\.webp$/)
+    expect(String(page.data.ukAudio)).toMatch(/\/audio\/uk\/bill\.mp3$/)
+    expect(String(page.data.usAudio)).toMatch(/\/audio\/us\/bill\.mp3$/)
+    expect(page.data.exAudio).toBe('')
+    expect(page.data.senses).toEqual([])
+    expect(page.data.examples).toEqual([])
+    expect(page.data.cols).toEqual([])
+    expect(page.data.tags).toEqual([])
+    expect(page.data.fam).toBe('')
+    expect(page.data.syn).toBe('')
+    expect(page.data.ant).toBe('')
+    expect(page.data.tip).toBe('')
+
+    // 同名普通词 bill（kind=word）完整保留词典释义、例句、例句音频、搭配与考试标签
+    ;(page.onLoad as (q: Record<string, string>) => void)({ book: 'jh-t-7a', u: '1', i: '3' })
+    await flush()
+    expect(page.data.hw).toBe('bill')
+    expect(page.data.textbook).toBe('n. 账单')
+    expect(String(page.data.exAudio)).toMatch(/\/audio\/ex\/bill\.mp3$/)
+    expect(page.data.senses).toEqual([{ pos: 'n.', zh: '账单；钞票' }])
+    expect(page.data.examples).toEqual([{ en: 'Could we have the bill, please?', zh: '请问可以结账吗？' }])
+    expect(page.data.cols).toEqual([{ en: 'pay the bill', zh: '付账' }])
+    expect(page.data.tags).toEqual(['中考', '高考'])
   })
 
   it('学习页切词（A->B、A->B->A、含无图与回忆作答前）独立替换图片节点且拦截旧错误反例', async () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Cache, DataSource } from '../miniprogram/lib/data'
 import { emptyProgress, Progress, sanitizeProgress, streak } from '../miniprogram/lib/progress'
 import {
-  advance, answer, buildSession, clozeOf, distractors, dueIds, gradeFor, nextNew, quizKind, sessionStats, StudySettings,
+  advance, allStudyWords, answer, buildSession, clozeOf, distractors, dueIds, gradeFor, nextNew, quizKind, sessionStats, StudySettings,
   studyWords, todayPlan,
 } from '../miniprogram/lib/session'
 import { CardState, Grade, Rating, review } from '../miniprogram/lib/srs'
@@ -104,6 +104,30 @@ describe('今日计划与组题', () => {
     }
     // 书里只有一个短语时，干扰项用单词补足，不能只剩正确答案
     expect(distractors(words, words.find((w) => w.id === 'pencil_box')!, 'cloze', 1)).toHaveLength(4)
+  })
+
+  it('选义干扰项按去泄题后的 quizMeaning 去重，避免如 am/is/are 同时显示为相同中文选项', () => {
+    const beBook: Book = {
+      id: 'jh-wy-7a', stage: 'jh', edition: 'wy', editionName: '外研版', publisher: '外研社', grade: 7, term: 'a', volume: '七年级上册',
+      units: [{
+        name: 'Starter',
+        words: [
+          { id: 'am', hw: 'am', senses: [{ pos: 'v.', zh: '是（动词 be 的第一人称单数现在式）' }], req: true },
+          { id: 'is', hw: 'is', senses: [{ pos: 'v.', zh: '是（动词 be 的第三人称单数现在式）' }], req: true },
+          { id: 'are', hw: 'are', senses: [{ pos: 'v.', zh: '是（动词 be 的复数和第二人称单数现在式）' }], req: true },
+          { id: 'draw', hw: 'draw', senses: [{ pos: 'v.', zh: '绘画，画' }], req: true },
+          { id: 'stand', hw: 'stand', senses: [{ pos: 'v.', zh: '站立' }], req: true },
+          { id: 'go', hw: 'go', senses: [{ pos: 'v.', zh: '走；去' }], req: true },
+        ],
+      }],
+    }
+    const list = studyWords(beBook, {}, '')
+    const byId = new Map(list.map((w) => [w.id, w]))
+    for (const w of list) {
+      const opts = distractors(list, w, 'meaning', 12345)
+      const labels = opts.map((id) => byId.get(id)!.quizMeaning || byId.get(id)!.meaning)
+      expect(new Set(labels).size).toBe(labels.length)
+    }
   })
 })
 
@@ -222,7 +246,7 @@ describe('progress', () => {
     const fresh = studyWords(await ds.book('ps-bsd-6a'), dict, '')
     expect(dueIds(p, fresh, NOW)).toEqual(['have', 'am'])
     expect(nextNew(fresh, p, 10)).toEqual(['moon'])
-    expect(fresh.find((w) => w.id === 'am')).toMatchObject({ hw: 'am/is', meaning: 'be的单数第一人称' })
+    expect(fresh.find((w) => w.id === 'am')).toMatchObject({ hw: 'am/is', meaning: 'v. 是（be 的第一、第三人称单数现在式）', quizMeaning: 'v. 是（第一、第三人称单数现在式）' })
     expect(fresh.find((w) => w.id === 'have')).toMatchObject({ hw: 'have/has', meaning: 'vt. 有' })
 
     const sess = buildSession(fresh, 'ps-bsd-6a', p, { dailyNew: 5, retention: 0.9, spell: true }, NOW)
@@ -231,5 +255,88 @@ describe('progress', () => {
     // 含斜杠的并列展示词头不触发拼写题，正常出选义题且答案在选项中
     const reviewSteps = sess.steps.filter((st) => st.id === 'have' || st.id === 'am')
     expect(reviewSteps.every((st) => st.kind === 'meaning' && st.options?.includes(st.id))).toBe(true)
+  })
+
+  it('req 与 core 保持独立语义：白体要求词进每日学习，选学/只要求理解词不进每日学习但保留于全词池', () => {
+    const book: Book = {
+      id: 'ps-pep-5b', stage: 'ps', edition: 'pep', editionName: '人教版', publisher: '人教',
+      grade: 5, term: 'b', volume: '五年级下册',
+      units: [{
+        name: 'Unit 1',
+        words: [
+          { id: 'go_for_a_walk', hw: 'go for a walk', senses: [{ pos: '', zh: '散步' }], req: true, core: true },
+          { id: 'shop', hw: 'shop', senses: [{ pos: '', zh: '去买东西；购物' }], req: true },
+          { id: 'table_tennis', hw: 'table tennis', senses: [{ pos: 'n.', zh: '乒乓球' }], req: false },
+          { id: 'london', hw: 'London', senses: [{ pos: '', zh: '伦敦' }], req: false },
+        ],
+      }],
+    }
+    const dict: BookDict = {
+      go_for_a_walk: { id: 'go_for_a_walk', w: 'go for a walk', kind: 'phrase', senses: [{ pos: '', zh: '散步' }], src: 'textbook' },
+      shop: { id: 'shop', w: 'shop', kind: 'word', senses: [{ pos: 'v.', zh: '购物' }], src: 'atlas' },
+      table_tennis: { id: 'table_tennis', w: 'table tennis', kind: 'phrase', senses: [{ pos: 'n.', zh: '乒乓球' }], src: 'textbook' },
+      london: { id: 'london', w: 'London', kind: 'proper', senses: [{ pos: '', zh: '伦敦' }], src: 'textbook' },
+    }
+    const reqList = studyWords(book, dict, '')
+    expect(reqList.map((w) => w.id)).toEqual(['go_for_a_walk', 'shop'])
+    const allList = allStudyWords(book, dict, '')
+    expect(allList.map((w) => w.id)).toEqual(['go_for_a_walk', 'shop', 'table_tennis', 'london'])
+  })
+
+  it('人名（kind=name）共享普通词词条（如 Wood/Bill）时不带入普通词例句、例句填空题与词性，同名普通词不受影响', () => {
+    const mixedBook: Book = {
+      id: 'ps-jj1-4a', stage: 'ps', edition: 'jj1', editionName: '冀教版(一年级起点)', publisher: '冀教',
+      grade: 4, term: 'a', volume: '四年级上册',
+      units: [{
+        name: 'Unit 1',
+        words: [
+          { id: 'wood', hw: 'Wood', kind: 'name', senses: [{ pos: '', zh: '伍德（姓氏）' }], req: true },
+          { id: 'bill', hw: 'Bill', kind: 'name', senses: [{ pos: '', zh: '比尔（男名）' }], req: false },
+          { id: 'desk', hw: 'desk', senses: [{ pos: 'n.', zh: '书桌' }], req: true },
+        ],
+      }],
+    }
+    const commonBook: Book = {
+      ...mixedBook,
+      id: 'jh-test-7a',
+      units: [{
+        name: 'Unit 1',
+        words: [
+          { id: 'wood', hw: 'wood', senses: [{ pos: 'n.', zh: '木材' }], req: true },
+          { id: 'bill', hw: 'bill', senses: [{ pos: 'n.', zh: '账单' }], req: true },
+        ],
+      }],
+    }
+    const sharedDict: BookDict = {
+      wood: {
+        id: 'wood', w: 'wood', kind: 'word', uk: '/wʊd/', us: '/wʊd/', aid: 'wood', m: 2 | 4 | 8, src: 'atlas',
+        senses: [{ pos: 'n.', zh: '木材；树林' }],
+        ex: [{ en: 'The table is made of wood.', zh: '这张桌子是木头做的。' }],
+      },
+      bill: {
+        id: 'bill', w: 'bill', kind: 'word', uk: '/bɪl/', us: '/bɪl/', aid: 'bill', m: 2 | 4 | 8, src: 'atlas',
+        senses: [{ pos: 'n.', zh: '账单' }],
+        ex: [{ en: 'Could we have the bill, please?', zh: '请问能结账吗？' }],
+      },
+      desk: { id: 'desk', w: 'desk', kind: 'word', senses: [{ pos: 'n.', zh: '书桌' }], src: 'atlas' },
+    }
+    const nameWords = allStudyWords(mixedBook, sharedDict, 'https://cdn.example')
+    const woodName = nameWords.find((w) => w.id === 'wood')!
+    const billName = nameWords.find((w) => w.id === 'bill')!
+    expect(woodName.example).toBeUndefined()
+    expect(woodName.cloze).toBeUndefined()
+    expect(woodName.pos).toBe('')
+    expect(woodName.audio).toBe('https://cdn.example/audio/uk/wood.mp3')
+    expect(billName.example).toBeUndefined()
+    expect(billName.cloze).toBeUndefined()
+    expect(billName.audio).toBe('https://cdn.example/audio/uk/bill.mp3')
+    for (let salt = 0; salt < 50; salt++) {
+      expect(quizKind(woodName, emptyProgress(), S, salt)).not.toBe('cloze')
+      expect(quizKind(billName, emptyProgress(), S, salt)).not.toBe('cloze')
+    }
+
+    const commonWords = studyWords(commonBook, sharedDict, 'https://cdn.example')
+    expect(commonWords.find((w) => w.id === 'wood')!.cloze).toEqual({ before: 'The table is made of ', after: '.' })
+    expect(commonWords.find((w) => w.id === 'bill')!.cloze).toEqual({ before: 'Could we have the ', after: ', please?' })
   })
 })

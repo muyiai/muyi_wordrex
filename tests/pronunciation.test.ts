@@ -767,4 +767,25 @@ describe('教材异读音标按语境修正、播放超时保护与更新缓存�
     expect(hasBookmark(bookmarks, 'nba')).toBe(true)
     expect(prog.cards.nba.reps).toBe(1)
   })
+
+  it('phonetics 能识别元音异读同形词（lead/read/wind/tear/bow/live/Polish）并优先展示课本音标', () => {
+    const cases: [string, string, string, string][] = [
+      ['lead', '/led/', '/liːd/', '/liːd/'],
+      ['read', '/red/', '/riːd/', '/riːd/'],
+      ['wind', '/waɪnd/', '/wɪnd/', '/wɪnd/'],
+      ['tear', '/tɪə(r)/', '/teə/', '/ter/'],
+      ['bow', '/baʊ/', '/bəʊ/', '/boʊ/'],
+      ['live', '/laɪv/', '/lɪv/', '/lɪv/'],
+      ['Polish', '/ˈpəʊlɪʃ/', '/ˈpɒlɪʃ/', '/ˈpɑːlɪʃ/'],
+    ]
+    for (const [hw, tbIpa, dictUk, dictUs] of cases) {
+      const w = makeWord(hw.toLowerCase(), hw, '释义', { ipa: tbIpa })
+      const e = makeEntry(hw.toLowerCase(), { uk: dictUk, us: dictUs })
+      expect(phonetics(w, e), hw).toEqual({ uk: tbIpa, us: '' })
+    }
+    // 同读音不误判
+    const normal = makeWord('lead', 'lead', '带领', { ipa: '/liːd/' })
+    const normalEntry = makeEntry('lead', { uk: '/liːd/', us: '/liːd/' })
+    expect(phonetics(normal, normalEntry)).toEqual({ uk: '/liːd/', us: '/liːd/' })
+  })
 })

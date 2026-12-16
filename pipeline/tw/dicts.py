@@ -6,6 +6,7 @@ enrich 再按需要的词流式读一遍取整行。
 import csv
 import json
 import re
+import unicodedata
 from functools import lru_cache
 
 from .paths import PIPELINE
@@ -37,6 +38,26 @@ def ecdict_words():
             key = row[0].lower()
             ranks[key] = min(rank, ranks.get(key, UNRANKED))
     return ranks
+
+
+@lru_cache(maxsize=None)
+def ecdict_common_zh():
+    """常用词（有考纲标签或词频 <= 50000）的中文释义缓存，供 OCR 语义核对使用，约 3 MB 内存。"""
+    zh = {}
+    with open(ECDICT_CSV, encoding="utf-8", newline="") as f:
+        reader = csv.reader(f)
+        next(reader)
+        for row in reader:
+            if len(row) < 10 or not row[3]:
+                continue
+            has_tag = bool(row[7].strip())
+            r = min((int(x) for x in (row[8], row[9]) if x and x != "0"), default=UNRANKED)
+            if not has_tag and r > 50000:
+                continue
+            key = row[0].lower()
+            prev = zh.get(key)
+            zh[key] = f"{prev} {row[3]}" if prev else row[3]
+    return zh
 
 
 def rank(word):
@@ -99,11 +120,20 @@ def lemmas():
 PLACEHOLDERS = {"sth", "sb", "sp", "one's", "oneself", "sb's", "sth's", "somebody", "something", "doing", "do"}
 
 
+def ascii_fold(text):
+    """去掉拉丁重音符（café -> cafe，Niépce -> Niepce），便于查词典而不改课本原词头。"""
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+
+
 def variants(word):
-    """查词典时的候选写法：Mr. -> mr / mr.，e-mail -> email / e mail，P.E. -> pe。"""
+    """查词典时的候选写法：Mr. -> mr / mr.，e-mail -> email / e mail，P.E. -> pe，café -> cafe。"""
     w = word.lower()
+    folded = ascii_fold(w)
     out = [w, w.rstrip("."), w.replace(".", ""), w.replace("-", ""), w.replace("-", " "), w.replace(" ", "-"),
            w.replace(" ", "")]
+    if folded != w:
+        out += [folded, folded.rstrip("."), folded.replace(".", ""), folded.replace("-", ""),
+                folded.replace("-", " "), folded.replace(" ", "-"), folded.replace(" ", "")]
     return list(dict.fromkeys(v for v in out if v))
 
 
