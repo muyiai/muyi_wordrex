@@ -177,6 +177,52 @@ describe('text', () => {
     expect(lexicalEntryFor(word({ id: 'fast', hw: 'fast', req: true, senses: [{ pos: 'adj.', zh: '快速的' }] }), fastDict)).toBe(fastDict)
   })
 
+  it('phonetics 优先尊重课本异读、缩写与斜杠并列音标，不被冲突词典读音覆盖', () => {
+    const baseDict: Entry = { id: 'x', w: 'x', aid: 'x', kind: 'word', src: 'atlas', m: 6, uk: '/x/', us: '/x/', senses: [] }
+    // IT / MR / ID / No. / 上午 am
+    expect(phonetics(
+      word({ id: 'it_abbr', hw: 'IT', kind: 'abbr', ipa: '/ˌaɪ ˈtiː/' }),
+      { ...baseDict, id: 'it_abbr', w: 'IT', uk: '/ˌaɪ ˈtiː/', us: '/ˌaɪ ˈtiː/' },
+    )).toEqual({ uk: '/ˌaɪ ˈtiː/', us: '/ˌaɪ ˈtiː/' })
+    expect(phonetics(
+      word({ id: 'it_abbr', hw: 'IT', kind: 'abbr', ipa: '/ˌaɪ ˈtiː/' }),
+      { ...baseDict, id: 'it', w: 'it', uk: '/ɪt/', us: '/ɪt/' },
+    )).toEqual({ uk: '/ˌaɪ ˈtiː/', us: '' })
+    expect(phonetics(
+      word({ id: 'mr', hw: 'MR', kind: 'abbr', ipa: '/ˌem ˈɑː(r)/' }),
+      { ...baseDict, id: 'mr', w: 'Mr', uk: '/ˈmɪstə(r)/', us: '/ˈmɪstər/' },
+    )).toEqual({ uk: '/ˌem ˈɑː(r)/', us: '' })
+    expect(phonetics(
+      word({ id: 'no', hw: 'No.', kind: 'abbr', ipa: '/ˈnʌmbə(r)/' }),
+      { ...baseDict, id: 'no', w: 'no', uk: '/nəʊ/', us: '/noʊ/' },
+    )).toEqual({ uk: '/ˈnʌmbə(r)/', us: '' })
+    expect(phonetics(
+      word({ id: 'am', hw: 'am', kind: 'abbr', ipa: '/ˌeɪ ˈem/' }),
+      { ...baseDict, id: 'am', w: 'am', uk: '/æm/', us: '/æm/' },
+    )).toEqual({ uk: '/ˌeɪ ˈem/', us: '' })
+    // 过去式 read / 动词 excuse / 动词 buffet / 动词 contrast / 并列 am/is
+    expect(phonetics(
+      word({ id: 'read', hw: 'read', ipa: '/red/' }),
+      { ...baseDict, id: 'read', w: 'read', uk: '/riːd/', us: '/riːd/' },
+    )).toEqual({ uk: '/red/', us: '' })
+    expect(phonetics(
+      word({ id: 'excuse', hw: 'excuse', ipa: '/ɪkˈskjuːz/' }),
+      { ...baseDict, id: 'excuse', w: 'excuse', uk: '/ɪkˈskjuːs/', us: '/ɪkˈskjuːs/' },
+    )).toEqual({ uk: '/ɪkˈskjuːz/', us: '' })
+    expect(phonetics(
+      word({ id: 'buffet', hw: 'buffet', ipa: '/ˈbʌfɪt/' }),
+      { ...baseDict, id: 'buffet', w: 'buffet', uk: '/ˈbʊfeɪ/', us: '/bəˈfeɪ/' },
+    )).toEqual({ uk: '/ˈbʌfɪt/', us: '' })
+    expect(phonetics(
+      word({ id: 'contrast', hw: 'contrast', ipa: '/kənˈtrɑːst/' }),
+      { ...baseDict, id: 'contrast', w: 'contrast', uk: '/ˈkɒntrɑːst/', us: '/ˈkɑːntræst/' },
+    )).toEqual({ uk: '/kənˈtrɑːst/', us: '' })
+    expect(phonetics(
+      word({ id: 'am/is', hw: 'am/is', ipa: '/æm; ɪz/' }),
+      { ...baseDict, id: 'am/is', w: 'am/is', uk: '/æm/', us: '/æm/' },
+    )).toEqual({ uk: '/æm; ɪz/', us: '' })
+  })
+
   it('单元统计', () => {
     expect(unitStats({ name: 'Unit 1', words: [word(), word({ req: false })] })).toEqual({ total: 2, req: 1 })
   })

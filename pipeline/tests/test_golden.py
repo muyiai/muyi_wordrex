@@ -390,3 +390,92 @@ def test_req_and_core_semantics_across_series():
     assert find(load("jh-bsd-9"), "Unit 6", "Inc.")["req"] is False
     assert all(not w["req"] for u in load("jh-bsd-9")["units"] if u["name"] == "Places and Names" for w in u["words"])
     assert find(load("sh-bsd-x3"), "Unit 7", "bachelor's degree")["req"] is False
+
+
+def test_ipa_integrity_all_146_books():
+    """回归：外研七下 432 项真值音标、p+元音防页码误删、异读与缩写音标对齐，以及全 146 册零乱码。"""
+    import json
+    import re
+    from pathlib import Path
+    norm_dir = Path(__file__).resolve().parent.parent / "out" / "normalized"
+    enriched_path = Path(__file__).resolve().parent.parent / "out" / "enriched.json"
+    if not (norm_dir / "jh-wy-7b.json").is_file() or not enriched_path.is_file():
+        pytest.skip("requires normalized and enriched outputs")
+
+    def find(bid, uname, wid):
+        bk = json.loads((norm_dir / f"{bid}.json").read_text(encoding="utf-8"))
+        for u in bk["units"]:
+            if u["name"] == uname:
+                for w in u["words"]:
+                    if w["id"] == wid:
+                        return w
+        raise AssertionError(f"missing {bid} {uname} {wid}")
+
+    # 1) p + 元音音标修复（防止 PAGE_REF_RE 误删 pə/pɑ/pɔ/pɜ）
+    assert find("jh-wy-7a", "Module 2", "police")["ipa"] == "/pəˈliːs/"
+    assert find("jh-wy-7a", "Module 4", "potato")["ipa"] == "/pəˈteɪtəʊ/"
+    assert find("jh-wy-7a", "Module 4", "important")["ipa"] == "/ɪmˈpɔːtnt/"
+    assert find("jh-pep-9", "Unit 8", "purpose")["ipa"] == "/pɜː(r)pəs/"
+    assert find("jh-wy-8a", "Proper names", "parkville")["ipa"] == "/ˈpɑːkvɪl/"
+    assert find("jh-wy-8b", "Proper names", "nepal")["ipa"] == "/nəˈpɔːl/"
+    assert find("jh-wy-9b", "Proper names", "singapore")["ipa"] == "/ˌsɪŋəˈpɔː/"
+    assert find("jh-wy-9a", "Proper names", "poland")["ipa"] == "/ˈpəʊlənd/"
+
+    # 2) 外研七下 432 项印刷音标 + 杂音标定点恢复
+    assert find("jh-wy-7b", "Module 1", "crayon")["ipa"] == "/ˈkreɪɒn/"
+    assert find("jh-wy-7b", "Module 1", "eraser")["ipa"] == "/ɪˈreɪzə/"
+    assert find("jh-wy-7b", "Module 1", "whose")["ipa"] == "/huːz/"
+    assert find("jh-wy-7b", "Module 6", "metre")["ipa"] == "/ˈmiːtə/"
+    assert find("jh-wy-7b", "Module 12", "centre")["ipa"] == "/ˈsentə/"
+    assert find("jh-hj-7b", "Unit 3", "mean")["ipa"] == "/miːn/"
+    assert find("jh-hj-7b", "Unit 7", "group")["ipa"] == "/ɡruːp/"
+    assert find("sh-pep-b3", "Unit 3", "tai_chi")["ipa"] == "/ˌtaɪ ˈtʃiː/"
+    assert find("sh-pep-x2", "Unit 3", "junk_food").get("ipa", "") == ""
+    assert find("jh-yl-7b", "Unit 7", "could")["ipa"] == "/kəd; kʊd/"
+    assert find("sh-yl-b2", "Unit 2", "backwards")["ipa"] == "/ˈbækwədz/"
+    assert find("sh-yl-b1", "Unit 3", "behaviour")["ipa"] == "/bɪˈheɪvjə(r)/"
+    assert find("sh-yl-b2", "Unit 3", "honour")["ipa"] == "/ˈɒnə(r)/"
+    assert find("sh-yl-x2", "Unit 4", "analyse")["ipa"] == "/ˈænəlaɪz/"
+
+    # 3) 异读、缩写、斜杠并列音标对齐
+    assert find("jh-wy-7a", "Module 5", "it_abbr")["ipa"] == "/ˌaɪ ˈtiː/"
+    assert find("sh-bsd-b2", "Unit 4", "mr")["ipa"] == "/ˌem ˈɑː(r)/"
+    assert find("jh-bsd-8b", "Unit 1", "id")["ipa"] == "/ˌaɪ ˈdiː/"
+    assert find("ps-wy-4a", "Module 1", "no")["ipa"] == "/ˈnʌmbə(r)/"
+    assert find("ps-wy1-4b", "Module 7", "am")["ipa"] == "/ˌeɪ ˈem/"
+    assert find("ps-bsd-6a", "Unit 1", "am")["ipa"] == "/æm; ɪz/"
+    assert find("ps-wy-5b", "Module 9", "read")["ipa"] == "/red/"
+    assert find("jh-bsd-7b", "Unit 2", "excuse")["ipa"] == "/ɪkˈskjuːz/"
+    assert find("sh-bsd-b1", "Unit 1", "graduate")["ipa"] == "/ˈɡrædʒueɪt/"
+    # contrast 六册正反例：sh-hj-b2 / sh-yl-x3 为动词 /kənˈtrɑːst/，其余四册名词为 /ˈkɒntrɑːst/
+    assert find("sh-hj-b2", "Unit 3", "contrast")["ipa"] == "/kənˈtrɑːst/"
+    assert find("sh-yl-x3", "Unit 1", "contrast")["ipa"] == "/kənˈtrɑːst/"
+    assert find("sh-bsd-x1", "Unit 1", "contrast")["ipa"] == "/ˈkɒntrɑːst/"
+    assert find("sh-hj-x1", "Unit 1", "contrast")["ipa"] == "/ˈkɒntrɑːst/"
+    assert find("sh-pep-b2", "Unit 1", "contrast")["ipa"] == "/ˈkɒntrɑːst/"
+    assert find("sh-wy-x1", "UNIT 4", "contrast")["ipa"] == "/ˈkɒntrɑːst/"
+
+    # 4) 全 146 册与 enriched.json 零控制符、零 GWIPA 乱码、零西里尔 є、零残缺 /( /
+    bad_re = re.compile(r"[\x00-\x1f\x7f-\x9f\u0454\u03b5«Ã#]|/\(/")
+    for p in sorted(norm_dir.glob("*.json")):
+        bk = json.loads(p.read_text(encoding="utf-8"))
+        for u in bk["units"]:
+            for w in u["words"]:
+                ipa = w.get("ipa") or ""
+                assert not bad_re.search(ipa), f"bad book ipa in {bk['id']} {u['name']} {w['id']}: {ipa!r}"
+                assert not re.search(r"[\u4e00-\u9fff]", ipa), f"cjk in ipa {bk['id']} {w['id']}: {ipa!r}"
+
+    enriched = json.loads(enriched_path.read_text(encoding="utf-8"))
+    for wid, ent in enriched.items():
+        for k in ("uk", "us"):
+            ipa = ent.get(k) or ""
+            assert not bad_re.search(ipa), f"bad dict {k} ipa for {wid}: {ipa!r}"
+            assert not re.search(r"[\u4e00-\u9fff]", ipa), f"cjk in dict {k} ipa for {wid}: {ipa!r}"
+
+    # 5) build/catalog.json 必须与全量 146 册 QA 报告同步（138 通过 + 8 项已核实教材例外）
+    cat_path = Path(__file__).resolve().parent.parent / "out" / "build" / "catalog.json"
+    if cat_path.is_file():
+        cat = json.loads(cat_path.read_text(encoding="utf-8"))
+        books = [b for s in cat["stages"] for e in s["editions"] for b in e["books"]]
+        assert len(books) == 146
+        assert sum(1 for b in books if b.get("qa")) == 138

@@ -786,7 +786,9 @@ def test_ear_audited_abbreviations_and_unit_heteronyms():
     assert pronunciation.auto_say_prompts("Jul.") == ("July", "July")
     assert pronunciation.rule_for_entry("ps-jj-4b", "jun", ["Jun."], rules).atlas_aid == "june"
     assert pronunciation.rule_for_entry("ps-jj-4b", "jul", ["Jul."], rules).atlas_aid == "july"
-    assert pronunciation.rule_for_entry("jh-yl-8a", "sec", ["sec"], rules).atlas_aid == "second"
+    r_sec = pronunciation.rule_for_entry("jh-yl-8a", "sec", ["sec"], rules)
+    assert r_sec is not None and r_sec.action == "exclude_atlas_word"
+    assert (r_sec.local_uk_prompt, r_sec.local_us_prompt) == ("sec", "sec")
     assert pronunciation.rule_for_entry("jh-bsd-9", "cm", ["cm"], rules).atlas_aid == "centimetre"
     r_grad_n = pronunciation.rule_for_entry("jh-bsd-7b", "graduate", ["graduate"], rules)
     assert r_grad_n is not None and r_grad_n.action == "exclude_atlas_word"
@@ -811,14 +813,29 @@ def test_ear_audited_abbreviations_and_unit_heteronyms():
         ("jh-hj-7a", "make_snowmen", "make snowmen", "make snow men"),
         ("ps-wy1-1b", "miaow", "miaow", "meow"),
         ("jh-yl-7b", "miaow", "miaow", "meow"),
+        ("sh-hj-b3", "chang'e-4", "Chang'e-4", "Chang uh Four"),
+        ("jh-wy-7a", "ac_milan", "AC Milan", "A C Milan"),
+        ("sh-pep-b3", "the_ob-gyn_department", "the OB-GYN department", "the O B G Y N department"),
+        ("sh-bsd-b1", "graduate_from", "graduate from", "gradjooate from"),
+        ("jh-pep-9", "separate_from", "separate from", "sepuh-rate from"),
     ]
     for bid, wid, hw, prompt in phrase_checks:
         r = pronunciation.rule_for_entry(bid, wid, [hw], rules)
         assert r is not None and r.action == "local_prompt"
         assert (r.local_uk_prompt, r.local_us_prompt) == (prompt, prompt)
-    # 负例：in the lead / close to / row 保持不受影响
+    # 独立英美提示项：record player 与动词首义 contrast
+    r_rp = pronunciation.rule_for_entry("jh-bsd-8b", "record_player", ["record player"], rules)
+    assert r_rp is not None and r_rp.action == "local_prompt"
+    assert (r_rp.local_uk_prompt, r_rp.local_us_prompt) == ("record player", "reckord player")
+    for bid in ("sh-hj-b2", "sh-yl-x3"):
+        r_con = pronunciation.rule_for_entry(bid, "contrast", ["contrast"], rules)
+        assert r_con is not None and r_con.action == "local_prompt"
+        assert (r_con.local_uk_prompt, r_con.local_us_prompt) == ("cun-trahst", "cun-trast")
+    # 负例：in the lead / close to / 名词册 contrast 保持不受影响
     assert pronunciation.rule_for_entry("sh-wy-b1", "in_the_lead", ["in the lead"], rules) is None
     assert pronunciation.rule_for_entry("jh-pep-8a", "close_to", ["close to"], rules) is None
+    assert pronunciation.rule_for_entry("sh-pep-b2", "contrast", ["contrast"], rules) is None
+    assert pronunciation.rule_for_entry("sh-wy-x1", "contrast", ["contrast"], rules) is None
 
 
 def test_auto_say_prompts_sb_sth_and_multi_slash_phrases():

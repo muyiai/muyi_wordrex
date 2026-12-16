@@ -605,9 +605,10 @@ def parse_entry(lines, hw_colors=None, allow_italic_titles=False):
 
     for idx, s in enumerate(spans):
         text = s["text"]
-        for ref in PAGE_REF_RE.findall(text):
-            pages.append(ref.replace(" ", ""))
-        text = PAGE_REF_RE.sub("", text)
+        if not is_ipa(s):
+            for ref in PAGE_REF_RE.findall(text):
+                pages.append(ref.replace(" ", ""))
+            text = PAGE_REF_RE.sub("", text)
         if not text.strip():
             if phase == "hw" and hw_parts and any(ch in text for ch in (" ", "\t", "\u00a0", "\u2002", "\u2003")):
                 saw_hw_space = True

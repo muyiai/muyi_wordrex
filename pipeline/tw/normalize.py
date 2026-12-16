@@ -518,7 +518,48 @@ def _all_tokens_known(hw):
 _ATLAS_ZH_INDEX = None
 OCR_FIXES_TSV = CONFIG / "ocr_fixes.tsv"
 OCR_ERRATA_TSV = CONFIG / "ocr_errata.tsv"
+IPA_FIXES_TSV = CONFIG / "ipa_fixes.tsv"
 _PILOT_BOOKS = {"ps-pep-3a", "jh-pep-7a", "sh-wy-b1"}
+
+
+@lru_cache(maxsize=None)
+def load_ipa_fixes():
+    """经原书印刷页逐条核对的 PDF 音标损坏校正表（如外研七下 GWIPA 矢量化/图元化音标），仅修 ipa 字段，不动词头/释义/指纹。"""
+    if not IPA_FIXES_TSV.exists():
+        return {}
+    fixes = {}
+    with open(IPA_FIXES_TSV, encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f, delimiter="\t"):
+            key = ((row.get("book") or "").strip(), (row.get("unit") or "").strip(), (row.get("id") or "").strip())
+            ipa = (row.get("ipa") or "").strip()
+            if key[0] and key[2] and ipa:
+                fixes[key] = ipa
+    return fixes
+
+
+def _clean_ipa(book_id, unit_name, wid, raw_ipa):
+    fixed = load_ipa_fixes().get((book_id, unit_name, wid))
+    if fixed is not None:
+        return fixed
+    if not raw_ipa:
+        return ""
+    s = raw_ipa.replace("\xa0", " ").replace("；", "; ").strip()
+    # 剥离译林等教材音标尾部残缺变体括注（如 /bɪˈheɪvjə(r)/ (AmE/、/ˈænəlaɪz/ /(AmEanalyze)/、/ˈbækwədz/ (/）
+    s = re.sub(r"\s*/?\s*\(\s*(?:AmE|BrE|NAmE)[^)]*\)?\s*/?\s*$", "", s).strip()
+    s = re.sub(r"\s*\(\s*/?\s*$", "", s).strip()
+    # 规范 NAmE / BrE / also 与后随音标之间的缺失空格，保留全部真实英美变体
+    s = re.sub(r"\b(NAmE|BrE|AmE|also)(?=[^\s;),/])", r"\1 ", s)
+    s = re.sub(r"\s+;", ";", s)
+    s = re.sub(r";(?=\S)", "; ", s)
+    s = re.sub(r"/\s+", "/", s)
+    s = re.sub(r"\s+/", "/", s)
+    s = re.sub(r"\s{2,}", " ", s).strip()
+    # 过滤完全不含任何音标字母的残片（如 sh-pep-x2 junk food 括注误入的 /(/）
+    if not re.search(r"[a-zæɑɒɔəɜɛɪʊʌʃʒθðŋɡ]", s):
+        return ""
+    if s.startswith("/") and s.count("/") == 1:
+        s += "/"
+    return s
 
 
 @lru_cache(maxsize=None)
@@ -1239,10 +1280,11 @@ def normalize_book(extracted):
                 core_flag = wid != "table_tennis"
             else:
                 core_flag = e["core"]
+            raw_ipa_for_clean = "" if e.get("ocr") else e["ipa"]
             word = {
                 "id": wid,
                 "hw": fixed,
-                "ipa": "" if e.get("ocr") else e["ipa"],  # OCR 认出来的音标不可靠（she /j:/），宁缺毋滥
+                "ipa": _clean_ipa(extracted["id"], unit["name"], wid, raw_ipa_for_clean),  # OCR 原始音标不可靠丢弃，但保留经原页核准的 ipa_fixes.tsv
                 "senses": [] if bad_zh else senses,
                 "kind": classify(fixed, senses),
                 "core": core_flag,

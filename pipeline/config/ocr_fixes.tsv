@@ -1403,3 +1403,6 @@ jh-pep-8b	Unit 8	Pop		pop	n. 流行音乐；流行乐曲	核人教八下 p.131(p
 jh-pep-8b	Unit 8	Laughter		laughter	n. 笑；笑声	核人教八下 p.131(paper-case26b): 恢复小写与词性 n.
 sh-bsd-b2	Unit 5	breathe		breathe	vi. & vt. 呼吸	核北师必修二 p.110(paper-case26b): 修正 vi. & w. -> vi. & vt.
 sh-bsd-x3	Unit 8	flutter		flutter	vi. & vt. （在空中）飘扬，飘动；振（翼），拍打（翅膀）	核北师选必三 p.117(paper-case26b): 修正 vi. & w. -> vi. & vt.
+jh-wy-8a	Module 12	What's wrong with...?	……怎么了？	What's wrong with...?	怎么了？	核外研八上 p149: 重抽后保持已冻结图义指纹(058cc9338cdca8ed)与中文释义不变
+jh-wy-8b	Module 2	dreamed; dreamt dreamt		__DROP__		核外研八下 p119: dream 过去式/过去分词折行合并残串，非独立词条
+jh-wy-9a	Module 4	burn		burn	（使）烧焦；（使）烤糊	核外研九上 p151: 补回 burnt 折行去除后 burn 的完整中文释义（保留 pos=v 与冻结指纹）

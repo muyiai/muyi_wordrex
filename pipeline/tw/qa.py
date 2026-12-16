@@ -86,8 +86,15 @@ def main(ids=None):
         extracted = json.loads((EXTRACT_DIR / f.name).read_text(encoding="utf-8"))
         results.append(check_book(extracted, normalized))
     QA_DIR.mkdir(parents=True, exist_ok=True)
-    (QA_DIR / "report.md").write_text(render(results), encoding="utf-8")
-    (QA_DIR / "report.json").write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
+    merged = results
+    report_json = QA_DIR / "report.json"
+    if ids and report_json.is_file():
+        by_id = {r["id"]: r for r in json.loads(report_json.read_text(encoding="utf-8"))}
+        for r in results:
+            by_id[r["id"]] = r
+        merged = [by_id[k] for k in sorted(by_id)]
+    (QA_DIR / "report.md").write_text(render(merged), encoding="utf-8")
+    report_json.write_text(json.dumps(merged, ensure_ascii=False, indent=1), encoding="utf-8")
     for r in results:
         cov = f"{r['coverage']:.1%}" if r["coverage"] is not None else "无总表"
         print(f"qa: {r['id']} 覆盖率 {cov} 缺 {len(r['missing'])} 多 {len(r['extra'])} {'通过' if r['pass'] else '待查'}")

@@ -192,7 +192,7 @@ jh-yl-8a	furthest_farthest	furthest farthest	local_prompt		furthest || farthest	
 ps-wy-4a	no	No.	exclude_atlas_word		number	number	课本教编号缩略词 No.（第……号），避免套用否定词 no
 ps-jj-4b	jun	Jun.	atlas_alias	june			课本为六月缩写，走词光 june 英美原音
 ps-jj-4b	jul	Jul.	atlas_alias	july			课本为七月缩写，走词光 july 英美原音（避免 say 误读 jool）
-jh-yl-8a	sec	sec	atlas_alias	second			课本原文 = second 秒，走词光 second 英美原音
+jh-yl-8a	sec	sec	exclude_atlas_word		sec	sec	译林八上 p126 原书明注 sec. /sek/ abbr. (= second) 秒；常规包不启 second 避免音标冲突，本机以无点 sec 读出 /sek/
 jh-bsd-9	cm	cm	atlas_alias	centimetre			课本义厘米，走词光 centimetre 英美原音（英 centimetre / 美 centimeter）
 jh-pep-8b	cm	cm	atlas_alias	centimetre			课本义厘米，走词光 centimetre 英美原音（英 centimetre / 美 centimeter）
 sh-pep-b3	cm	cm	atlas_alias	centimetre			课本义厘米，走词光 centimetre 英美原音（英 centimetre / 美 centimeter）
@@ -224,3 +224,11 @@ ps-pep1-3b	make_a_snowman	make a snowman	local_prompt		make a snow man	make a sn
 jh-hj-7a	make_snowmen	make snowmen	local_prompt		make snow men	make snow men	实听双音似 snau-men，拆作 make snow men 读准 /snəʊ/
 ps-wy1-1b	miaow	miaow	local_prompt		meow	meow	实听 miaow 两轨似 maow/my-ow，本机改用 meow 读准 /miˈaʊ/
 jh-yl-7b	miaow	miaow	local_prompt		meow	meow	实听 miaow 两轨似 maow/my-ow，本机改用 meow 读准 /miˈaʊ/
+sh-hj-b3	chang'e-4	Chang'e-4	local_prompt		Chang uh Four	Chang uh Four	实听 Chang'e-4 误读 change four，本机改用 Chang uh Four 读出双音节嫦娥四号
+jh-wy-7a	ac_milan	AC Milan	local_prompt		A C Milan	A C Milan	实听英音把 A 读成冠词 /ə/，本机改用 A C Milan 逐字母读出 AC
+sh-pep-b3	the_ob-gyn_department	the OB-GYN department	local_prompt		the O B G Y N department	the O B G Y N department	实听英音把 OB-GYN 误读 O B gin，本机改用逐字母 the O B G Y N department
+sh-bsd-b1	graduate_from	graduate from	local_prompt		gradjooate from	gradjooate from	实听两轨均读名词尾，本机改用动词读音 gradjooate from
+jh-bsd-8b	record_player	record player	local_prompt		record player	reckord player	实听美音误读 record 动词重音，英音保持 record player、美音用 reckord player
+jh-pep-9	separate_from	separate from	local_prompt		sepuh-rate from	sepuh-rate from	课本义“分离；隔开”为动词短语，本机改用 sepuh-rate from（独立词 separate 保持形容词）
+sh-hj-b2	contrast	contrast	local_prompt		cun-trahst	cun-trast	课本首义动词 /kənˈtrɑːst/，本机英音 cun-trahst / 美音 cun-trast（常规包与其他名词册不变）
+sh-yl-x3	contrast	contrast	local_prompt		cun-trahst	cun-trast	课本首义动词 /kənˈtrɑːst/，本机英音 cun-trahst / 美音 cun-trast（常规包与其他名词册不变）

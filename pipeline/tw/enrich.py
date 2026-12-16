@@ -13,13 +13,18 @@ from .paths import OUT
 
 ENRICHED = OUT / "enriched.json"
 
-ECDICT_IPA = str.maketrans({"'": "ˈ", ",": "ˌ", "ә": "ə", ":": "ː", "^": "ɡ"})
+ECDICT_IPA = str.maketrans({"'": "ˈ", ",": "ˌ", "ә": "ə", "є": "ɛ", "ε": "ɛ", ":": "ː", "^": "ɡ", "\xa0": " "})
 ECDICT_POS_RE = re.compile(r"^([a-z]+\.(?:\s*&\s*[a-z]+\.)?)\s*(.*)$")
 ECDICT_TAGS = ("zk", "gk", "cet4", "cet6", "ky", "toefl", "ielts", "gre")
 
 
 def ecdict_ipa(phonetic):
-    return f"/{phonetic.translate(ECDICT_IPA)}/" if phonetic else ""
+    if not phonetic:
+        return ""
+    s = phonetic.translate(ECDICT_IPA).replace("(?@)", "").strip()
+    s = re.sub(r"^\.", "ˌ", s)
+    s = re.sub(r"\s{2,}", " ", s).strip()
+    return f"/{s}/" if s else ""
 
 
 def ecdict_senses(translation, limit=4):
@@ -176,8 +181,19 @@ def build_entry(wid, occ, atlas, ecdict, forged=None):
             entry.update({"senses": occ["senses"], "src": "textbook"})
     else:
         entry.update({"senses": occ["senses"], "src": "textbook"})
-    if not entry.get("uk") and occ.get("ipa"):
-        entry["uk"] = occ["ipa"]
+    if wid == "it_abbr":
+        entry["uk"] = "/ˌaɪ ˈtiː/"
+        entry["us"] = "/ˌaɪ ˈtiː/"
+    elif wid == "us_abbr":
+        entry["uk"] = "/ˌjuː ˈes/"
+        entry["us"] = "/ˌjuː ˈes/"
+    elif not entry.get("uk") and occ.get("ipa"):
+        raw_ipa = occ["ipa"].strip()
+        # 多词专名在个别教材中仅注其中一个词的局部音标（如 River Thames /teɪmz/、Pacific Ocean /ˈəʊʃn/），
+        # 保留于本册 BookWord.ipa，但不污染全局共享词典 dictUk 以免影响其他教材
+        is_partial_phrase_ipa = len(occ["hw"].split()) >= 2 and raw_ipa.count("/") <= 2 and " " not in raw_ipa
+        if not is_partial_phrase_ipa:
+            entry["uk"] = raw_ipa
     if not entry["senses"]:
         entry["senses"] = occ["senses"]
     if wid in _INFLECTED_SENSES and entry.get("senses"):

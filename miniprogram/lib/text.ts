@@ -227,8 +227,9 @@ function conflictsWithTextbookIpa(textbookIpa: string, dictUk: string): boolean 
     return true
   }
 
-  // 5) 典型元音异读同形词（lead /led/ vs /liːd/、read /red/ vs /riːd/、wind /waɪnd/ vs /wɪnd/、
-  //    tear /tɪə(r)/ vs /teə(r)/、bow /baʊ/ vs /bəʊ/、live /laɪv/ vs /lɪv/、Polish /ˈpəʊlɪʃ/ vs polish /ˈpɒlɪʃ/）
+  // 5) 典型元音/缩写异读同形词（lead /led/ vs /liːd/、read /red/ vs /riːd/、wind /waɪnd/ vs /wɪnd/、
+  //    tear /tɪə(r)/ vs /teə(r)/、bow /baʊ/ vs /bəʊ/、live /laɪv/ vs /lɪv/、Polish /ˈpəʊlɪʃ/ vs polish /ˈpɒlɪʃ/、
+  //    buffet /ˈbʌfɪt/ vs /ˈbʊfeɪ/、IT /ˌaɪ ˈtiː/ vs it /ɪt/、ID /ˌaɪ ˈdiː/ vs id /id/、MR /ˌem ˈɑː(r)/ vs Mr /mɪstə(r)/、No. /ˈnʌmbə(r)/ vs no /nəʊ/）
   const tbNoR = tbCore.replace(/r$/, '')
   const duNoR = duCore.replace(/r$/, '')
   const VOWEL_HETERONYM_PAIRS: readonly [string, string][] = [
@@ -240,6 +241,14 @@ function conflictsWithTextbookIpa(textbookIpa: string, dictUk: string): boolean 
     ['laɪv', 'lɪv'],
     ['pəʊlɪʃ', 'pɒlɪʃ'],
     ['pəʊlɪʃ', 'pɑlɪʃ'],
+    ['bʌfɪt', 'bʊfeɪ'],
+    ['bʌfɪt', 'bəfeɪ'],
+    ['aɪti', 'ɪt'],
+    ['jues', 'ʌs'],
+    ['aɪdi', 'ɪd'],
+    ['aɪdi', 'id'],
+    ['emɑ', 'mɪstə'],
+    ['nʌmbə', 'nəʊ'],
   ]
   if (VOWEL_HETERONYM_PAIRS.some(([a, b]) => (tbNoR === a && duNoR === b) || (tbNoR === b && duNoR === a))) {
     return true
@@ -248,8 +257,14 @@ function conflictsWithTextbookIpa(textbookIpa: string, dictUk: string): boolean 
   return false
 }
 
-/** 音标：词光（带重音、英美两种）优先，其次课本；若课本标注明确异读（如 excuse v. / graduate v. / update n.），按教材语境修正。 */
+/** 音标：词光（带重音、英美两种）优先，其次课本；若课本标注明确异读（如 excuse v. / graduate v. / buffet v. / IT / MR / No.）或并列双词形（am/is、have/has），按教材语境修正。 */
 export function phonetics(word: BookWord, entry?: Entry): { uk: string; us: string } {
+  if (word.ipa && word.hw.includes('/') && word.ipa.includes(';')) {
+    return { uk: word.ipa, us: '' }
+  }
+  if (word.ipa && word.kind === 'abbr' && !lexicalEntryFor(word, entry)) {
+    return { uk: word.ipa, us: '' }
+  }
   if (word.ipa && entry?.uk && conflictsWithTextbookIpa(word.ipa, entry.uk)) {
     return { uk: word.ipa, us: '' }
   }
