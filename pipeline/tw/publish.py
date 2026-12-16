@@ -1,8 +1,11 @@
 """Prepare data and local assets under out/publish, then swap them in together.
 
 Images are rendered solely from Wordrex source drawings. Audio is independent:
-preserve verified existing recordings and handle subset republishing without
-changing the textbook, dictionary or catalog metadata of an unselected edition.
+- Default distributable publish (out/publish): ONLY verified pinned Word Atlas
+  (CC BY 4.0) or forge recordings; strictly forbids local macOS `say` files (`wr-local-*`).
+- Opt-in personal local preview (--local-preview -> out/publish-local-preview):
+  Physically separated directory that may supplement missing entries from out/local-audio/
+  for personal local testing only (macOS Sonoma SLA §2.F); never uploaded.
 """
 import hashlib
 import json
@@ -12,14 +15,15 @@ import re
 import shutil
 from pathlib import Path
 
-from . import illustrations
-from .audio_files import is_valid_audio
+from . import illustrations, pronunciation
+from .audio_files import is_local_only_audio, is_valid_audio
 from .build import CHUNK_SIZE, chunk_of
 from .dicts import VENDOR
 from .forge import MEDIA_DIR as FORGE_MEDIA
 from .paths import BUILD_DIR, OUT
 
 PUBLISH = OUT / "publish"
+PUBLISH_LOCAL_PREVIEW = OUT / "publish-local-preview"
 ATLAS_MEDIA = VENDOR / "word-atlas" / "media"
 AUDIO_FILES = (("audio/uk", 2), ("audio/us", 4), ("audio/ex", 8))
 VERSION_SIG_RE = re.compile(r"-[0-9a-f]{8}$")
@@ -214,11 +218,16 @@ def main(
     publish_dir: Path | None = None,
     atlas_media: Path | None = None,
     forge_media: Path | None = None,
+    local_preview: bool = False,
+    local_audio: Path | None = None,
 ):
     bdir = build_dir or BUILD_DIR
-    pdir = publish_dir or PUBLISH
+    pdir = publish_dir or (PUBLISH_LOCAL_PREVIEW if local_preview else PUBLISH)
+    if local_preview and pdir.resolve() == PUBLISH.resolve():
+        raise ValueError("禁止将 --local-preview 本机补读写入默认可分发目录 out/publish，请保持物理隔离")
     amedia = atlas_media or ATLAS_MEDIA
     fmedia = forge_media or FORGE_MEDIA
+    laudio = local_audio or pronunciation.LOCAL_AUDIO_DIR
 
     catalog_file = bdir / "catalog.json"
     if not catalog_file.is_file():
@@ -242,11 +251,17 @@ def main(
 
     existing_media = pdir / "media"
     audio_sources: dict[tuple[str, bool], Path | None] = {}
+    rules = pronunciation.load_rules()
 
     def audio_source(rel: str, preserved: bool) -> Path | None:
+        if not local_preview and is_local_only_audio(rel):
+            return None
         key = (rel, preserved)
         if key not in audio_sources:
-            roots = (existing_media, amedia, fmedia) if preserved else (amedia, fmedia, existing_media)
+            if is_local_only_audio(rel):
+                roots = (existing_media, laudio) if preserved else (laudio, existing_media)
+            else:
+                roots = (existing_media, amedia, fmedia) if preserved else (amedia, fmedia, existing_media)
             audio_sources[key] = next((root / rel for root in roots if is_valid_audio(root / rel)), None)
         return audio_sources[key]
 
@@ -275,45 +290,160 @@ def main(
             if book.get("id") != bid:
                 raise ValueError(f"教材文件与目录不匹配 {bid}")
             report = illustrations.illustrate(book, staging / "media" / "art")
+            hws_map = pronunciation.book_word_hws(book)
+            word_audio_count = 0
+
             for wid, entry in bdict.items():
                 bits = entry.get("m") or 0
                 aid = entry.get("aid")
+                hws = hws_map.get(wid, [entry.get("w", "")])
+                # 保留册同样必须执行当前规则，防止旧版上游错音与过期本机提示词回流
+                rule = pronunciation.rule_for_entry(bid, wid, hws, rules)
                 new_m = 0
-                if aid:
+                final_aid = aid
+                ex_src: Path | None = None
+
+                # 默认可分发模式彻底清除来自混用 build / 旧预览目录的本地补读 aid
+                if not local_preview and is_local_only_audio(aid or ""):
+                    aid = None
+                    final_aid = None
+
+                # Preserve valid example audio if present
+                if aid and (bits & 8):
+                    ex_src = audio_source(f"audio/ex/{aid}.mp3", preserved)
+
+                prompts = (
+                    pronunciation.resolve_local_prompts(bid, wid, entry, hws, rules)
+                    if local_preview
+                    else None
+                )
+
+                if local_preview and prompts is not None:
+                    # 个人本机试用模式：对需要本机补读（含异读纠音与 7 条提示词更新）的条目，
+                    # 严格按当前规则对应 expected_aid 解析（优先保留目录已有已验证文件，其次取当前 local-audio 缓存）
+                    expected_aid = pronunciation.local_aid_for(wid, prompts[0], prompts[1])
+                    uk_src = audio_source(f"audio/uk/{expected_aid}.mp3", preserved)
+                    us_src = audio_source(f"audio/us/{expected_aid}.mp3", preserved)
+                    if uk_src is not None or us_src is not None:
+                        final_aid = expected_aid
+                        if uk_src is not None:
+                            linked_media[f"audio/uk/{expected_aid}.mp3"] = uk_src
+                            new_m |= 2
+                        if us_src is not None:
+                            linked_media[f"audio/us/{expected_aid}.mp3"] = us_src
+                            new_m |= 4
+                        if ex_src is not None:
+                            linked_media[f"audio/ex/{expected_aid}.mp3"] = ex_src
+                            new_m |= 8
+                    else:
+                        # 无当前可信补读缓存：绝不回流过期 wr-local-* 或已排除的 Atlas 错词音，保留合规文字降级与合法非本地例句音
+                        if ex_src is not None and aid and not is_local_only_audio(aid):
+                            linked_media[f"audio/ex/{aid}.mp3"] = ex_src
+                            final_aid = aid
+                            new_m = 8
+                        else:
+                            final_aid = None
+                            new_m = 0
+                elif (
+                    rule is not None
+                    and rule.action == "atlas_alias"
+                    and rule.atlas_aid
+                    and (not preserved or local_preview)
+                ):
+                    alias_aid = rule.atlas_aid
+                    alias_m = 0
+                    for folder, bit in (("audio/uk", 2), ("audio/us", 4)):
+                        rel = f"{folder}/{alias_aid}.mp3"
+                        src = audio_source(rel, preserved)
+                        if src is not None:
+                            linked_media[rel] = src
+                            alias_m |= bit
+                    if alias_m:
+                        final_aid = alias_aid
+                        new_m |= alias_m
+                elif aid and not is_local_only_audio(aid):
+                    allow_word_bits = not (
+                        rule is not None and rule.action in ("exclude_atlas_word", "skip_audio")
+                    )
                     for folder, bit in AUDIO_FILES:
                         if not bits & bit:
+                            continue
+                        if bit in (2, 4) and not allow_word_bits:
                             continue
                         rel = f"{folder}/{aid}.mp3"
                         src = audio_source(rel, preserved)
                         if src is not None:
                             linked_media[rel] = src
                             new_m |= bit
-                    published_audio_bits[aid] = published_audio_bits.get(aid, 0) | new_m
+                else:
+                    # 无有效来源或已失效的旧 wr-local-* 引用
+                    final_aid = None
+                    new_m = 0
+
+                if final_aid and new_m:
+                    entry["aid"] = final_aid
+                    published_audio_bits[final_aid] = published_audio_bits.get(final_aid, 0) | new_m
+                elif is_local_only_audio(entry.get("aid") or ""):
+                    entry.pop("aid", None)
+
                 if "m" in entry or new_m:
                     entry["m"] = new_m
+
+                if (new_m & 2) and (new_m & 4):
+                    word_audio_count += 1
+
                 prev = merged_dict.get(wid)
-                if prev and prev.get("aid") == aid:
-                    new_m |= prev.get("m") or 0
-                merged_dict[wid] = {**entry, "m": new_m}
+                merged_entry = {**entry, "m": new_m}
+                if not local_preview and is_local_only_audio(merged_entry.get("aid") or ""):
+                    merged_entry.pop("aid", None)
+                if prev:
+                    if prev.get("aid") == merged_entry.get("aid"):
+                        prev_m = prev.get("m") or 0
+                        if (
+                            rule is not None
+                            and rule.action == "exclude_atlas_word"
+                            and not (local_preview and is_local_only_audio(merged_entry.get("aid") or ""))
+                        ):
+                            merged_entry["m"] = prev_m & new_m
+                        else:
+                            merged_entry["m"] = prev_m | new_m
+                    elif ((prev.get("m") or 0) & (2 | 4)) and (new_m & (2 | 4)):
+                        # 不同教材同一 wordId 存在互斥读音（如动词 am 与上午 am）：全局分块不武断选一边
+                        merged_entry = {**merged_entry, "m": new_m & 8}
+                        if not merged_entry["m"] and is_local_only_audio(merged_entry.get("aid") or ""):
+                            merged_entry.pop("aid", None)
+                    elif not (new_m & (2 | 4)) and (prev.get("m") or 0) & (2 | 4):
+                        merged_entry = prev
+                merged_dict[wid] = merged_entry
 
             _write_json(staging / "data" / "books" / f"{bid}.json", book)
             _write_json(staging / "data" / "books" / f"{bid}.dict.json", bdict)
-            book_reports.append((bid, sum(bool(r["art"]) for r in report), len(report)))
+            book_reports.append((bid, sum(bool(r["art"]) for r in report), len(report), word_audio_count, len(bdict)))
 
         catalog = _merge_catalog(build_catalog, prev_catalog, set(selected_ids), set(preserved_books))
 
-        # 3. 词典分块：全量发布沿用 build/dict 块数并同步 m；子集/合并发布按最终全部词条重新分块
+        # 3. 词典分块：全量发布沿用 build/dict 块数并同步 m 与 aid；子集/合并发布按最终全部词条重新分块
         build_dict_dir = bdir / "dict"
         if not book_ids and not preserved_books and build_dict_dir.is_dir():
             for chunk_file in sorted(build_dict_dir.glob("*.json")):
                 chunk = json.loads(chunk_file.read_text(encoding="utf-8"))
                 for wid, entry in chunk.items():
                     if wid in merged_dict:
-                        entry["m"] = merged_dict[wid].get("m", 0)
+                        m_entry = merged_dict[wid]
+                        entry["m"] = m_entry.get("m", 0)
+                        m_aid = m_entry.get("aid")
+                        if m_aid and (local_preview or not is_local_only_audio(m_aid)):
+                            entry["aid"] = m_aid
+                        elif not local_preview and is_local_only_audio(entry.get("aid") or ""):
+                            entry.pop("aid", None)
                     else:
                         aid = entry.get("aid")
                         orig_m = entry.get("m") or 0
-                        if aid:
+                        if not local_preview and is_local_only_audio(aid or ""):
+                            entry.pop("aid", None)
+                            if "m" in entry:
+                                entry["m"] = 0
+                        elif aid:
                             entry["m"] = orig_m & published_audio_bits.get(aid, 0)
                         elif "m" in entry:
                             entry["m"] = 0
@@ -335,11 +465,25 @@ def main(
 
         # 5. 链接所有有效媒体到 staging/media/
         for rel, src in sorted(linked_media.items()):
+            if not local_preview and is_local_only_audio(rel):
+                raise RuntimeError(f"安全拦截：可分发目录禁止写入本地补读音频 {rel}")
             link(src, staging / "media" / rel)
+
+        if local_preview:
+            (staging / pronunciation.LOCAL_PREVIEW_MARKER).write_text(
+                "Personal local preview bundle only (includes macOS system voice supplements per macOS Sonoma SLA §2.F).\n"
+                "Do not commit, redistribute, or upload this directory.\n",
+                encoding="utf-8",
+            )
 
         files = sorted(p for p in staging.rglob("*") if p.is_file())
         manifest = {str(p.relative_to(staging)): {"size": p.stat().st_size, "sha1": sha1(p)} for p in files}
         (staging / "manifest.json").write_text(json.dumps(manifest, indent=0), encoding="utf-8")
+
+        if not local_preview:
+            dist_errors = pronunciation.validate_distributable_dir(staging)
+            if dist_errors:
+                raise RuntimeError(f"安全拦截：可分发包自检失败（{len(dist_errors)} 项），首项：{dist_errors[0]}")
 
         # 6. 完整就绪后再通过备份回滚安全替换目标发布目录，避免部分失败损坏原目录
         backup = pdir.with_name(f".{pdir.name}.{os.getpid()}.old")
@@ -366,13 +510,14 @@ def main(
     data_sz = sum(v["size"] for k, v in manifest.items() if k.startswith("data/"))
     img_count = sum(1 for k in manifest if k.startswith("media/art/"))
     audio_count = sum(1 for k in manifest if k.startswith("media/audio/"))
+    mode_tag = " [个人本机试用·禁止分发]" if local_preview else ""
     preserved_note = f"，保留他书 {len(preserved_books)} 册" if preserved_books else ""
     print(
-        f"publish: {len(manifest)} 个文件，{total / 1e6:.1f} MB"
+        f"publish{mode_tag}: {len(manifest)} 个文件，{total / 1e6:.1f} MB"
         f"（数据 {data_sz / 1e6:.1f} MB，插画 {img_count} 张，音频 {audio_count} 个{preserved_note}）-> {pdir}"
     )
-    for bid, illustrated, total in book_reports:
-        print(f"  {bid} 原创插图覆盖 {illustrated}/{total}")
+    for bid, illustrated, total_words, audio_words, unique_words in book_reports:
+        print(f"  {bid} 原创插图 {illustrated}/{total_words}，双音词条 {audio_words}/{unique_words}")
     return manifest
 
 
@@ -392,6 +537,10 @@ def upload(env_id, dry_run=False):
     """把 out/publish/ 里新增或变化的文件传到云开发的云存储。
     用 CloudBase CLI，先登录一次：npx -p @cloudbase/cli@3 tcb login"""
     import subprocess
+
+    dist_errors = pronunciation.validate_distributable_dir(PUBLISH)
+    if dist_errors:
+        raise RuntimeError(f"安全拦截：{PUBLISH} 未通过可分发预检（{len(dist_errors)} 项，如 {dist_errors[0]}），禁止上传")
 
     todo = changed(UPLOADED)
     size = sum((PUBLISH / k).stat().st_size for k in todo)

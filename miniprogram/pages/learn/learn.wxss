@@ -65,6 +65,30 @@
   margin: 4rpx 0 16rpx;
 }
 
+.ipa-line.playing,
+.listen.playing .speaker,
+.feedback-speaker.playing {
+  color: var(--accent);
+}
+
+.audio-notice {
+  margin: 0 4rpx 14rpx;
+  font-size: 24rpx;
+  text-align: center;
+}
+
+.feedback-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.feedback-speaker {
+  margin-left: 16rpx;
+  font-size: 32rpx;
+  flex-shrink: 0;
+}
+
 .meaning {
   font-size: 32rpx;
   margin-bottom: 16rpx;

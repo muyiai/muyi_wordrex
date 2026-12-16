@@ -32,8 +32,75 @@ export function unitStats(unit: Unit): { total: number; req: number } {
   return { total: unit.words.length, req: unit.words.filter((w) => w.req).length }
 }
 
-/** 音标：词光（带重音、英美两种）优先，其次课本。 */
+const IPA_VOWEL_RUN = /[aeiouɑɒæɔəɜɛɪʊʌɚ]+/g
+
+function firstIpa(raw: string): string {
+  return raw.split(/[,;]/)[0].trim()
+}
+
+function stripIpaDecor(ipa: string): string {
+  return ipa
+    .replace(/[/ˈˌː:\s.()-]/g, '')
+    .replace(/ɡ/g, 'g')
+    .toLowerCase()
+}
+
+function stressedSyllableIndex(ipa: string): number {
+  const idx = ipa.indexOf('ˈ')
+  if (idx < 0) return -1
+  const before = stripIpaDecor(ipa.slice(0, idx))
+  return (before.match(IPA_VOWEL_RUN) || []).length
+}
+
+function endsWeakAte(core: string): boolean {
+  return core.endsWith('ət') || (core.endsWith('ɪt') && !core.endsWith('eɪt'))
+}
+
+/** 仅当课本音标与词典英音存在明确同形异音冲突（重音落点位移、-s/-z、-eɪt/-ət 或上午义 am /ˌeɪˈem/ vs /æm/）时优先展示课本音标。 */
+function conflictsWithTextbookIpa(textbookIpa: string, dictUk: string): boolean {
+  const tb = firstIpa(textbookIpa)
+  const du = firstIpa(dictUk)
+  if (!tb || !du) return false
+  const tbCore = stripIpaDecor(tb)
+  const duCore = stripIpaDecor(du)
+  if (!tbCore || !duCore) return false
+
+  // 1) 双方均标有主重音且重音落点音节不同（如 update n. /ˈʌpdeɪt/ vs v. /ˌʌpˈdeɪt/，content /kənˈtent/ vs /ˈkɒntent/）
+  const tbStress = stressedSyllableIndex(tb)
+  const duStress = stressedSyllableIndex(du)
+  if (tbStress >= 0 && duStress >= 0 && tbStress !== duStress) {
+    return true
+  }
+
+  if (tbCore === duCore) return false
+
+  // 2) 末尾清浊对立（如 excuse v. /ɪkskjuːz/ vs n. /ɪkˈskjuːs/）
+  if (
+    tbCore.length > 2
+    && tbCore.slice(0, -1) === duCore.slice(0, -1)
+    && ((tbCore.endsWith('z') && duCore.endsWith('s')) || (tbCore.endsWith('s') && duCore.endsWith('z')))
+  ) {
+    return true
+  }
+
+  // 3) -ate 动名/形异读（如 graduate v. /ˈɡrædʒueɪt/ vs n. /ˈɡrædʒuət/；排除 -eɪt 本身含 ɪt 后缀的误判）
+  if ((tbCore.endsWith('eɪt') && endsWeakAte(duCore)) || (endsWeakAte(tbCore) && duCore.endsWith('eɪt'))) {
+    return true
+  }
+
+  // 4) 上午义 am（如 sh-wy-b2 /ˌeɪˈem/）与动词 am（/æm/）的明确异读
+  if (tbCore === 'eɪem' && duCore === 'æm') {
+    return true
+  }
+
+  return false
+}
+
+/** 音标：词光（带重音、英美两种）优先，其次课本；若课本标注明确异读（如 excuse v. / graduate v. / update n.），按教材语境修正。 */
 export function phonetics(word: BookWord, entry?: Entry): { uk: string; us: string } {
+  if (word.ipa && entry?.uk && conflictsWithTextbookIpa(word.ipa, entry.uk)) {
+    return { uk: word.ipa, us: '' }
+  }
   return { uk: entry?.uk || word.ipa || '', us: entry?.us || '' }
 }
 
@@ -44,6 +111,15 @@ const MEDIA_BIT: Record<MediaKind, number> = { img: 0, thumb: 0, uk: 2, us: 4, e
 export function mediaUrl(base: string, kind: MediaKind, entry?: Entry): string {
   if (!base || !entry?.aid || !((entry.m || 0) & MEDIA_BIT[kind])) return ''
   return `${base.replace(/\/$/, '')}/audio/${kind}/${entry.aid}.mp3`
+}
+
+/** 词条首选发音地址：英音优先，其次美音；均不可用时返回空串。 */
+export function primaryAudioUrl(base: string, entry?: Entry): { url: string; accent: 'uk' | 'us' | '' } {
+  const uk = mediaUrl(base, 'uk', entry)
+  if (uk) return { url: uk, accent: 'uk' }
+  const us = mediaUrl(base, 'us', entry)
+  if (us) return { url: us, accent: 'us' }
+  return { url: '', accent: '' }
 }
 
 /** 只接受当前教材词义绑定的原创画稿。未升级的缓存没有 art 字段，会显示纯文字。 */

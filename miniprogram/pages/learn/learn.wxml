@@ -31,10 +31,14 @@
     </view>
   </view>
 
+  <view wx:if="{{audioNotice}}" class="audio-notice muted">{{audioNotice}}</view>
+
   <!-- 新词：先认识 -->
   <view wx:if="{{kind === 'intro'}}" class="card">
     <view class="hw">{{hw}}</view>
-    <view class="ipa-line" bindtap="play"><text class="ipa">{{ipa}}</text><text wx:if="{{hasAudio}}"> 🔊</text></view>
+    <view wx:if="{{ipa || hasAudio}}" class="ipa-line {{hasAudio ? 'playable' : ''}} {{playingAudio ? 'playing' : ''}}" bindtap="play">
+      <text wx:if="{{ipa}}" class="ipa">{{ipa}}</text><text wx:if="{{hasAudio}}"> 🔊</text>
+    </view>
     <view class="meaning">{{meaning}}</view>
     <view wx:if="{{imageSlots.length && !imageFailed}}" class="pic-wrap">
       <image wx:for="{{imageSlots}}" wx:key="token" class="pic" src="{{item.src}}" data-token="{{item.token}}" data-src="{{item.src}}" mode="aspectFit" binderror="onImageError" />
@@ -48,7 +52,9 @@
   <!-- 选义：看英文选中文 -->
   <view wx:elif="{{kind === 'meaning'}}" class="card prompt">
     <view class="hw">{{hw}}</view>
-    <view class="ipa-line" bindtap="play"><text class="ipa">{{ipa}}</text><text wx:if="{{hasAudio}}"> 🔊</text></view>
+    <view wx:if="{{ipa || hasAudio}}" class="ipa-line {{hasAudio ? 'playable' : ''}} {{playingAudio ? 'playing' : ''}}" bindtap="play">
+      <text wx:if="{{ipa}}" class="ipa">{{ipa}}</text><text wx:if="{{hasAudio}}"> 🔊</text>
+    </view>
   </view>
 
   <!-- 例句填空：作答前不显示插画，避免提前泄露答案 -->
@@ -58,9 +64,9 @@
   </view>
 
   <!-- 听音选词 -->
-  <view wx:elif="{{kind === 'listen'}}" class="card prompt listen" bindtap="play">
+  <view wx:elif="{{kind === 'listen'}}" class="card prompt listen {{playingAudio ? 'playing' : ''}}" bindtap="play">
     <view class="speaker">🔊</view>
-    <view class="muted">点击再听一遍</view>
+    <view class="muted">{{playingAudio ? '正在播放…' : '点击再听一遍'}}</view>
   </view>
 
   <!-- 拼写：作答前不显示插画，避免提前泄露答案 -->
@@ -83,7 +89,10 @@
 
   <!-- 作答后：揭晓释义并按需展示插画 -->
   <view wx:if="{{answered && kind !== 'intro'}}" class="feedback {{correct ? 'ok' : 'bad'}}">
-    <view>{{correct ? '答对了' : '记一下：'}}<text class="hw-inline">{{hw}}</text> {{meaning}}</view>
+    <view class="feedback-head">
+      <view>{{correct ? '答对了' : '记一下：'}}<text class="hw-inline">{{hw}}</text> {{meaning}}</view>
+      <view wx:if="{{hasAudio}}" class="feedback-speaker {{playingAudio ? 'playing' : ''}}" bindtap="play">🔊</view>
+    </view>
     <view wx:if="{{imageSlots.length && !imageFailed}}" class="pic-wrap reveal-pic">
       <image wx:for="{{imageSlots}}" wx:key="token" class="pic" src="{{item.src}}" data-token="{{item.token}}" data-src="{{item.src}}" mode="aspectFit" binderror="onImageError" />
     </view>

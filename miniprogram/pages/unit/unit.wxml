@@ -24,8 +24,11 @@
             <text wx:if="{{item.ipa}}" class="ipa">{{item.ipa}}</text>
             <text wx:if="{{item.isNew}}" class="tag">新</text>
           </view>
-          <view class="star {{item.saved ? 'on' : ''}}" data-id="{{item.id}}" catchtap="toggleBookmark">
-            {{item.saved ? '★' : '☆'}}
+          <view class="actions">
+            <view wx:if="{{item.audio}}" class="spk {{playingAudio === item.audio ? 'playing' : ''}}" data-src="{{item.audio}}" catchtap="playAudio">🔊</view>
+            <view class="star {{item.saved ? 'on' : ''}}" data-id="{{item.id}}" catchtap="toggleBookmark">
+              {{item.saved ? '★' : '☆'}}
+            </view>
           </view>
         </view>
         <view wx:if="{{hideMeaning && !revealed[item.index]}}" class="meaning hidden"

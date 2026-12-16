@@ -53,6 +53,23 @@
   margin-right: 16rpx;
 }
 
+.actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.spk {
+  font-size: 30rpx;
+  line-height: 1;
+  padding: 6rpx 12rpx;
+  color: var(--muted);
+}
+
+.spk.playing {
+  color: var(--accent);
+}
+
 .star {
   font-size: 38rpx;
   line-height: 1;

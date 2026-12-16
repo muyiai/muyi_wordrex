@@ -3,7 +3,7 @@
 import { Book, BookDict, StageCode } from './types'
 import { Grade, isMastered, Rating, review } from './srs'
 import { bumpDay, dayKey, Progress, QuizKind, Session, Step } from './progress'
-import { examplesFor, mediaUrl, phonetics, shortMeaning, wordImageUrl } from './text'
+import { examplesFor, phonetics, primaryAudioUrl, shortMeaning, wordImageUrl } from './text'
 
 /** 一本书里参与学习的词（只取要求掌握的），带出题需要的信息。 */
 export interface StudyWord {
@@ -18,7 +18,7 @@ export interface StudyWord {
   example?: { en: string; zh: string }
   cloze?: { before: string; after: string } // 例句挖空，空格处是这个词
   image: string // 插画地址，没有为空串
-  audio: string // 英音地址，没有为空串
+  audio: string // 发音地址（英音优先，其次美音），没有为空串
 }
 
 export interface StudySettings {
@@ -84,7 +84,7 @@ function makeStudyWord(
     example,
     cloze: example ? clozeOf(w.hw, example.en) : undefined,
     image: wordImageUrl(mediaBase, w),
-    audio: mediaUrl(mediaBase, 'uk', entry),
+    audio: primaryAudioUrl(mediaBase, entry).url,
   }
 }
 
@@ -151,7 +151,7 @@ function available(w: StudyWord, s: StudySettings): Record<QuizKind, boolean> {
   return {
     meaning: !!w.meaning,
     cloze: !!w.cloze,
-    listen: !!w.audio,
+    listen: !!w.audio && !w.hw.includes('/'),
     spell: s.spell && /^[A-Za-z][A-Za-z' -]{0,24}$/.test(w.hw) && !!(w.meaning || w.cloze),
   }
 }
@@ -170,8 +170,78 @@ export function quizKind(w: StudyWord, p: Progress, s: StudySettings, salt: numb
 
 const coreZh = (zh: string) => zh.replace(/^[a-z.& ]+\s*/i, '').split(/[；;，,]/)[0]
 
+// 同音异形词组：听音选词绝不把同音词同时放进干扰项，避免出现无法分辨的题目
+const HOMOPHONE_GROUPS: readonly (readonly string[])[] = [
+  ['to', 'too', 'two'],
+  ['for', 'four'],
+  ['no', 'know'],
+  ['by', 'buy', 'bye'],
+  ['see', 'sea'],
+  ['meet', 'meat'],
+  ['here', 'hear'],
+  ['our', 'hour'],
+  ['son', 'sun'],
+  ['right', 'write'],
+  ['there', 'their', "they're"],
+  ['where', 'wear'],
+  ['be', 'bee'],
+  ['hi', 'high'],
+  ['i', 'eye'],
+  ['one', 'won'],
+  ['new', 'knew'],
+  ['pair', 'pear'],
+  ['week', 'weak'],
+  ['wait', 'weight'],
+  ['plain', 'plane'],
+  ['weather', 'whether'],
+  ['wood', 'would'],
+  ['peace', 'piece'],
+  ['whole', 'hole'],
+  ['flower', 'flour'],
+  ['mail', 'male'],
+  ['night', 'knight'],
+  ['some', 'sum'],
+  ['way', 'weigh'],
+  ['sale', 'sail'],
+  ['sight', 'site'],
+  ['tail', 'tale'],
+  ['through', 'threw'],
+  ['its', "it's"],
+  ['your', "you're"],
+  ['whose', "who's"],
+  ['a.m.', 'a.m'],
+  ['p.m.', 'p.m', 'pm'],
+  ['color', 'colour'],
+  ['mom', 'mum'],
+]
+
+const HOMOPHONE_INDEX = (() => {
+  const map = new Map<string, number>()
+  HOMOPHONE_GROUPS.forEach((group, idx) => {
+    for (const w of group) map.set(w, idx)
+  })
+  return map
+})()
+
+const normPronKey = (ipa: string) =>
+  ipa
+    .split(/[,;]/)[0]
+    .replace(/[/ˈˌː:\s().-]/g, '')
+    .replace(/ɡ/g, 'g')
+    .toLowerCase()
+
+function soundsIdentical(a: StudyWord, b: StudyWord): boolean {
+  if (a.audio && b.audio && a.audio === b.audio) return true
+  const ga = HOMOPHONE_INDEX.get(a.hw.trim().toLowerCase())
+  if (ga !== undefined && ga === HOMOPHONE_INDEX.get(b.hw.trim().toLowerCase())) return true
+  const ia = normPronKey(a.ipa)
+  const ib = normPronKey(b.ipa)
+  if (ia && ib && ia === ib) return true
+  return false
+}
+
 /** 干扰项：同一本书里的词。选义题挑词性相同、释义不同的；填空和听音题挑首字母相同、长度相近的，短语优先配短语
- * （书里短语不够时也用单词，免得只剩正确答案一个选项）。 */
+ * （书里短语不够时也用单词，免得只剩正确答案一个选项）；听音题排除同音词与同音频项。 */
 export function distractors(words: StudyWord[], target: StudyWord, kind: QuizKind, seed: number): string[] {
   const scored: [number, StudyWord][] = []
   const tCore = coreZh(target.meaning)
@@ -183,6 +253,7 @@ export function distractors(words: StudyWord[], target: StudyWord, kind: QuizKin
       if (w.pos && w.pos === target.pos) score += 60
       if (Math.abs(w.order - target.order) < 60) score += 40
     } else {
+      if (kind === 'listen' && soundsIdentical(target, w)) continue
       if (w.isPhrase === target.isPhrase) score += 1000
       if (w.hw[0] && w.hw[0].toLowerCase() === target.hw[0].toLowerCase()) score += 120
       score += Math.max(0, 60 - Math.abs(w.hw.length - target.hw.length) * 20)
@@ -331,17 +402,23 @@ export function sessionStats(s: Session) {
   return { total: graded.length, correct, accuracy: graded.length ? Math.round((correct / graded.length) * 100) : 0 }
 }
 
-/** 恢复已持久化会话时，若当前 listen 步骤对应的词已无可用音频（如仅装图发布），无缝切换为可作答的非听力题型，保留原进度与有音频词流程。 */
-export function repairUnavailableListenStep(p: Progress, words: StudyWord[], s: StudySettings): Progress {
+/** 恢复已持久化会话或运行时音频加载/解码失败时，若当前 listen 步骤不可用，无缝切换为可作答的非听力题型，保留原进度与有音频词流程。 */
+export function repairUnavailableListenStep(
+  p: Progress,
+  words: StudyWord[],
+  s: StudySettings,
+  forceFallback = false,
+): Progress {
   const sess = p.session
   if (!sess || sess.index >= sess.steps.length) return p
   const step = sess.steps[sess.index]
   if (step.kind !== 'listen') return p
   const w = words.find((x) => x.id === step.id)
-  if (!w || w.audio) return p
+  if (!w) return p
+  if (!forceFallback && w.audio && !w.hw.includes('/')) return p
   const steps = [...sess.steps]
   if (sess.pending) {
-    if (!w.cloze) return p
+    if (forceFallback || !w.cloze) return p
     steps[sess.index] = { ...step, kind: 'cloze' }
     return { ...p, session: { ...sess, steps } }
   }

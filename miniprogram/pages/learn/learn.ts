@@ -1,4 +1,5 @@
 import { MEDIA_BASE } from '../../config'
+import { createAudioPlayer } from '../../lib/audio'
 import { syncProgress } from '../../lib/cloud-sync'
 import { Progress, QuizKind, Session, Step } from '../../lib/progress'
 import { loadProgress, saveProgress } from '../../lib/progress-store'
@@ -20,7 +21,8 @@ let progress: Progress
 let scopedMode = false
 let preservedSession: Session | null = null
 let stepStart = 0
-let audio: WechatMiniprogram.InnerAudioContext | undefined
+const player = createAudioPlayer()
+let failedAudio = new Set<string>()
 
 interface Option {
   id: string
@@ -67,6 +69,8 @@ Page({
     imageSlots: [] as ImageSlot[],
     imageFailed: false,
     hasAudio: false,
+    playingAudio: false,
+    audioNotice: '',
     options: [] as Option[],
     typed: '',
     hint: '',
@@ -76,6 +80,8 @@ Page({
   },
 
   async onLoad(query: Record<string, string | undefined>) {
+    player.stop()
+    failedAudio = new Set<string>()
     const settings = getSettings()
     scopedMode = query.scope === 'bookmarks'
     preservedSession = null
@@ -140,20 +146,31 @@ Page({
     this.show()
   },
 
+  onHide() {
+    player.stop()
+    if (this.data.playingAudio) this.setData({ playingAudio: false })
+  },
+
   onUnload() {
-    if (audio) audio.stop()
+    player.stop()
   },
 
   /** 显示当前这一步；作答后没点继续就退出的，回来时直接显示结果。 */
-  show() {
-    const repaired = repairUnavailableListenStep(progress, words, studySettings(getSettings()))
+  show(notice = '') {
+    player.stop()
+    const curSess = progress.session as Session
+    const rawStep = curSess && curSess.index < curSess.steps.length ? curSess.steps[curSess.index] : undefined
+    const rawWord = rawStep ? byId.get(rawStep.id) : undefined
+    const audioKnownBroken = !!(rawWord?.audio && failedAudio.has(rawWord.audio))
+    const repaired = repairUnavailableListenStep(progress, words, studySettings(getSettings()), audioKnownBroken)
     if (repaired !== progress) {
       progress = repaired
       persistProgress()
+      if (!notice && audioKnownBroken) notice = '发音暂不可用，已切换为文字题'
     }
     const s = progress.session as Session
     if (s.index >= s.steps.length) {
-      this.setData({ state: 'done', stats: sessionStats(s) })
+      this.setData({ state: 'done', playingAudio: false, audioNotice: '', stats: sessionStats(s) })
       syncProgress() // 学完一轮马上同步
       return
     }
@@ -174,6 +191,7 @@ Page({
     stepStart = Date.now()
     const imageToken = this.data.imageToken + 1
     const showIntroImage = step.kind === 'intro' && !!w.image
+    const usableAudio = !!w.audio && !failedAudio.has(w.audio)
     this.setData({
       state: 'step',
       index: s.index,
@@ -192,7 +210,9 @@ Page({
       imageToken,
       imageSlots: showIntroImage ? [{ token: imageToken, src: w.image }] : [],
       imageFailed: false,
-      hasAudio: !!w.audio,
+      hasAudio: usableAudio,
+      playingAudio: false,
+      audioNotice: notice,
       options,
       typed: '',
       hint: '',
@@ -200,7 +220,7 @@ Page({
       correct: false,
     })
     if (s.pending) this.reveal(s.pending.correct, s.pending.value)
-    else if (step.kind === 'listen' || (step.kind === 'meaning' && w.audio)) this.play()
+    else if (step.kind === 'listen' || (step.kind === 'meaning' && usableAudio)) this.play()
   },
 
   onImageError(e?: WechatMiniprogram.CustomEvent) {
@@ -217,14 +237,39 @@ Page({
   },
 
   play() {
-    const s = progress.session as Session
-    const w = byId.get(s.steps[s.index].id)
+    const s = progress.session as Session | null
+    if (!s || s.index >= s.steps.length) return
+    const stepIndex = s.index
+    const step = s.steps[stepIndex]
+    // 防泄题：填空与拼写题作答前不得播放单词读音
+    if ((step.kind === 'cloze' || step.kind === 'spell') && !this.data.answered) return
+    const w = byId.get(step.id)
     const url = w ? w.audio : ''
     if (!url) return
-    audio = audio || wx.createInnerAudioContext()
-    audio.stop()
-    audio.src = url
-    audio.play()
+    if (this.data.audioNotice && step.kind !== 'listen') this.setData({ audioNotice: '' })
+    player.play(url, {
+      onState: (playingSrc) => {
+        const cur = progress.session
+        if (!cur || cur.index !== stepIndex) return
+        this.setData({ playingAudio: !!playingSrc })
+      },
+      onError: () => {
+        failedAudio.add(url)
+        const cur = progress.session
+        if (!cur || cur.index !== stepIndex) return
+        const curStep = cur.steps[stepIndex]
+        if (curStep.kind === 'listen' && !this.data.answered && !cur.pending) {
+          const degraded = repairUnavailableListenStep(progress, words, studySettings(getSettings()), true)
+          if (degraded !== progress) {
+            progress = degraded
+            persistProgress()
+            this.show('发音暂不可用，已切换为文字题')
+            return
+          }
+        }
+        this.setData({ playingAudio: false, hasAudio: false, audioNotice: '发音暂不可用' })
+      },
+    })
   },
 
   choose(e: WechatMiniprogram.TouchEvent) {
@@ -285,12 +330,14 @@ Page({
   },
 
   next() {
+    player.stop()
     progress = advance(progress, (Date.now() - stepStart) / 1000, Date.now())
     persistProgress()
     this.show()
   },
 
   goHome() {
+    player.stop()
     wx.navigateBack({ fail: () => wx.reLaunch({ url: '/pages/home/home' }) })
   },
 })

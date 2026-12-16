@@ -1,13 +1,18 @@
+import { MEDIA_BASE } from '../../config'
+import { createAudioPlayer } from '../../lib/audio'
 import { source } from '../../lib/source'
 import { getSettings, updateSettings } from '../../lib/store'
-import { phonetics, shortMeaning } from '../../lib/text'
+import { phonetics, primaryAudioUrl, shortMeaning } from '../../lib/text'
 import { loadBookmarks, toggleSavedWord } from '../../lib/vocab-store'
+
+const player = createAudioPlayer()
 
 interface WordRow {
   id: string
   index: number // 在单元里的位置（详情页上一个/下一个用）
   hw: string
   ipa: string
+  audio: string
   meaning: string
   req: boolean
   core: boolean
@@ -24,12 +29,14 @@ Page({
     unitName: '',
     all: [] as WordRow[],
     words: [] as WordRow[],
+    playingAudio: '',
     hideMeaning: false,
     reqOnly: false,
     revealed: {} as Record<number, boolean>,
   },
 
   onLoad(query: Record<string, string | undefined>) {
+    player.stop()
     const { hideMeaning, reqOnly } = getSettings()
     this.setData({
       bookId: query.book || '',
@@ -46,8 +53,18 @@ Page({
     }
   },
 
+  onHide() {
+    player.stop()
+    if (this.data.playingAudio) this.setData({ playingAudio: '' })
+  },
+
+  onUnload() {
+    player.stop()
+  },
+
   async load() {
-    this.setData({ state: 'loading' })
+    player.stop()
+    this.setData({ state: 'loading', playingAudio: '' })
     try {
       const [book, dict] = await Promise.all([source.book(this.data.bookId), source.bookDict(this.data.bookId)])
       const unit = book.units[this.data.unitIndex]
@@ -58,6 +75,7 @@ Page({
         index,
         hw: w.hw,
         ipa: phonetics(w, dict[w.id]).uk,
+        audio: primaryAudioUrl(MEDIA_BASE, dict[w.id]).url,
         meaning: shortMeaning(w, dict[w.id]),
         req: w.req,
         core: !!w.core,
@@ -103,16 +121,27 @@ Page({
     this.syncSaved(bookmarks)
   },
 
+  playAudio(e: WechatMiniprogram.TouchEvent) {
+    const src = (e.currentTarget.dataset.src as string) || ''
+    if (!src) return
+    player.play(src, {
+      onState: (playingAudio) => this.setData({ playingAudio }),
+      onError: () => this.setData({ playingAudio: '' }),
+    })
+  },
+
   reveal(e: WechatMiniprogram.TouchEvent) {
     const index = e.currentTarget.dataset.index as number
     this.setData({ [`revealed.${index}`]: true })
   },
 
   studyUnit() {
+    player.stop()
     wx.navigateTo({ url: `/pages/learn/learn?unit=${this.data.unitIndex}` })
   },
 
   openWord(e: WechatMiniprogram.TouchEvent) {
+    player.stop()
     const index = e.currentTarget.dataset.index as number
     wx.navigateTo({ url: `/pages/word/word?book=${this.data.bookId}&u=${this.data.unitIndex}&i=${index}` })
   },
