@@ -208,6 +208,7 @@ def import_inbox(
     packs_dir: Path = PACKS_DIR,
     plan_path: Path = CONFIG / "illustrations.tsv",
     build_dir: Path = BUILD_DIR,
+    pack_name: str | None = None,
     allow_unused: bool = False,
     workers: int = 4,
 ) -> dict:
@@ -226,15 +227,23 @@ def import_inbox(
             by_group[p.stem].update(load_pack(p))
 
     new_scenes: dict[str, tuple[str, str]] = {}
+    changed_groups: set[str] = set()
     raw_bytes_in = 0
     if scenes_jsonl and scenes_jsonl.is_file():
+        forced_group = (
+            re.sub(r"[^a-z0-9_]+", "_", pack_name.strip().lower()).strip("_")
+            if pack_name
+            else None
+        )
         for lineno, line in enumerate(scenes_jsonl.read_text(encoding="utf-8").splitlines(), 1):
             line = line.strip()
             if not line:
                 continue
             obj = json.loads(line)
             sname = str(obj["scene"]).strip()
-            group = re.sub(r"[^a-z0-9_]+", "_", str(obj.get("group") or "w2_misc").strip().lower()).strip("_") or "w2_misc"
+            group = forced_group or (
+                re.sub(r"[^a-z0-9_]+", "_", str(obj.get("group") or "w2_misc").strip().lower()).strip("_") or "w2_misc"
+            )
             body = _strip_outer_svg(str(obj["svg"]))
             if sname in core_scenes:
                 raise ValueError(f"{scenes_jsonl}:{lineno} 禁止覆盖核心 844 画稿: {sname}")
@@ -254,7 +263,10 @@ def import_inbox(
             for gname, gmap in by_group.items():
                 if gname != group and sname in gmap:
                     del gmap[sname]
-            by_group[group][sname] = body
+                    changed_groups.add(gname)
+            if by_group[group].get(sname) != body:
+                by_group[group][sname] = body
+                changed_groups.add(group)
 
     all_available_scenes = core_scenes | {s for gmap in by_group.values() for s in gmap}
 
@@ -324,11 +336,11 @@ def import_inbox(
         if unused:
             raise ValueError(f"存在未被 illustrations.tsv 引用的外部画稿 ({len(unused)} 幅)，如: {unused[:5]}")
 
-    # Write packed JSON files atomically
+    # Write only changed packed JSON files atomically (preserving existing untouched packs byte-for-byte)
     packs_dir.mkdir(parents=True, exist_ok=True)
     packed_bytes = 0
     written_packs = 0
-    for gname in sorted(by_group):
+    for gname in sorted(changed_groups):
         gmap = by_group[gname]
         dst = packs_dir / f"{gname}.json"
         if not gmap:

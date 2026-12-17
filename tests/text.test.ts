@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { collocations, displayHeadword, examplesFor, lexicalEntryFor, mediaUrl, phonetics, quizMeaning, sensesText, shortMeaning, tagNames, textbookMeaning, unitStats } from '../miniprogram/lib/text'
-import { BookWord, Entry } from '../miniprogram/lib/types'
+import { collocations, displayHeadword, examplesFor, examplesForWord, lexicalEntryFor, mediaUrl, phonetics, quizMeaning, sensesText, shortMeaning, tagNames, textbookMeaning, unitStats, wordDetailView } from '../miniprogram/lib/text'
+import { BookWord, Entry, Sense } from '../miniprogram/lib/types'
 
 const entry: Entry = {
   id: 'library',
@@ -290,6 +290,150 @@ describe('text', () => {
     expect(lexicalEntryFor(morningAm, verbAm)).toBeUndefined()
     expect(phonetics(morningAm, verbAm)).toEqual({ uk: '/ˌeɪ ˈem/', us: '' })
     expect(lexicalEntryFor(ordinaryAm, verbAm)).toBe(verbAm)
+  })
+
+  it('examplesForWord 支持 8 种精确位置覆写动作（-1..6）覆盖高中双例句全部组合', () => {
+    const entry: Entry = {
+      id: 'demo',
+      w: 'demo',
+      kind: 'word',
+      src: 'atlas',
+      aid: 'demo',
+      m: 14,
+      uk: '/ˈdeməʊ/',
+      us: '/ˈdemoʊ/',
+      senses: [{ pos: 'n.', zh: '示例' }],
+      ex: [
+        { en: 'First example sentence.', zh: '第一句。' },
+        { en: 'Second example sentence.', zh: '第二句。' },
+      ],
+    }
+    const cases: Array<[-1 | 0 | 1 | 2 | 3 | 4 | 5 | 6, number[], boolean]> = [
+      [-1, [], false],
+      [0, [1], false],
+      [1, [0, 1], true],
+      [2, [0], true],
+      [3, [0, 1], true],
+      [4, [0], true],
+      [5, [1], false],
+      [6, [0, 1], true],
+    ]
+    for (const [ex0Code, wantIndices, wantAudio] of cases) {
+      const res = examplesForWord(word({ id: 'demo', hw: 'demo', ex0: ex0Code }), entry, 'sh')
+      expect(res.matched.map((x) => x.en)).toEqual(wantIndices.map((i) => entry.ex![i].en))
+      expect(res.other.length + res.matched.length).toBe(2)
+      expect(res.matchedExAudio).toBe(wantAudio)
+    }
+    // 强保留 ex1（ex0=5）在即便启发式原本判定冲突（如异读词）时也生效且禁播 ex0 音频
+    const hetEntry: Entry = {
+      ...entry,
+      id: 'record',
+      w: 'record',
+      uk: '/ˈrekɔːd/',
+      senses: [{ pos: 'n.', zh: '记录' }, { pos: 'v.', zh: '录制' }],
+      ex: [
+        { en: 'I keep a record of my notes.', zh: '我记笔记。' },
+        { en: 'This song will record well.', zh: '这首歌录音效果会很好。' },
+      ],
+    }
+    const hetKeep1 = examplesForWord(
+      word({ id: 'record', hw: 'record', ipa: '/rɪˈkɔːd/', senses: [{ pos: 'v.', zh: '录制' }], ex0: 5 }),
+      hetEntry,
+      'sh',
+    )
+    expect(hetKeep1.matched.map((x) => x.en)).toEqual([hetEntry.ex![1].en])
+    expect(hetKeep1.other.map((x) => x.en)).toEqual([hetEntry.ex![0].en])
+    expect(hetKeep1.matchedExAudio).toBe(false)
+  })
+
+  it('wordDetailView 明确区分派生词本词义与关联词来源，过滤异义首义、隔离 means/blues 假原形且保持普通词不变', () => {
+    const stickCtrl: Entry = {
+      id: 'stick', w: 'stick', kind: 'word', src: 'atlas', aid: 'stick', m: 14, uk: '/stɪk/', us: '/stɪk/',
+      senses: [{ pos: 'n.', zh: '棍；枝条', en: 'A long thin piece of wood.' }],
+      ex: [{ en: 'He picked up a stick.', zh: '他捡起一根木棍。' }],
+      col: ['walking stick｜手杖'], fam: ['sticky'], syn: ['branch'], ant: [], tip: 'stick to表示坚持。',
+    }
+    const ctrlView = wordDetailView(word({ id: 'stick', hw: 'stick', senses: [{ pos: 'n.', zh: '棍子' }] }), stickCtrl, 'ps')
+    expect(ctrlView.relatedWord).toBe('')
+    expect(ctrlView.sensesLabel).toBe('词典释义')
+    expect(ctrlView.relatedSenses).toEqual([])
+    expect(ctrlView.colsLabel).toBe('常用搭配')
+    expect(ctrlView.relLabel).toBe('')
+    expect(ctrlView.tipLabel).toBe('')
+    expect(ctrlView.otherExamplesLabel).toBe('词典其他词义例句（非本单元词义）')
+
+    // 真实派生词 stuck -> stick：分栏并清晰标注关联词来源
+    const stuckEntry: Entry = {
+      ...stickCtrl, id: 'stuck', w: 'stuck', lemma: 'stick',
+      senses: [{ pos: '', zh: 'stick的过去式和过去分词' }, ...stickCtrl.senses],
+    }
+    const stuckView = wordDetailView(word({ id: 'stuck', hw: 'stuck', senses: [{ pos: '', zh: '卡住的；（stick的过去式和过去分词）' }], ex0: -1 }), stuckEntry, 'ps')
+    expect(stuckView.relatedWord).toBe('stick')
+    expect(stuckView.sensesLabel).toBe('本词词典释义')
+    expect(stuckView.senses).toEqual([{ pos: '', zh: 'stick的过去式和过去分词' }])
+    expect(stuckView.relatedSenses).toEqual(stickCtrl.senses)
+    expect(stuckView.colsLabel).toBe('stick 的搭配')
+    expect(stuckView.relLabel).toBe('stick 的相关词')
+    expect(stuckView.tipLabel).toBe('stick 的用法')
+    expect(stuckView.otherExamplesLabel).toBe('词典其他词义例句（关联词 stick，非本单元词义）')
+
+    // means / blues 独立名词：绝不误标为 mean / blue 变形，屏蔽无关搭配/词族/tip，保留标明关联词的非学习例句且禁播例音
+    const meansEntry: Entry = {
+      id: 'means', w: 'means', kind: 'word', src: 'atlas', aid: 'mean', m: 8, uk: '/miːnz/', lemma: 'mean',
+      senses: [
+        { pos: 'n.', zh: '方法；手段；工具；财产；收入' },
+        { pos: 'v.', zh: '意思是；打算', en: 'to express or intend something' },
+      ],
+      ex: [{ en: "I didn't mean to leave you waiting.", zh: '我不是故意让你等。' }],
+      col: ['mean to do｜打算做'], fam: ['meaning'], syn: ['intend'], ant: [], tip: 'mean to do是打算做。',
+    }
+    const meansView = wordDetailView(word({ id: 'means', hw: 'means', senses: [{ pos: 'n.', zh: '方式；方法' }], ex0: -1 }), meansEntry, 'sh')
+    expect(meansView.relatedWord).toBe('')
+    expect(meansView.sensesLabel).toBe('词典释义')
+    expect(meansView.senses).toEqual([{ pos: 'n.', zh: '方法；手段；工具；财产；收入' }])
+    expect(meansView.relatedSenses).toEqual([])
+    expect(meansView.cols).toEqual([])
+    expect(meansView.fam).toBe('')
+    expect(meansView.tip).toBe('')
+    expect(meansView.examples).toEqual([])
+    expect(meansView.otherExamples.length).toBe(1)
+    expect(meansView.otherExamplesLabel).toBe('词典其他词义例句（关联词 mean，非本单元词义）')
+    expect(meansView.matchedExAudio).toBe(false)
+
+    const bluesEntry: Entry = {
+      id: 'blues', w: 'blues', kind: 'word', src: 'atlas', aid: 'blue', m: 8, uk: '/bluːz/', lemma: 'blue',
+      senses: [
+        { pos: 'n.', zh: '勃鲁斯乐曲；(非正式)伤感的；伤心的' },
+        { pos: 'adj.', zh: '蓝色的', en: 'having the colour of a clear sky' },
+      ],
+      ex: [{ en: 'He wore a blue jacket.', zh: '他穿着蓝色夹克。' }],
+      col: ['bright blue｜亮蓝色'], fam: ['bluish'], syn: [], ant: [], tip: 'feel blue表示心情低落。',
+    }
+    const bluesView = wordDetailView(word({ id: 'blues', hw: 'blues', senses: [{ pos: 'n.', zh: '布鲁斯音乐，蓝调' }], ex0: -1 }), bluesEntry, 'sh')
+    expect(bluesView.relatedWord).toBe('')
+    expect(bluesView.senses).toEqual([{ pos: 'n.', zh: '勃鲁斯乐曲；(非正式)伤感的；伤心的' }])
+    expect(bluesView.relatedSenses).toEqual([])
+    expect(bluesView.cols).toEqual([])
+    expect(bluesView.tip).toBe('')
+    expect(bluesView.otherExamplesLabel).toBe('词典其他词义例句（关联词 blue，非本单元词义）')
+
+    // 异义/姓氏 ECDICT 首义过滤（onions/sat/felt/thinner/spoke/drove/flies），同时完整保留真实关联词原形义
+    const badOwnCases: Array<[string, string, string, Sense, Sense]> = [
+      ['onions', 'onion', '洋葱', { pos: 'n.', zh: '奥尼恩斯（姓氏）；奥尼恩斯（英国语言学家）' }, { pos: 'n.', zh: '洋葱', en: 'A round vegetable.' }],
+      ['sat', 'sit', '坐（sit的过去式）', { pos: 'n.', zh: '饱和度' }, { pos: 'v.', zh: '坐', en: 'To rest on a chair.' }],
+      ['felt', 'feel', '感觉（feel的过去式）', { pos: 'n.', zh: '毛毯；毡' }, { pos: 'v.', zh: '感觉', en: 'To experience an emotion.' }],
+      ['thinner', 'thin', '（thin 的比较级）更瘦的', { pos: 'n.', zh: '稀释剂' }, { pos: 'adj.', zh: '瘦的', en: 'Not thick or fat.' }],
+      ['spoke', 'speak', '（speak 的过去式）说', { pos: 'n.', zh: '轮辐' }, { pos: 'v.', zh: '说', en: 'To say words.' }],
+      ['drove', 'drive', '（drive的过去式）驾驶', { pos: 'n.', zh: '畜群' }, { pos: 'v.', zh: '驾驶', en: 'To operate a vehicle.' }],
+      ['flies', 'fly', '（fly的第三人称单数形式）放（风筝）', { pos: 'n.', zh: '裤子前面的开口' }, { pos: 'v.', zh: '飞', en: 'To move through air.' }],
+    ]
+    for (const [wid, lem, tb, badOwn, baseSense] of badOwnCases) {
+      const e: Entry = { id: wid, w: wid, kind: 'word', src: 'atlas', lemma: lem, senses: [badOwn, baseSense], ex: [] }
+      const v = wordDetailView(word({ id: wid, hw: wid, senses: [{ pos: '', zh: tb }] }), e, 'ps')
+      expect(v.senses, `${wid} 不应展示异义首义`).toEqual([])
+      expect(v.relatedWord).toBe(lem)
+      expect(v.relatedSenses).toEqual([baseSense])
+    }
   })
 
   it('单元统计', () => {

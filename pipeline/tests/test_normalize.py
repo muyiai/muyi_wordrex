@@ -168,3 +168,79 @@ def test_paper_phrases26_preserves_word_ids_and_printed_punctuation():
     w_luck = norm_7b["units"][0]["words"][0]
     assert w_luck["id"] == "bring_good_luck_to"
     assert w_luck["hw"] == "bring good luck to ..."
+
+
+def test_jh_hj_9a_unit2_consider_paper_fix():
+    extracted = {
+        "id": "jh-hj-9a",
+        "units": [
+            {
+                "name": "Unit 2",
+                "entries": [
+                    {"hw": "consider", "ipa": "/kənˈsɪdə(r)/", "senses": [{"pos": "v.", "zh": "认 ：觉得"}], "page": "p.19", "core": False},
+                ],
+            }
+        ],
+        "index": [],
+        "warnings": [],
+    }
+    norm = normalize_book(extracted)
+    w = norm["units"][0]["words"][0]
+    assert w["id"] == "consider"
+    assert w["hw"] == "consider"
+    assert w["ipa"] == "/kənˈsɪdə(r)/"
+    assert w["senses"] == [{"pos": "v.", "zh": "认为；觉得"}]
+    assert w["req"] is True
+
+
+def test_ps_jj_4a_fly_and_jh_wy_8b_in_paper_fixes():
+    norm_fly = normalize_book({
+        "id": "ps-jj-4a",
+        "units": [{"name": "Unit 2", "entries": [{"hw": "fly", "ipa": "", "senses": [{"pos": "", "zh": "放飞；飞飞；放飞"}], "page": "", "core": False, "ref": "11"}]}],
+        "index": [],
+        "warnings": [],
+    })
+    w_fly = norm_fly["units"][0]["words"][0]
+    assert w_fly["id"] == "fly" and w_fly["senses"] == [{"pos": "", "zh": "飞；放飞"}] and w_fly["req"] is True
+
+    norm_in = normalize_book({
+        "id": "jh-wy-8b",
+        "units": [{"name": "Module 1", "entries": [{"hw": "in", "ipa": "/ɪn/", "senses": [{"pos": "prep.", "zh": "参加；加入在……期间用，按照，以（某方式或风格）"}], "page": "", "core": True, "star": True, "ref": "4"}]}],
+        "index": [],
+        "warnings": [],
+    })
+    w_in = norm_in["units"][0]["words"][0]
+    assert w_in["id"] == "in"
+    assert w_in["senses"] == [{"pos": "prep.", "zh": "参加；加入；在……期间；用，按照，以（某方式或风格）"}]
+    assert w_in["req"] is True
+
+
+def test_paper10_senses_and_sh_pep_x2_consist_preserved():
+    import json
+    from pathlib import Path
+
+    expected = {
+        ("jh-hj-7b", "Unit 5", "drop"): [{"pos": "n.", "zh": "滴"}, {"pos": "v.", "zh": "掉下；落下"}],
+        ("jh-hj-8b", "Unit 1", "raise"): [{"pos": "v.", "zh": "筹募"}, {"pos": "v.", "zh": "增加；提高"}],
+        ("jh-hj-8b", "Unit 1", "permission"): [{"pos": "n.", "zh": "准许；批准"}],
+        ("jh-hj-9b", "Unit 1", "trade"): [{"pos": "n.", "zh": "贸易"}, {"pos": "v.", "zh": "以物易物；互相交换"}],
+        ("jh-pep-8a", "Unit 1", "most"): [{"pos": "adj., adv. & pron.", "zh": "最多；大多数"}],
+        ("jh-pep-9", "Unit 2", "ghost"): [{"pos": "n.", "zh": "鬼；鬼魂"}],
+        ("jh-yl-8b", "Unit 1", "realize"): [{"pos": "vt. & vi.", "zh": "意识到；实现（= realise）"}],
+        ("jh-yl-8b", "Unit 8", "dust"): [{"pos": "n.", "zh": "灰尘，尘土"}],
+        ("sh-pep-b1", "Unit 4", "percent"): [{"pos": "n.", "zh": "百分之……"}, {"pos": "adj. & adv.", "zh": "每一百中"}],
+        ("sh-pep-b2", "Unit 2", "attack"): [{"pos": "n., vi. & vt.", "zh": "攻击；抨击"}],
+    }
+    norm_dir = Path(__file__).resolve().parents[1] / "out" / "normalized"
+    for (bid, unit, wid), want in expected.items():
+        p = norm_dir / f"{bid}.json"
+        if not p.is_file():
+            continue
+        book = json.loads(p.read_text(encoding="utf-8"))
+        w = next(x for u in book["units"] if u["name"] == unit for x in u["words"] if x["id"] == wid)
+        assert w["senses"] == want
+    consist_p = norm_dir / "sh-pep-x2.json"
+    if consist_p.is_file():
+        b = json.loads(consist_p.read_text(encoding="utf-8"))
+        w = next(x for u in b["units"] if u["name"] == "Unit 3" for x in u["words"] if x["id"] == "consist")
+        assert w["senses"] == [{"pos": "vi.", "zh": ""}]

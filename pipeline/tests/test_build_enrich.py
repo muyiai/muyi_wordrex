@@ -84,3 +84,74 @@ def test_build_entry_isolates_11_spaced_phrases_without_affecting_solid_nouns_or
     assert e_takeaway["src"] == "atlas" and e_takeaway["aid"] == "take-away"
     e_po = build_entry("post_office", {"id": "post_office", "hw": "post office", "kind": "phrase", "ipa": "", "senses": [{"pos": "", "zh": "邮局"}]}, atlas, ecdict)
     assert e_po["src"] == "atlas" and e_po["aid"] == "post-office"
+
+
+def test_build_entry_recovers_trailing_ellipsis_ecdict_phrase_ipa_without_side_effects():
+    from tw.enrich import build_entry
+
+    ecdict = {
+        "talk to sb": [{"word": "talk to sb", "phonetic": "", "translation": "和某人谈话", "tag": "", "exchange": ""}],
+        "talk to": [{"word": "talk to", "phonetic": "tɔ:k tu:", "translation": "与...谈话", "tag": "", "exchange": ""}],
+        "either...or...": [{"word": "either...or...", "phonetic": "", "translation": "或者...或者...", "tag": "", "exchange": ""}],
+        "either or": [{"word": "either or", "phonetic": "'aiðə ɔ:", "translation": "或者...或者...", "tag": "", "exchange": ""}],
+        "compare...to": [{"word": "compare...to", "phonetic": "", "translation": "把...比作", "tag": "", "exchange": ""}],
+        "compare to": [{"word": "compare to", "phonetic": "kəm'pɛə tu:", "translation": "把...比作", "tag": "", "exchange": ""}],
+        "cut in": [{"word": "cut in", "phonetic": "", "translation": "插嘴", "tag": "", "exchange": ""}],
+        "cutin": [{"word": "cutin", "phonetic": "'kju:tin", "translation": "n. 角质", "tag": "", "exchange": ""}],
+        "come on ...": [{"word": "come on ...", "phonetic": "", "translation": "快点", "tag": "", "exchange": ""}],
+        "come on": [{"word": "come on", "phonetic": "kʌm", "translation": "快点", "tag": "", "exchange": ""}],
+    }
+    # 尾省略号短语 talk to ... 与 either ... or ... 补回完整短语音标，且不改动释义/src
+    e_talk = build_entry("talk_to", {"id": "talk_to", "hw": "talk to ...", "kind": "phrase", "ipa": "", "senses": [{"pos": "", "zh": "跟……说"}]}, {}, ecdict)
+    assert e_talk["uk"] == "/tɔːk tuː/"
+    assert e_talk["src"] == "ecdict"
+    assert e_talk["senses"] == [{"pos": "", "zh": "和某人谈话"}]
+
+    e_either = build_entry("either_..._or", {"id": "either_..._or", "hw": "either ... or ...", "kind": "phrase", "ipa": "", "senses": [{"pos": "", "zh": "要么……要么……"}]}, {}, ecdict)
+    assert e_either["uk"] == "/ˈaiðə ɔː/"
+    assert e_either["src"] == "ecdict"
+
+    # 负例：无尾省略号短语（compare ... to、cut in）绝不回退，局部单词音标（come on /kʌm/）绝不补入
+    e_cmp = build_entry("compare_..._to", {"id": "compare_..._to", "hw": "compare ... to", "kind": "phrase", "ipa": "", "senses": [{"pos": "", "zh": "把……比作"}]}, {}, ecdict)
+    assert e_cmp["uk"] == ""
+    e_cut = build_entry("cut_in", {"id": "cut_in", "hw": "cut in", "kind": "phrase", "ipa": "", "senses": [{"pos": "", "zh": "插嘴"}]}, {}, ecdict)
+    assert e_cut["uk"] == ""
+    e_come = build_entry("come_on", {"id": "come_on", "hw": "come on ...", "kind": "phrase", "ipa": "", "senses": [{"pos": "", "zh": "快点"}]}, {}, ecdict)
+    assert e_come["uk"] == ""
+
+
+def test_example_overrides_supports_all_eight_exact_actions(tmp_path):
+    import pytest
+    from tw.build import EXAMPLE_ACTIONS, build_books, load_example_overrides, sense_id
+
+    assert EXAMPLE_ACTIONS == {
+        "block_all": -1,
+        "block_ex0": 0,
+        "keep_ex0": 1,
+        "block_ex1": 2,
+        "keep_ex1": 3,
+        "keep_ex0_block_ex1": 4,
+        "block_ex0_keep_ex1": 5,
+        "keep_all": 6,
+    }
+    words = [
+        {"id": f"w{i}", "hw": f"w{i}", "senses": [{"pos": "n.", "zh": f"义{i}"}], "kind": "word", "core": True, "req": True}
+        for i in range(len(EXAMPLE_ACTIONS))
+    ]
+    tsv = tmp_path / "ov.tsv"
+    rows = ["book\tunit\twordId\tsense\taction\treason"]
+    for w, act in zip(words, EXAMPLE_ACTIONS):
+        rows.append(f"sh-test-b1\tUnit 1\t{w['id']}\t{sense_id(w)}\t{act}\ttest")
+    tsv.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+    overrides = load_example_overrides(tsv)
+    manifest = [{"id": "sh-test-b1", "stage": "sh", "edition": "test", "editionName": "测试", "publisher": "", "grade": 10, "term": "a", "volume": "必修一"}]
+    normalized = {"sh-test-b1": {"id": "sh-test-b1", "units": [{"name": "Unit 1", "words": words}]}}
+    books = build_books(manifest, normalized, example_overrides=overrides)
+    got = [w["ex0"] for w in books[0]["units"][0]["words"]]
+    assert got == list(EXAMPLE_ACTIONS.values())
+
+    bad_tsv = tmp_path / "bad.tsv"
+    bad_tsv.write_text(f"book\tunit\twordId\tsense\taction\treason\nsh-test-b1\tUnit 1\tw0\t{sense_id(words[0])}\tinvalid_act\tx\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="无效的例句覆写动作"):
+        load_example_overrides(bad_tsv)

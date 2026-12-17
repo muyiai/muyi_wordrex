@@ -250,8 +250,8 @@ describe.skipIf(!existsSync(join(PUB_LOCAL, 'data', 'catalog.json')))('发布包
     }
     expect(bids.length).toBe(146)
     expect(occ).toBe(31851)
-    expect(artFiles.size).toBe(7115)
+    expect(artFiles.size).toBe(7135)
     const multiArtIds = [...artsByWord.values()].filter((s) => s.size > 1).length
-    expect(multiArtIds).toBeGreaterThanOrEqual(580)
+    expect(multiArtIds).toBe(638)
   })
 })

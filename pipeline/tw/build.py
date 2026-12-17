@@ -22,7 +22,16 @@ from .qa import QA_DIR
 STAGE_NAMES = {"ps": "小学", "jh": "初中", "sh": "高中"}
 CHUNK_SIZE = 200
 EXAMPLE_OVERRIDES = CONFIG / "example_overrides.tsv"
-EXAMPLE_ACTIONS = {"block_ex0": 0, "keep_ex0": 1, "block_ex1": 2, "block_all": -1}
+EXAMPLE_ACTIONS = {
+    "block_all": -1,
+    "block_ex0": 0,
+    "keep_ex0": 1,
+    "block_ex1": 2,
+    "keep_ex1": 3,
+    "keep_ex0_block_ex1": 4,
+    "block_ex0_keep_ex1": 5,
+    "keep_all": 6,
+}
 GRADE_NAMES = {
     1: "一年级", 2: "二年级", 3: "三年级", 4: "四年级", 5: "五年级",
     6: "六年级", 7: "七年级", 8: "八年级", 9: "九年级",

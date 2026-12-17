@@ -485,7 +485,8 @@ describe('页面模板契约与真实交互回退', () => {
   it('WXML 模板布局与防剧透、版权署名契约', () => {
     const wordWxml = readPage('word/word.wxml')
     expect(wordWxml.indexOf('illustration-card')).toBeGreaterThan(wordWxml.indexOf('课本释义'))
-    expect(wordWxml.indexOf('illustration-card')).toBeLessThan(wordWxml.indexOf('词典释义'))
+    expect(wordWxml.indexOf('illustration-card')).toBeLessThan(wordWxml.indexOf('wx:if="{{senses.length}}"'))
+    expect(wordWxml.indexOf('illustration-card')).toBeLessThan(wordWxml.indexOf('wx:if="{{relatedSenses.length}}"'))
     expect(wordWxml).toContain('wx:if="{{imageSlots.length && !imageFailed}}"')
     expect(wordWxml).toContain('wx:for="{{imageSlots}}"')
     expect(wordWxml).toContain('wx:key="token"')

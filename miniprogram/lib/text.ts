@@ -544,12 +544,16 @@ export function examplesForWord(
     let ok: boolean
     if (word.ex0 === -1) {
       ok = false
-    } else if (i === 0 && word.ex0 === 0) {
-      ok = false
-    } else if (i === 0 && word.ex0 === 1) {
+    } else if (word.ex0 === 6) {
       ok = true
-    } else if (i >= 1 && word.ex0 === 2) {
+    } else if (i === 0 && (word.ex0 === 0 || word.ex0 === 5)) {
       ok = false
+    } else if (i === 0 && (word.ex0 === 1 || word.ex0 === 4)) {
+      ok = true
+    } else if (i >= 1 && (word.ex0 === 2 || word.ex0 === 4)) {
+      ok = false
+    } else if (i >= 1 && (word.ex0 === 3 || word.ex0 === 5)) {
+      ok = true
     } else {
       ok = exampleMatchesWord(word, lex, ex, i)
     }
@@ -817,4 +821,160 @@ export function displayTip(tip?: string): string {
   const s = (tip || '').trim()
   if (!s) return ''
   return Object.prototype.hasOwnProperty.call(DEICTIC_TIP_REPLACEMENTS, s) ? DEICTIC_TIP_REPLACEMENTS[s] : s
+}
+
+export interface WordDetailView {
+  senses: Sense[]
+  sensesLabel: string
+  relatedWord: string
+  relatedSenses: Sense[]
+  examples: Example[]
+  otherExamples: Example[]
+  otherExamplesLabel: string
+  matchedExAudio: boolean
+  cols: { en: string; zh: string }[]
+  colsLabel: string
+  fam: string
+  syn: string
+  ant: string
+  relLabel: string
+  tip: string
+  tipLabel: string
+}
+
+const FALSE_LEMMA_PAIRS: Record<string, string> = {
+  means: 'mean',
+  blues: 'blue',
+}
+
+function isMismatchedDerivedOwnSense(sense: Sense, lemma: string, tbMeaning: string): boolean {
+  if (sense.en) return false
+  const pos = (sense.pos || '').trim()
+  const zh = (sense.zh || '').trim()
+  const full = pos ? `${pos} ${zh}` : zh
+  if (!full) return false
+  // 1) ECDICT 首义为姓氏/人物词条而课本非人名（如 onions -> 奥尼恩斯（姓氏））
+  if (/(?:（|\()姓氏(?:）|\))|姓氏|人名|语言学家|词典编纂家/.test(full) && !/姓|人名/.test(tbMeaning)) {
+    return true
+  }
+  const lowFull = full.toLowerCase()
+  const mentionsInflection = lowFull.includes(lemma.toLowerCase()) || /过去式|过去分词|复数|比较级|最高级|第三人称/.test(full)
+  if (mentionsInflection) return false
+  // 2) 课本明确标为过去式/过去分词/第三人称单数，而 ECDICT 首义为无关异义词（如 sat->饱和度、felt->毡、spoke->轮辐、drove->畜群、flies->裤子前面的开口、bought->买来的、dropped->抛踢球得分的）
+  if (/过去式|过去分词|第三人称单数/.test(tbMeaning)) {
+    const tbWithoutMorph = tbMeaning.replace(/[（(][^()（）]*(?:过去式|过去分词|第三人称单数)[^()（）]*[）)]/g, '')
+    const tbHasAdj = /adj\./.test(tbMeaning) || /的/.test(tbWithoutMorph)
+    const s0IsAdj = /^(?:a\.|adj\.)$/i.test(pos)
+    if (!(tbHasAdj && s0IsAdj)) return true
+  }
+  // 3) 课本为比较级/最高级形容词或副词，而 ECDICT 首义为无关名词（如 thinner->稀释剂、younger->年纪较小者）
+  if (/^n\.$/i.test(pos) && (/比较级|最高级/.test(tbMeaning) || /^adj\.|更[\u4e00-\u9fff]{1,4}的/.test(tbMeaning))) {
+    return true
+  }
+  return false
+}
+
+/** 详情页展示视图：保持常规词与 145 个原形对照不变；对派生词明确区分本词释义与关联词来源，
+ * 过滤 ECDICT 明确异义/姓氏首义（保留全部 Word Atlas 关联词真实义项），并对 means/blues 独立名词屏蔽无关原形提示与搭配。 */
+export function wordDetailView(word: BookWord, entry: Entry | undefined, stage: StageCode): WordDetailView {
+  const lex = lexicalEntryFor(word, entry)
+  const exSplit = examplesForWord(word, lex, stage)
+  if (!lex) {
+    return {
+      senses: [],
+      sensesLabel: '词典释义',
+      relatedWord: '',
+      relatedSenses: [],
+      examples: exSplit.matched,
+      otherExamples: exSplit.other,
+      otherExamplesLabel: '词典其他词义例句（非本单元词义）',
+      matchedExAudio: exSplit.matchedExAudio,
+      cols: [],
+      colsLabel: '常用搭配',
+      fam: '',
+      syn: '',
+      ant: '',
+      relLabel: '',
+      tip: '',
+      tipLabel: '',
+    }
+  }
+
+  const lemma = (lex.lemma || '').trim()
+  const hwNorm = displayHeadword(word.hw).trim().toLowerCase()
+  const hasDistinctLemma = Boolean(lemma && lemma.toLowerCase() !== hwNorm)
+  if (!hasDistinctLemma) {
+    return {
+      senses: lex.senses,
+      sensesLabel: '词典释义',
+      relatedWord: '',
+      relatedSenses: [],
+      examples: exSplit.matched,
+      otherExamples: exSplit.other,
+      otherExamplesLabel: '词典其他词义例句（非本单元词义）',
+      matchedExAudio: exSplit.matchedExAudio,
+      cols: collocations(lex),
+      colsLabel: '常用搭配',
+      fam: (lex.fam || []).join('；'),
+      syn: (lex.syn || []).join('；'),
+      ant: (lex.ant || []).join('；'),
+      relLabel: '',
+      tip: displayTip(lex.tip),
+      tipLabel: '',
+    }
+  }
+
+  // Word Atlas 原形义项均带英文释义 en；ECDICT 派生词首义无 en
+  const ownRaw = lex.senses.filter((s) => !s.en)
+  const atlasSenses = lex.senses.filter((s) => !!s.en)
+  const isFalseLemma = FALSE_LEMMA_PAIRS[word.id] === lemma.toLowerCase()
+
+  if (isFalseLemma) {
+    return {
+      senses: ownRaw,
+      sensesLabel: '词典释义',
+      relatedWord: '',
+      relatedSenses: [],
+      examples: exSplit.matched,
+      otherExamples: exSplit.other,
+      otherExamplesLabel: `词典其他词义例句（关联词 ${lemma}，非本单元词义）`,
+      matchedExAudio: exSplit.matchedExAudio,
+      cols: [],
+      colsLabel: '常用搭配',
+      fam: '',
+      syn: '',
+      ant: '',
+      relLabel: '',
+      tip: '',
+      tipLabel: '',
+    }
+  }
+
+  const tb = textbookMeaning(word)
+  const filteredOwn = ownRaw.filter((s) => !isMismatchedDerivedOwnSense(s, lemma, tb))
+  const relatedSenses = atlasSenses.length ? atlasSenses : (filteredOwn.length ? [] : lex.senses)
+  const cols = collocations(lex)
+  const fam = (lex.fam || []).join('；')
+  const syn = (lex.syn || []).join('；')
+  const ant = (lex.ant || []).join('；')
+  const tip = displayTip(lex.tip)
+
+  return {
+    senses: filteredOwn,
+    sensesLabel: relatedSenses.length ? '本词词典释义' : '词典释义',
+    relatedWord: lemma,
+    relatedSenses,
+    examples: exSplit.matched,
+    otherExamples: exSplit.other,
+    otherExamplesLabel: `词典其他词义例句（关联词 ${lemma}，非本单元词义）`,
+    matchedExAudio: exSplit.matchedExAudio,
+    cols,
+    colsLabel: `${lemma} 的搭配`,
+    fam,
+    syn,
+    ant,
+    relLabel: `${lemma} 的相关词`,
+    tip,
+    tipLabel: `${lemma} 的用法`,
+  }
 }

@@ -39,8 +39,16 @@
   </view>
 
   <view wx:if="{{senses.length}}" class="card">
-    <view class="label">词典释义<text wx:if="{{lemma}}" class="muted">（原形 {{lemma}}）</text></view>
+    <view class="label">{{sensesLabel}}</view>
     <view wx:for="{{senses}}" wx:key="index" class="sense">
+      <text class="pos">{{item.pos}}</text> {{item.zh}}
+      <view wx:if="{{item.en}}" class="en muted">{{item.en}}</view>
+    </view>
+  </view>
+
+  <view wx:if="{{relatedSenses.length}}" class="card">
+    <view class="label">关联词 · {{relatedWord}}</view>
+    <view wx:for="{{relatedSenses}}" wx:key="index" class="sense">
       <text class="pos">{{item.pos}}</text> {{item.zh}}
       <view wx:if="{{item.en}}" class="en muted">{{item.en}}</view>
     </view>
@@ -57,7 +65,7 @@
   </view>
 
   <view wx:if="{{otherExamples.length}}" class="card">
-    <view class="label">词典其他词义例句<text class="muted">（非本单元词义）</text></view>
+    <view class="label">{{otherExamplesLabel}}</view>
     <view wx:for="{{otherExamples}}" wx:key="index" class="example">
       <view class="ex-en">{{item.en}}</view>
       <view class="muted">{{item.zh}}</view>
@@ -65,17 +73,18 @@
   </view>
 
   <view wx:if="{{cols.length}}" class="card">
-    <view class="label">常用搭配</view>
+    <view class="label">{{colsLabel}}</view>
     <view wx:for="{{cols}}" wx:key="en" class="col"><text class="col-en">{{item.en}}</text> <text class="muted">{{item.zh}}</text></view>
   </view>
 
   <view wx:if="{{fam || syn || ant}}" class="card">
+    <view wx:if="{{relLabel}}" class="label">{{relLabel}}</view>
     <view wx:if="{{fam}}" class="rel"><text class="label-inline">词族</text>{{fam}}</view>
     <view wx:if="{{syn}}" class="rel"><text class="label-inline">近义</text>{{syn}}</view>
     <view wx:if="{{ant}}" class="rel"><text class="label-inline">反义</text>{{ant}}</view>
   </view>
 
-  <view wx:if="{{tip}}" class="card tip">💡 {{tip}}</view>
+  <view wx:if="{{tip}}" class="card tip">💡 <text wx:if="{{tipLabel}}" class="muted">{{tipLabel}}：</text>{{tip}}</view>
 
   <view class="nav">
     <button class="btn-plain" size="mini" disabled="{{index === 0}}" data-step="{{-1}}" bindtap="go">上一个</button>

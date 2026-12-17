@@ -207,6 +207,23 @@ def _is_partial_phrase_ipa(hw, ipa):
     return True
 
 
+def _trailing_ellipsis_ecdict_ipa(hw, ecdict):
+    """带尾省略号的短语词头（如 talk to ...、either ... or ...）在 ECDICT 中若先命中无音标的占位词条（talk to sb、either...or...），
+    则仅从去省略号的纯空格短语词条（talk to、either or）补回完整短语音标，绝不替换释义/例句/词光条目，也不使用连字符衍生词或局部词音标。"""
+    if not re.search(r"\.\.\.\s*$", hw):
+        return ""
+    base = re.sub(r"\s*\([^)]*\)", "", hw).strip()
+    base = re.sub(r"(\w+)/\w+", r"\1", base)
+    plain = re.sub(r"\s+", " ", base.replace("...", " ")).strip().lower()
+    if not plain or plain not in ecdict:
+        return ""
+    row = dicts.pick_case(ecdict[plain], hw)
+    ipa = ecdict_ipa(row.get("phonetic"))
+    if ipa and not _is_partial_phrase_ipa(hw, ipa):
+        return ipa
+    return ""
+
+
 def build_entry(wid, occ, atlas, ecdict, forged=None):
     """occ：这个词在各书里的第一次出现（normalize 后的 word），用来取展示词头、课本音标和兜底释义。
 
@@ -257,7 +274,8 @@ def build_entry(wid, occ, atlas, ecdict, forged=None):
             "topic": a["topic"], "aid": a["id"], "m": dicts.atlas_media().get(a["id"], 0), "src": "atlas",
         })
     elif e:
-        entry.update({"uk": occ.get("ipa") or ecdict_ipa(e["phonetic"]), "senses": ecdict_senses(e["translation"]),
+        uk_ipa = occ.get("ipa") or ecdict_ipa(e["phonetic"]) or _trailing_ellipsis_ecdict_ipa(occ["hw"], ecdict)
+        entry.update({"uk": uk_ipa, "senses": ecdict_senses(e["translation"]),
                       "src": "ecdict"})
         if wid in _CONTRACTION_SENSES:
             entry.update({"senses": _CONTRACTION_SENSES[wid], "src": "textbook"})

@@ -3,7 +3,7 @@ import { createAudioPlayer } from '../../lib/audio'
 import { loadProgress } from '../../lib/progress-store'
 import { source } from '../../lib/source'
 import {
-  collocations, displayHeadword, displayTip, examplesForWord, ImageSlot, isCurrentImageError, lexicalEntryFor, mediaUrl, phonetics, tagNames, textbookMeaning, wordImageUrl,
+  displayHeadword, ImageSlot, isCurrentImageError, lexicalEntryFor, mediaUrl, phonetics, tagNames, textbookMeaning, wordDetailView, wordImageUrl,
 } from '../../lib/text'
 import { Example, Sense } from '../../lib/types'
 import { hasBookmark, STATUS_LABELS, wordStatus, WordStatus } from '../../lib/vocab'
@@ -38,14 +38,21 @@ Page({
     imageFailed: false,
     tags: [] as string[],
     textbook: '', // 课本释义
-    senses: [] as Sense[], // 词典义项
+    senses: [] as Sense[], // 本词词典义项
+    sensesLabel: '词典释义',
+    relatedWord: '', // 关联词形（仅当 lemma 与词头不同且非假关联时非空）
+    relatedSenses: [] as Sense[], // 关联词（原形）词典义项
     examples: [] as Example[],
     otherExamples: [] as Example[], // 词典其他词义例句（与本单元词性/重音不同，清晰区分且不播原例句音）
+    otherExamplesLabel: '词典其他词义例句（非本单元词义）',
     cols: [] as { en: string; zh: string }[],
+    colsLabel: '常用搭配',
     fam: '', // 词族、近义、反义：一行文字
     syn: '',
     ant: '',
+    relLabel: '',
     tip: '',
+    tipLabel: '',
     lemma: '',
   },
 
@@ -97,7 +104,7 @@ Page({
       const image = wordImageUrl(MEDIA_BASE, word)
       const imageToken = this.data.imageToken + 1
       const hw = displayHeadword(word.hw)
-      const exSplit = examplesForWord(word, lex, book.stage)
+      const detail = wordDetailView(word, entry, book.stage)
       wx.setNavigationBarTitle({ title: hw })
       this.setData({
         state: 'ready',
@@ -108,7 +115,7 @@ Page({
         us,
         ukAudio: mediaUrl(MEDIA_BASE, 'uk', entry, word),
         usAudio: mediaUrl(MEDIA_BASE, 'us', entry, word),
-        exAudio: exSplit.matchedExAudio ? mediaUrl(MEDIA_BASE, 'ex', lex, word) : '',
+        exAudio: detail.matchedExAudio ? mediaUrl(MEDIA_BASE, 'ex', lex, word) : '',
         playingAudio: '',
         audioError: '',
         image,
@@ -117,15 +124,22 @@ Page({
         imageFailed: false,
         tags: tagNames(lex),
         textbook: textbookMeaning(word),
-        senses: lex ? lex.senses : [],
-        examples: exSplit.matched,
-        otherExamples: exSplit.other,
-        cols: lex ? collocations(lex) : [],
-        fam: (lex?.fam || []).join('；'),
-        syn: (lex?.syn || []).join('；'),
-        ant: (lex?.ant || []).join('；'),
-        tip: displayTip(lex?.tip),
-        lemma: lex?.lemma || '',
+        senses: detail.senses,
+        sensesLabel: detail.sensesLabel,
+        relatedWord: detail.relatedWord,
+        relatedSenses: detail.relatedSenses,
+        examples: detail.examples,
+        otherExamples: detail.otherExamples,
+        otherExamplesLabel: detail.otherExamplesLabel,
+        cols: detail.cols,
+        colsLabel: detail.colsLabel,
+        fam: detail.fam,
+        syn: detail.syn,
+        ant: detail.ant,
+        relLabel: detail.relLabel,
+        tip: detail.tip,
+        tipLabel: detail.tipLabel,
+        lemma: detail.relatedWord,
       })
       this.refreshMeta(word.id)
     } catch (err) {

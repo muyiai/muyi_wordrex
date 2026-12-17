@@ -2390,7 +2390,7 @@ ps-hj-6a	Unit 1	junior_high_school	107d09b894b4a035	w2_junior_high_school_41d2ec
 ps-hj-6a	Unit 1	(be)_born	5276fa4f22001e56	w2_born_601132146
 ps-hj-6a	Unit 2	famous	4a31ca0ed9978ac0	w2_famous_2dd9460c6
 ps-hj-6a	Unit 2	during	e1d41000b96615ae	w2_period_days_858f237e3
-ps-hj-6a	Unit 2	spend	facf074ff77ca698	w2_spend_8f592b5f9
+ps-hj-6a	Unit 2	spend	facf074ff77ca698	w2_pass_the_time_73f981b13
 ps-hj-6a	Unit 2	everyone	f43c5b67ecc2ef2f	w2_everyone_f4a51d83b
 ps-hj-6a	Unit 2	countryside	969828a24613f868	w2_village_31efef6e8
 ps-hj-6a	Unit 2	pick	4e61e39e5a84fb31	w2_pick_80cb649e2
@@ -3094,7 +3094,7 @@ ps-jj-4a	Unit 2	face	c94242be43499e20	face
 ps-jj-4a	Unit 2	toy	1ca034f81ceb4fb5	w2_toy_45866bbe9
 ps-jj-4a	Unit 2	ball	b67e9a26e81877e9	ball
 ps-jj-4a	Unit 2	kite	32e93978e381574b	w2_kite_8b47b6a75
-ps-jj-4a	Unit 2	fly	bc9ab34e8fef7d2a	w2_fly_b6a2fd5d0
+ps-jj-4a	Unit 2	fly	497992d17b9a651a	w2_fly_b6a2fd5d0
 ps-jj-4a	Unit 2	play	7e354f406ff6607c	play
 ps-jj-4a	Unit 2	with	e09586f09a143058	with
 ps-jj-4a	Unit 2	play_with	7af9c11147c17aff	w2_play_with_897479b43
@@ -3905,7 +3905,7 @@ ps-jj-5b	Unit 4	yesterday	b015c6b62619e20a	w2_yesterday_555f4316c
 ps-jj-5b	Unit 4	night	862868a4bb1e4e79	w2_night_d0bb8c7f5
 ps-jj-5b	Unit 4	had	0bfa56b9ea6ad309	have
 ps-jj-5b	Unit 4	went	bcd9d9f222890def	go
-ps-jj-5b	Unit 4	saw	f0511e4fdefa2925	see
+ps-jj-5b	Unit 4	saw	f0511e4fdefa2925	w2_physical_seen_334055d6b
 ps-jj-5b	Unit 4	ate	28310aa2776997c0	eat
 ps-jj-5b	Unit 4	photo	d4527e72f1e5d340	photo
 ps-jj-5b	Unit 4	were	2e2342f549dc9ee6	w2_were_607646df3
@@ -5255,7 +5255,7 @@ ps-jj1-5a	Unit 4	went	c2d9ba0faa14761b	go
 ps-jj1-5a	Unit 4	answer	741605eb6417c066	w2_answer_c0e99725d
 ps-jj1-5a	Unit 4	every	5833ba578d03adf3	w2_every_47cf6afc3
 ps-jj1-5a	Unit 4	every_day	5dc2da79897e1835	day
-ps-jj1-5a	Unit 4	saw	674cfcf84ded90f2	see
+ps-jj1-5a	Unit 4	saw	674cfcf84ded90f2	w2_physical_seen_334055d6b
 ps-jj1-5a	Unit 4	apple	1954b5bbf2e2ffa2	apple
 ps-jj1-5a	Unit 4	ate	55d4a189dc6d23dd	eat
 ps-jj1-5a	Unit 4	classmate	45fd6b5e4287375d	classmate
@@ -5371,7 +5371,7 @@ ps-jj1-5b	Unit 4	early	38fb9ab5b93b6771	w2_early_696187132
 ps-jj1-5b	Unit 4	right	3380bf541b2cf56d	w2_correct_a1293bb8e
 ps-jj1-5b	Unit 4	glad	db476a26e0d765c2	happy
 ps-jj1-5b	Unit 4	hear	bf2b16bfbe72bbef	w2_listen_48519660f
-ps-jj1-5b	Unit 4	spend	9f2b727d091f9329	w2_spend_8f592b5f9
+ps-jj1-5b	Unit 4	spend	9f2b727d091f9329	w2_pass_the_time_73f981b13
 ps-jj1-5b	Unit 4	be	a586327652b6ea7e	be
 ps-jj1-5b	Unit 4	right_now	5b41ecb0a1029dcd	w2_right_now_36f25abd8
 ps-jj1-5b	Unit 4	lie	602bd3ab8896b082	w2_lie_5ac64396a
@@ -6203,7 +6203,7 @@ ps-pep-6a	Unit 2	ship	62146c22ddda854a	w2_ship_a776cfb58
 ps-pep-6a	Unit 2	subway	32d66e3e9802bf4b	subway
 ps-pep-6a	Unit 2	train	a6b41192f1bebe7e	w2_train_4f8fea7d1
 ps-pep-6a	Unit 2	slow	b14cae06d54b50b5	w2_slow_02fb8b014
-ps-pep-6a	Unit 2	down	ebcbd01c33d6f093	w2_down_ce7312994
+ps-pep-6a	Unit 2	down	ebcbd01c33d6f093	w2_gradual_fall_a7ed1d648
 ps-pep-6a	Unit 2	slow_down	413fceead1054c5e	w2_slow_down_d003fd4c6
 ps-pep-6a	Unit 2	stop	cefc4f96e921cc23	w2_stop_a581bfa41
 ps-pep-6a	Unit 2	mrs	7751194ce4e6df86	mrs
@@ -6345,7 +6345,7 @@ ps-pep-6b	Unit 2	had	4a20128b70708a0d	w2_ill_5e5852eb0
 ps-pep-6b	Unit 2	had_a_cold	428666d3aa083391	w2_sick_cough_c7ac1870f
 ps-pep-6b	Unit 2	slept	27686f4eae9821fe	w2_sleep_2723cc2c5
 ps-pep-6b	Unit 2	read	7929e2b3d912fa05	w2_read_3baea8e30
-ps-pep-6b	Unit 2	saw	385331d42483b867	see
+ps-pep-6b	Unit 2	saw	385331d42483b867	w2_physical_seen_334055d6b
 ps-pep-6b	Unit 2	last	516e2e30d2871b03	w2_recently_ago_c887369c8
 ps-pep-6b	Unit 2	yesterday	b015c6b62619e20a	w2_yesterday_555f4316c
 ps-pep-6b	Unit 2	before	0e938a009189a904	w2_before_95cfda787
@@ -7450,7 +7450,7 @@ ps-wy-3b	Module 1	here_you_are	3d0da8420e114816	here_you_are
 ps-wy-3b	Module 2	they	23a9d34f36cec903	they
 ps-wy-3b	Module 2	they're	a86471ed6a79f90a	they
 ps-wy-3b	Module 2	monkey	a640c8e378af5baa	monkey
-ps-wy-3b	Module 2	baby	06ea3b0fb182992f	w2_baby_7c7c6a6d4
+ps-wy-3b	Module 2	baby	06ea3b0fb182992f	w2_puppy_50676efba
 ps-wy-3b	Module 2	all	56b07d3bab791f5b	all
 ps-wy-3b	Module 2	zoo	58f89e059263131b	zoo
 ps-wy-3b	Module 2	tiger	f3112e80f1ce1518	tiger
@@ -7832,7 +7832,7 @@ ps-wy-4b	Module 7	mrs	908e8c46106f0157	mrs
 ps-wy-4b	Module 7	miss	41f3fb0e1d7fd73b	w2_miss_address_c78eff980
 ps-wy-4b	Module 8	sang	bbd3bc2a225d61e1	w2_sing_7bdbfe506
 ps-wy-4b	Module 8	beautifully	14306cef7fb7b976	w2_beautiful_22cc18d3e
-ps-wy-4b	Module 8	saw	654be37359911867	see
+ps-wy-4b	Module 8	saw	654be37359911867	w2_physical_seen_334055d6b
 ps-wy-4b	Module 8	game	bb73409d1e9402f9	game
 ps-wy-4b	Module 8	last	7e77d6a0fcb003fc	w2_recently_ago_c887369c8
 ps-wy-4b	Module 8	fun	71def13eeea2313c	fun
@@ -8085,7 +8085,7 @@ ps-wy-5b	Module 4	heavy	b5826c11f7201973	w2_heavy_8efa96680
 ps-wy-5b	Module 4	dictionary	bd4208e1172e83ff	dictionary
 ps-wy-5b	Module 4	card	4a94e300add6b86e	w2_greet_card_a60de5cc9
 ps-wy-5b	Module 4	library_card	1c08710f78f949e4	w2_library_card_e9d345024
-ps-wy-5b	Module 4	ask	8c48aacd72579992	ask
+ps-wy-5b	Module 4	ask	8c48aacd72579992	w2_invite_6286cf1f7
 ps-wy-5b	Module 4	wrong	e50d397411687888	w2_wrong_c1a6dde01
 ps-wy-5b	Module 4	dear	bc76cfc809a398b2	oh
 ps-wy-5b	Module 4	information	b0024657810edd51	w2_information_556be06d8
@@ -8315,7 +8315,7 @@ ps-wy-6b	Module 6	taikonaut	582da97b7484fdd0	w2_astronaut_fe2a80e7c
 ps-wy-6b	Module 6	first	d71fc1d98cb168f7	ordinal_1
 ps-wy-6b	Module 6	national	5e8fbe52aa57a70e	w2_national_cc925292e
 ps-wy-6b	Module 6	seed	bb721db8aec50af7	w2_seed_e3c6f5bc7
-ps-wy-6b	Module 7	spent	7b9d138bdfb3562e	w2_spend_8f592b5f9
+ps-wy-6b	Module 7	spent	7b9d138bdfb3562e	w2_pass_the_time_73f981b13
 ps-wy-6b	Module 7	about	c471d00a65a4e543	w2_nearly_a_hundred_52e7b470c
 ps-wy-6b	Module 7	flew	4238de67e3752589	w2_fly_b6a2fd5d0
 ps-wy-6b	Module 7	october	c1751283e3bdf45b	october
@@ -8683,7 +8683,7 @@ ps-wy1-2a	Module 7	then	fed4aeeed565ec3e	then
 ps-wy1-2a	Module 7	ship	14cf541e899265ba	w2_ship_a776cfb58
 ps-wy1-2a	Module 7	plane	e5cc80ef7ab87536	plane
 ps-wy1-2a	Module 7	love	64a4b3714a6fa5e2	love
-ps-wy1-2a	Module 8	watches	f44b9c645fb1f26d	wristwatch
+ps-wy1-2a	Module 8	watches	f44b9c645fb1f26d	watching
 ps-wy1-2a	Module 8	weekend	c72be4e361fc7837	w2_weekend_0e806a3cf
 ps-wy1-2a	Module 8	read	545c9d5d07ea0695	w2_read_3baea8e30
 ps-wy1-2a	Module 8	come	46e01fcc275c9f61	come
@@ -9049,7 +9049,7 @@ ps-wy1-4a	Module 4	mouse	d00152a76f8d474a	w2_mouse_cebd6f315
 ps-wy1-4a	Module 4	beside	1d86856aa3b147ba	w2_near_467ae93c6
 ps-wy1-4a	Module 4	man	53c0b6ca569bf642	man
 ps-wy1-4a	Module 5	went	dab306c62782f3ab	go
-ps-wy1-4a	Module 5	saw	654be37359911867	see
+ps-wy1-4a	Module 5	saw	654be37359911867	w2_physical_seen_334055d6b
 ps-wy1-4a	Module 5	trip	d876c8b39a80e95b	trip
 ps-wy1-4a	Module 5	took	6f68026e137780ab	clock
 ps-wy1-4a	Module 5	fifty	8ffce961d0d375ca	w2_fifty_0574a7775
@@ -9441,7 +9441,7 @@ ps-wy1-6b	Module 3	close	4f47334dbf2a6f5a	w2_close_1f4c10db0
 ps-wy1-6b	Module 3	quickly	b0819b21e91a1a31	w2_fast_29ee0d1e2
 ps-wy1-6b	Module 3	left	6cda1d35384da546	w2_left_behind_7407521dd
 ps-wy1-6b	Module 3	shine	c423ede402402424	w2_shine_3e78efe2e
-ps-wy1-6b	Module 3	cry	16e7645bd2179053	w2_cry_b5030fb27
+ps-wy1-6b	Module 3	cry	16e7645bd2179053	w2_scream_e13a7a60c
 ps-wy1-6b	Module 4	thing	40946ccb84e50a75	thing
 ps-wy1-6b	Module 4	need	fabd28e4ac3da150	need
 ps-wy1-6b	Module 4	grab	cf80500d840ff453	w2_grab_720e53c0c
@@ -9471,7 +9471,7 @@ ps-wy1-6b	Module 6	national	a38a4245b2990efa	w2_national_cc925292e
 ps-wy1-6b	Module 6	flag	3465fd3932fc5e48	w2_flag_533ea89ce
 ps-wy1-6b	Module 6	seed	bb721db8aec50af7	w2_seed_e3c6f5bc7
 ps-wy1-6b	Module 7	flew	4b758d9a656e5efd	w2_fly_b6a2fd5d0
-ps-wy1-6b	Module 7	spent	fb14da6b26baf7ca	w2_spend_8f592b5f9
+ps-wy1-6b	Module 7	spent	fb14da6b26baf7ca	w2_pass_the_time_73f981b13
 ps-wy1-6b	Module 7	video	f1618fc21dd487f2	w2_video_549aa570b
 ps-wy1-6b	Module 7	someday	b9a8eec7b0989145	w2_coming_visit_552fe6f9b
 ps-wy1-6b	Module 7	born	236a96403a3a085e	w2_born_601132146
@@ -11800,7 +11800,7 @@ jh-bsd-8a	Unit 3	brave	b49c0b1db25da90c	w2_brave_2825945a6
 jh-bsd-8a	Unit 3	success	9f91de29d3e7f923	w2_success_8c882e00b
 jh-bsd-8a	Unit 3	pull-up	b050d230f3b0d48e	w2_athlete_arms_8433fe25c
 jh-bsd-8a	Unit 3	event	25b51efa1fb9fec0	w2_game_event_a856b2620
-jh-bsd-8a	Unit 3	jumper	ae82836fd4b9f1a0	sweater
+jh-bsd-8a	Unit 3	jumper	ae82836fd4b9f1a0	w2_jump_d438d1ad9
 jh-bsd-8a	Unit 4	health	525fa8af10a785e0	w2_health_591a1427c
 jh-bsd-8a	Unit 4	cough	868474c514e9c397	w2_cough_7cd2a7506
 jh-bsd-8a	Unit 4	fever	f32e040db924df44	w2_fever_4f4a19159
@@ -12067,7 +12067,7 @@ jh-bsd-8b	Unit 1	rather	6a8fac013fe661ee	rather
 jh-bsd-8b	Unit 1	rather_than	b51a1c3013a3bfa8	w2_rather_than_15b2bab99
 jh-bsd-8b	Unit 1	conclusion	a990ff324ded702b	w2_conclusion_b82f5c15b
 jh-bsd-8b	Unit 1	spare	952f32400c6e4077	free
-jh-bsd-8b	Unit 1	introduction	e2f687e2c1e0601f	w2_introduce_6da7c7fe0
+jh-bsd-8b	Unit 1	introduction	e2f687e2c1e0601f	w2_book_introduction_6cc3c2fcb
 jh-bsd-8b	Unit 1	successful	9ff381c5736df66e	w2_success_8c882e00b
 jh-bsd-8b	Unit 1	businessman	e531846304c4bf4b	w2_businessman_a61374d9d
 jh-bsd-8b	Unit 1	set	cf71ad17c0bbfcb8	w2_put_it_down_d0d25f7dc
@@ -12197,7 +12197,7 @@ jh-bsd-8b	Unit 3	look_forward_to	90650d21833afa7a	look_forward_to
 jh-bsd-8b	Unit 3	sweet	5b26feeb003b21b7	w2_sweet_859763fba
 jh-bsd-8b	Unit 3	salty	ea4f23025e09368e	w2_salt_shaker_f6c929a0a
 jh-bsd-8b	Unit 3	prefer	a2a275a1d5f01d66	prefer
-jh-bsd-8b	Unit 3	beat	81de3d3e67be7cc2	w2_beat_music_3b448b9ae
+jh-bsd-8b	Unit 3	beat	81de3d3e67be7cc2	w2_beat_04fce6139
 jh-bsd-8b	Unit 3	enjoyable	914fa9da43b5b200	w2_enjoyable_473f57e97
 jh-bsd-8b	Unit 3	lantern	abc72fc76d4bbf44	w2_lantern_20b871879
 jh-bsd-8b	Unit 3	riddle	f365074fec596915	w2_riddle_cb3c40c98
@@ -12317,7 +12317,7 @@ jh-bsd-8b	Unit 5	ambulance	bb0b400b7ebf3af6	w2_ambulance_106fcb342
 jh-bsd-8b	Unit 5	take_care_of	4331f1f94b0d8571	w2_look_after_fd617d7ec
 jh-bsd-8b	Unit 6	detective	d3775d217069abd2	w2_detective_2282ae587
 jh-bsd-8b	Unit 6	british	b3e759faed743c86	w2_uk_d60bb88b1
-jh-bsd-8b	Unit 6	observe	ab434e7b7b10d8e1	observe
+jh-bsd-8b	Unit 6	observe	ab434e7b7b10d8e1	w2_observe_ladybird_7c821db88
 jh-bsd-8b	Unit 6	humorous	22b2ca6cefbe38cb	funny
 jh-bsd-8b	Unit 6	degree	66bd9ea9709fe75a	graduate
 jh-bsd-8b	Unit 6	detective_story	498743dcaae170b6	w2_detective_story_fedb141a7
@@ -12628,7 +12628,7 @@ jh-bsd-9	Unit 4	captain	e460c28b280c2343	w2_captain_88636468d
 jh-bsd-9	Unit 4	spacesuit	1905af58d6462a08	w2_spacesuit_400af3cf4
 jh-bsd-9	Unit 4	uncomfortable	4374dd7220ecb6cd	w2_uncomfortable_f0bc7ba1c
 jh-bsd-9	Unit 4	take_off	a56a1b5f8df8b809	w2_take_off_59a48d5e1
-jh-bsd-9	Unit 4	pick	b68924a91254e4f7	w2_pick_80cb649e2
+jh-bsd-9	Unit 4	pick	b68924a91254e4f7	w2_decide_0261be0bc
 jh-bsd-9	Unit 4	pick_up	92971175f9997222	w2_pick_up_19a6cf437
 jh-bsd-9	Unit 4	unlucky	5a21bd2d294d5448	w2_unlucky_27f4085e7
 jh-bsd-9	Unit 4	attack	8f058704003609c1	w2_attack_cbb459d92
@@ -12807,9 +12807,9 @@ jh-bsd-9	Unit 8	round	3a7743db5a19d227	w2_circle_59e6109d0
 jh-bsd-9	Unit 8	applause	6da732cb2aabe792	w2_clap_755b4769b
 jh-bsd-9	Unit 8	chairman	a91d83a0a77fa84c	w2_chairman_52d781552
 jh-bsd-9	Unit 8	sprout	5a10d84837ff5a26	w2_sprout_4e30058e2
-jh-bsd-9	Unit 8	pot	e759c018a79153c4	pot
+jh-bsd-9	Unit 8	pot	e759c018a79153c4	w2_jar_26f2416a3
 jh-bsd-9	Unit 8	soil	670de0a8c133d265	soil
-jh-bsd-9	Unit 8	observation	d4810e1b159864d7	observe
+jh-bsd-9	Unit 8	observation	d4810e1b159864d7	w2_observe_ladybird_7c821db88
 jh-bsd-9	Unit 8	fully	d9fb9c515088eee9	entire
 jh-bsd-9	Unit 8	yet	c36ae6773c11d7c0	w2_what_day_is_it_today_544b689c1
 jh-bsd-9	Unit 8	patient	7e69e405b1c7b356	patience
@@ -12966,7 +12966,7 @@ jh-hj-7a	Unit 4	brightly	8c4fc000bdfa84b6	w2_invent_61ee0ba15
 jh-hj-7a	Unit 4	picnic	97506a37d58a6726	w2_picnic_48d80d29a
 jh-hj-7a	Unit 4	dry	803494a9c51b38cf	w2_drought_3db2d7581
 jh-hj-7a	Unit 4	snowy	f4d34c452481591a	w2_snowy_4d101a39e
-jh-hj-7a	Unit 4	spend	e76f927eb43e7928	w2_spend_8f592b5f9
+jh-hj-7a	Unit 4	spend	e76f927eb43e7928	w2_spend_time_410e67005
 jh-hj-7a	Unit 4	relative	06210d19da8e9a65	w2_relative_2db63a89f
 jh-hj-7a	Unit 4	during	35f8d4e23bbadab4	w2_period_days_858f237e3
 jh-hj-7a	Unit 4	grandparent	fb8e508249d65697	grandparent
@@ -13205,7 +13205,7 @@ jh-hj-7b	Unit 4	look_around	3f7fc2df3f5586e5	w2_look_around_fcb8300c0
 jh-hj-7b	Unit 4	(be)_made_of	5a0c44b201d6eb74	w2_made_of_27ddee3f3
 jh-hj-7b	Unit 4	millions_of	6ac6df58084cb8dd	w2_millions_of_351a4e9f2
 jh-hj-7b	Unit 4	(be)_good_for	8b64bd629fa75806	w2_good_for_ff49aff06
-jh-hj-7b	Unit 5	drop	a94ea16233062dff	w2_drop_08316fdc4
+jh-hj-7b	Unit 5	drop	426625631e432143	w2_drop_08316fdc4
 jh-hj-7b	Unit 5	journey	34f7a230cc0d1473	trip
 jh-hj-7b	Unit 5	quantity	476d0e7424993230	w2_quantity_eea2748c8
 jh-hj-7b	Unit 5	experiment	58c5c8cd9077210d	w2_chemistry_1652368d0
@@ -13418,7 +13418,7 @@ jh-hj-8a	Unit 4	daytime	af111c9428da14a3	day
 jh-hj-8a	Unit 4	dust	56b20d59abe80056	w2_dust_f12510c6b
 jh-hj-8a	Unit 4	special	295d9035382ba0a8	w2_special_d5610bd88
 jh-hj-8a	Unit 4	wing	17035c9cd27f5bdd	w2_wing_881333009
-jh-hj-8a	Unit 4	introduction	01744907702be308	w2_introduce_6da7c7fe0
+jh-hj-8a	Unit 4	introduction	01744907702be308	w2_book_introduction_6cc3c2fcb
 jh-hj-8a	Unit 4	instead_of	1d11d523e5f2c95b	replace
 jh-hj-8a	Unit 4	petrol	818e410967c26b22	gas
 jh-hj-8a	Unit 4	since_then	4946d1056f0c360c	w2_ever_since_a1b6f1b80
@@ -13541,8 +13541,8 @@ jh-hj-8a	Unit 8	put_on	c9e48673eb1cedd2	w2_actor_stage_5c27b2d06
 jh-hj-8a	Unit 8	in_my_opinion	70e4c0bef285324d	w2_in_my_opinion_75822506e
 jh-hj-8a	Unit 8	above_all	dd118f2cd833b4ab	priority
 jh-hj-8a	Unit 8	look_out	bd5f92938cf17e9f	w2_look_out_915eb0065
-jh-hj-8b	Unit 1	raise	b03d4ad337eeced9	w2_raise_funds_a67636111
-jh-hj-8b	Unit 1	permission	d360e30ab1956f15	w2_permission_b8aadd0a0
+jh-hj-8b	Unit 1	raise	f46ca7a8b972bad6	w2_raise_funds_a67636111
+jh-hj-8b	Unit 1	permission	22af1389fcaa593e	w2_permission_b8aadd0a0
 jh-hj-8b	Unit 1	disabled	411085fccb54821e	w2_disabled_077083515
 jh-hj-8b	Unit 1	teenager	31a7deda3a402a49	teenager
 jh-hj-8b	Unit 1	offer	d4bbbf303e970056	w2_offer_e9f10be16
@@ -13613,7 +13613,7 @@ jh-hj-8b	Unit 3	attract	5d682330e82189ee	w2_attract_d69bafa9b
 jh-hj-8b	Unit 3	hang	971a325a3e83fa77	w2_hang_070d87515
 jh-hj-8b	Unit 3	post	3776842c9b802d5c	w2_pole_17ec0f276
 jh-hj-8b	Unit 3	require	18edb7a7e2e9868e	need
-jh-hj-8b	Unit 3	practise	1c7c701834a98814	w2_practice_6a0743f8a
+jh-hj-8b	Unit 3	practise	1c7c701834a98814	career
 jh-hj-8b	Unit 3	tool	96e9c67929aa8e5c	w2_tool_75f45e705
 jh-hj-8b	Unit 3	scissors	843de26e5ac11586	w2_scissors_9500450af
 jh-hj-8b	Unit 3	pattern	f5afaed36780386c	w2_pattern_4effcf4b1
@@ -13801,7 +13801,7 @@ jh-hj-9a	Unit 1	crown	b790a29b642db613	w2_crown_cc9e00cb5
 jh-hj-9a	Unit 1	olympics	cca379e940b4f6a2	w2_olympic_games_8419450d8
 jh-hj-9a	Unit 1	agreement	5b0c3cea0c3d043f	w2_contract_91a248cdb
 jh-hj-9a	Unit 1	confirmation	2017dd64df1e7a65	w2_confirm_170fda911
-jh-hj-9a	Unit 1	pot	eccda8081854c6e4	pot
+jh-hj-9a	Unit 1	pot	eccda8081854c6e4	w2_jar_26f2416a3
 jh-hj-9a	Unit 1	doubt	1366fbd64c8c6e8a	w2_what_do_you_think_60ae47769
 jh-hj-9a	Unit 1	real	83207c9624c16ad3	w2_real_bba0159f3
 jh-hj-9a	Unit 1	truth	6607f373439a9c0d	w2_truth_374cd9c93
@@ -13830,7 +13830,7 @@ jh-hj-9a	Unit 1	make_sure	84cfe2f6711ca3d8	w2_make_sure_d9e2e6b9c
 jh-hj-9a	Unit 2	mind	ac5dc850bbbd210f	w2_mind_a90591c35
 jh-hj-9a	Unit 2	astronomer	312f8c0911e4976e	w2_astronomer_9d8eac0bd
 jh-hj-9a	Unit 2	genius	3e13914e4ccb4aa9	w2_genius_b9ce7f6af
-jh-hj-9a	Unit 2	consider	ea1a848c0343d96f	w2_consider_03cddaf4c
+jh-hj-9a	Unit 2	consider	36e09ceb6784ef68	w2_consider_03cddaf4c
 jh-hj-9a	Unit 2	sense	07990b44a121bed3	w2_explanation_clicks_bc5479ff6
 jh-hj-9a	Unit 2	humour	3cb16014f93f7609	humour
 jh-hj-9a	Unit 2	invitation	e3a5d9ede86dd967	w2_invitation_5972631ec
@@ -14016,7 +14016,7 @@ jh-hj-9a	Unit 7	lazy	ef77e313322fc78c	w2_lazy_801e9aeb3
 jh-hj-9a	Unit 7	pretend	16106a882e582459	w2_pretend_2452707e1
 jh-hj-9a	Unit 7	have_a_rest	5509e9d340401f58	w2_rest_f09d3c1cb
 jh-hj-9a	Unit 7	think_of	cb473b5eeb4cf7f5	w2_mind_a90591c35
-jh-hj-9a	Unit 7	come_along	a6a4fa17419e580a	w2_come_along_4ad87e6f1
+jh-hj-9a	Unit 7	come_along	a6a4fa17419e580a	w2_appear_636987d01
 jh-hj-9a	Unit 7	what_a_pity	fee9e2254560639d	w2_what_a_pity_8a75d6807
 jh-hj-9a	Unit 7	go_on_doing	9f0634ce53bce92b	w2_go_on_doing_c8bbe396d
 jh-hj-9a	Unit 7	in_silence	45d5dc220915583f	w2_quiet_sign_b0a20e843
@@ -14060,7 +14060,7 @@ jh-hj-9b	Unit 1	rise	59eb4ed984e6d231	w2_start_or_grow_32f31e633
 jh-hj-9b	Unit 1	official	7ac91c22c247e27f	w2_officer_b42c4bf2c
 jh-hj-9b	Unit 1	develop	0398e5fc963ee873	w2_develop_c8728904b
 jh-hj-9b	Unit 1	relation	f6824b5c57d529b6	w2_link_daa5f0eaa
-jh-hj-9b	Unit 1	trade	d32aa7a7bf920ab7	w2_trade_334d95867
+jh-hj-9b	Unit 1	trade	c8d7bc9605420101	w2_trade_334d95867
 jh-hj-9b	Unit 1	foreign	cb7b4cf90246cccf	w2_foreign_9f95c606a
 jh-hj-9b	Unit 1	fleet	90012d58077ea393	w2_fleet_163450990
 jh-hj-9b	Unit 1	africa	b171f8d3e1a1ccec	w2_africa_8290b68bb
@@ -14107,7 +14107,7 @@ jh-hj-9b	Unit 2	national	3852799234be0b04	w2_national_cc925292e
 jh-hj-9b	Unit 2	president	ed8c5ef7fae6a96e	w2_campaign_leader_23dcea2b3
 jh-hj-9b	Unit 2	vacation	0a58af8d1d385eab	w2_holiday_e65e8dc89
 jh-hj-9b	Unit 2	schedule	5d588b90be37eb07	schedule
-jh-hj-9b	Unit 2	set_off	129cb58dde84921e	w2_set_off_bf21b2ffd
+jh-hj-9b	Unit 2	set_off	129cb58dde84921e	w2_explosion_d4f710498
 jh-hj-9b	Unit 2	take_off	25dc05cb40cf31cb	w2_take_off_59a48d5e1
 jh-hj-9b	Unit 2	in_one's_spare_time	3cb754b3ebfc5581	w2_spare_clock_18cafda44
 jh-hj-9b	Unit 2	to_a_certain_degree	07468140120fe890	w2_partly_304f9dd0c
@@ -14197,7 +14197,7 @@ jh-hj-9b	Unit 5	shame	13c45752bc3703ac	ashamed
 jh-hj-9b	Unit 5	fee	966001ecaa5da70a	price
 jh-hj-9b	Unit 5	enter	8366c1218a884510	w2_registration_837759663
 jh-hj-9b	Unit 5	semi-final	bdaf6609e849d0ec	w2_semi_final_25b52f35b
-jh-hj-9b	Unit 5	final	f4ef548f3ee72b22	last
+jh-hj-9b	Unit 5	final	f4ef548f3ee72b22	w2_tournament_final_c1103d342
 jh-hj-9b	Unit 5	badminton	085406aec81060b4	badminton
 jh-hj-9b	Unit 5	stress	12b4f1668e8b1817	pressure
 jh-hj-9b	Unit 5	(be)_dying_to_(do_sth.)	2c4b74fd6b6ed145	want
@@ -14227,7 +14227,7 @@ jh-hj-9b	Unit 6	musical_instrument	5114f550b7155eee	w2_instrument_7b38f0fc5
 jh-hj-9b	Unit 6	enemy	d5fcede484da5441	w2_enemy_5dd2d77ec
 jh-hj-9b	Unit 6	regular	0a5621570c7a8432	regularly
 jh-hj-9b	Unit 6	cheer	ff75fecd7e0d27e8	w2_cheer_e58eb21f7
-jh-hj-9b	Unit 6	low	b0a102ac239dfec3	w2_low_f0159af30
+jh-hj-9b	Unit 6	low	b0a102ac239dfec3	w2_sad_41440a7f9
 jh-hj-9b	Unit 6	eyesight	d119b345ca182f30	w2_eyesight_00e1ae6ac
 jh-hj-9b	Unit 6	dentist	14c33745ee4e7dfd	w2_dentist_0b21a0eac
 jh-hj-9b	Unit 6	recovery	356cf514c33c4ebe	recover
@@ -14451,7 +14451,7 @@ jh-pep-7b	Unit 5	water	7bc88fc347975ff3	water
 jh-pep-7b	Unit 5	danger	ca27a60a86fae4ab	w2_hazard_spill_33643a946
 jh-pep-7b	Unit 5	be_in_(great)_danger	8de4ee2c435ab609	w2_in__great__danger_3372c51d4
 jh-pep-7b	Unit 5	cut	06bb170fe4b2e7f6	w2_cut_d30d6f2af
-jh-pep-7b	Unit 5	down	b3b0d678940c059d	w2_down_ce7312994
+jh-pep-7b	Unit 5	down	b3b0d678940c059d	w2_come_down_4c0362611
 jh-pep-7b	Unit 5	cut_down	2e0eaf4a44d0de30	w2_cut___down_24c55530b
 jh-pep-7b	Unit 5	tree	640e1e3e8929e4cb	w2_tree_efb3fc3b9
 jh-pep-7b	Unit 5	kill	787b55580cdd09e3	w2_kill_6f96cb17a
@@ -14765,7 +14765,7 @@ jh-pep-8a	Unit 1	anywhere	ded496036a14b68c	w2_anywhere_d4d07179d
 jh-pep-8a	Unit 1	wonderful	a36c7bdf9948f600	w2_wonderful_1eac53f77
 jh-pep-8a	Unit 1	few	4297c2bd37cf0898	w2_a_few_f7c6f1758
 jh-pep-8a	Unit 1	quite_a_few	b735dd1f832d04b8	w2_many_815057bb4
-jh-pep-8a	Unit 1	most	6b79855a728505c8	w2_most_1ad2c2ac4
+jh-pep-8a	Unit 1	most	06f16e6c1b1a2093	w2_most_1ad2c2ac4
 jh-pep-8a	Unit 1	something	204684111bedaaf2	w2_something_3b2a69826
 jh-pep-8a	Unit 1	nothing	a5b2d543606091b7	w2_nothing_4897837a8
 jh-pep-8a	Unit 1	everyone	2ba9b5afb8353948	w2_everyone_f4a51d83b
@@ -15423,7 +15423,7 @@ jh-pep-8b	Unit 4	opinion	abba0ed4941e166e	w2_idea_bulb_365c0f4cc
 jh-pep-8b	Unit 4	skill	9fdcb71bec01754d	w2_skill_5d61b2ade
 jh-pep-8b	Unit 4	typical	8a31eaa57b98fe08	typically
 jh-pep-8b	Unit 4	football	c5f7796e7a345ddd	w2_football_us_cedda9b9c
-jh-pep-8b	Unit 4	cut_out	ad17c009681b4ec2	w2_cut_out_feae01482
+jh-pep-8b	Unit 4	cut_out	ad17c009681b4ec2	w2_delete_929fddbac
 jh-pep-8b	Unit 4	quick	6f89ce4784f9065c	w2_fast_29ee0d1e2
 jh-pep-8b	Unit 4	continue	5e0e21e843ff76b1	w2_continue_1c1e35a66
 jh-pep-8b	Unit 4	compare	613f29cca1f4b995	w2_one___the_other_451297512
@@ -15454,7 +15454,7 @@ jh-pep-8b	Unit 5	wood	10d9fd54d4edb97e	w2_wood_d1e59947c
 jh-pep-8b	Unit 5	window	22f7d733f7ac1166	w2_window_3650339e2
 jh-pep-8b	Unit 5	flashlight	2ce81d5ae3f835d2	w2_flashlight_444fb9ed5
 jh-pep-8b	Unit 5	match	0cdd8a200fff60a1	w2_fire_match_f370a1808
-jh-pep-8b	Unit 5	beat	616f52af101cd4ba	w2_beat_music_3b448b9ae
+jh-pep-8b	Unit 5	beat	616f52af101cd4ba	w2_beat_04fce6139
 jh-pep-8b	Unit 5	against	094a9fb1891b0b0e	w2_lean_c62c21d20
 jh-pep-8b	Unit 5	at_first	0556d8e97fdd352a	ordinal_1
 jh-pep-8b	Unit 5	asleep	ec1b444eec41197c	w2_sleep_2723cc2c5
@@ -15612,7 +15612,7 @@ jh-pep-8b	Unit 8	classic	05a3fa63f7c155aa	w2_classic_0f008f2e8
 jh-pep-8b	Unit 8	page	400943ce46c59081	w2_page_4ff40f8fc
 jh-pep-8b	Unit 8	hurry	2fb9a6a8b865566f	w2_hurry_c700052de
 jh-pep-8b	Unit 8	hurry_up	10614393c333b00e	w2_hurry_c700052de
-jh-pep-8b	Unit 8	due	127b68630a4407f1	w2_urgent_0edf089ee
+jh-pep-8b	Unit 8	due	127b68630a4407f1	schedule
 jh-pep-8b	Unit 8	ship	67e5a69201f124fe	w2_ship_a776cfb58
 jh-pep-8b	Unit 8	tool	68f72d616ca0835c	w2_tool_75f45e705
 jh-pep-8b	Unit 8	gun	2310148f78fdef66	w2_gun_57883de84
@@ -15815,7 +15815,7 @@ jh-pep-9	Unit 2	tradition	4442ba8df34fdafa	tradition
 jh-pep-9	Unit 2	admire	559c1e34815be937	admire
 jh-pep-9	Unit 2	tie	c08840c8e693f8f0	w2_tie_c41818f8c
 jh-pep-9	Unit 2	haunted	5a34a109709cf436	w2_haunted_1d0883581
-jh-pep-9	Unit 2	ghost	b6193bc623c50763	w2_ghost_6f52edad6
+jh-pep-9	Unit 2	ghost	5f38d2e4c207ec7f	w2_ghost_6f52edad6
 jh-pep-9	Unit 2	trick	b06fea6597256aaa	w2_trick_33444d40e
 jh-pep-9	Unit 2	treat	1f1594ddb3585f70	w2_treat_guest_6d4b84f00
 jh-pep-9	Unit 2	spider	d3074e631469d431	w2_spider_d258b714c
@@ -17344,7 +17344,7 @@ jh-wy-7b	Module 6	church	4d7f2ce9b1259c9f	w2_church_46a268abc
 jh-wy-7b	Module 6	finish	5cc6f53f3c53cd92	finish
 jh-wy-7b	Module 6	high	0e7a7d0993c6c40e	w2_high_24772fa9e
 jh-wy-7b	Module 6	post_office	cf0f36bb4f321de2	w2_post_office_94f5f59df
-jh-wy-7b	Module 6	up	cc954c795af6a562	w2_up_1542d4d8e
+jh-wy-7b	Module 6	up	cc954c795af6a562	w2_go_along_3a1f29b61
 jh-wy-7b	Module 6	down	a153610f5ffe72ba	w2_go_along_3a1f29b61
 jh-wy-7b	Module 6	stop	38908b9902aec5da	w2_bus_stop_e0b267e97
 jh-wy-7b	Revision module A	horse	9e4e3fb6f2f7e933	w2_horse_b11175b7f
@@ -17663,7 +17663,7 @@ jh-wy-8a	Module 2	hill	887338159b626314	w2_hill_f544f1f4a
 jh-wy-8a	Module 2	population	f2ad4f0a00fcd7b1	w2_population_65e977b61
 jh-wy-8a	Module 2	wide	16d2eec376824390	w2_wide_322910bd7
 jh-wy-8a	Module 2	million	6bf8e5a7a6226634	w2_one_million_a0c5a70fe
-jh-wy-8a	Module 2	pretty	aa32c4ce7e9d6097	w2_beautiful_22cc18d3e
+jh-wy-8a	Module 2	pretty	aa32c4ce7e9d6097	w2_quite_b801dd01c
 jh-wy-8a	Module 2	pretty_good	8d0bcf2a9ae6a002	good
 jh-wy-8a	Module 2	than	99f4e88575339939	w2_than_5c4fc03c8
 jh-wy-8a	Module 2	get	ecd65535e8fa12a2	w2_become_state_1ec3395d5
@@ -18057,7 +18057,7 @@ jh-wy-8b	Module 1	message	c1d9e875bffe8334	email
 jh-wy-8b	Module 1	sb._can't_wait	ba75aa2eacd32569	w2_sb__can_t_wait_ef976135b
 jh-wy-8b	Module 1	hobby	2f41858229d37e74	w2_hobby_72f86fef5
 jh-wy-8b	Module 1	at_school	f52c8440a5f80408	w2_at_school_f20861e62
-jh-wy-8b	Module 1	in	c0102a7b731be7a9	using
+jh-wy-8b	Module 1	in	7bbc4df39f59f134	using
 jh-wy-8b	Module 1	mark	b03669818f5fa47a	w2_exam_706c3c586
 jh-wy-8b	Module 1	love	c479aeae47050443	love
 jh-wy-8b	Module 2	ever	b1a1259513aee9ce	w2_ever_13153edf5
@@ -18197,7 +18197,7 @@ jh-wy-8b	Module 6	skill	f5ff17bb0ff4f421	w2_skill_5d61b2ade
 jh-wy-8b	Module 6	activity	8e801b130b8f29bd	w2_activity_99c6510ca
 jh-wy-8b	Module 6	sailing	12914e928f3ee931	sail
 jh-wy-8b	Module 6	encourage	2b44dced9ee2c09a	w2_encourage_398bdaa94
-jh-wy-8b	Module 6	come_out	4f1705e22a0dc718	w2_get_out_78dd01b7b
+jh-wy-8b	Module 6	come_out	4f1705e22a0dc718	publish
 jh-wy-8b	Module 6	result	26a5ee54731e1612	w2_result_1eb50472c
 jh-wy-8b	Module 6	as_a_result	d778bf2b5334f073	w2_lead_to_a6d261300
 jh-wy-8b	Module 6	pleasure	9416b03a21a091c6	fun
@@ -18232,9 +18232,9 @@ jh-wy-8b	Module 7	certain	6cb49b318762b3c3	w2_believe_2e8713284
 jh-wy-8b	Module 7	fill	440c259c03c8e5b7	w2_fill_038d81c7d
 jh-wy-8b	Module 7	fill_out	395b88918d3b0d47	w2_fill_out_9e3fc2a69
 jh-wy-8b	Module 8	hardly	9c05929aa6dd68d0	w2_hardly_any_c2f4dc2c0
-jh-wy-8b	Module 8	take_up	1834d9fb70fc01ca	w2_take_up_06ed7a4bc
+jh-wy-8b	Module 8	take_up	1834d9fb70fc01ca	w2_take_up_time_81bc32f6d
 jh-wy-8b	Module 8	point_out	e9f1b9937b219fd7	w2_pointing_d17352b93
-jh-wy-8b	Module 8	sights	7a408d04dda076fa	view
+jh-wy-8b	Module 8	sights	7a408d04dda076fa	w2_scenery_card_287606bb2
 jh-wy-8b	Module 8	thirsty	726eee8f97e6fe1d	w2_thirsty_ba0ea06b9
 jh-wy-8b	Module 8	at_the_top_of	2ed649cf79c2e776	w2_top_02ce831ad
 jh-wy-8b	Module 8	waste	2a1f9bf35136053c	w2_waste_02b9c0439
@@ -18371,7 +18371,7 @@ jh-wy-8b	Proper names	treasure_island	bdee2a37edfab0f6	w2_treasure_island_50b921
 jh-wy-8b	Proper names	world_health_organization	251b6d107e9fd369	w2_world_health_organization_630e08769
 jh-wy-9a	Module 1	man-made	4ac9d0c4637212b4	w2_man_made_a1826b77a
 jh-wy-9a	Module 1	natural	955de4931f8ea5d3	w2_nature_ca2f1619f
-jh-wy-9a	Module 1	wonder	ce9d2383743bb644	w2_wonder_a1a51d215
+jh-wy-9a	Module 1	wonder	ce9d2383743bb644	w2_great_wall_d7d31a1df
 jh-wy-9a	Module 1	discussion	573ee0ce92eef9c8	w2_talk_together_bc6014e6a
 jh-wy-9a	Module 1	eastern	3e192a24e1a1ae82	w2_lesson_compass_east_9010b41c0
 jh-wy-9a	Module 1	though	4c529354d92ed8c6	w2_although_60f256b99
@@ -18439,7 +18439,7 @@ jh-wy-9a	Module 3	medal	950e8311380c6b71	medal
 jh-wy-9a	Module 3	attend	bbf34d7178e60455	w2_attend_34c9722de
 jh-wy-9a	Module 3	abroad	d3f1524e87fbe2c9	w2_abroad_5f7ce0e65
 jh-wy-9a	Module 3	once_again	be70fe6f44aac6fc	w2_again_f68443edf
-jh-wy-9a	Module 3	doctor	e96161927b48e3fc	w2_doctor_9f50637ae
+jh-wy-9a	Module 3	doctor	e96161927b48e3fc	w2_phd_8f9614537
 jh-wy-9a	Module 3	degree	dafdf39acb30ae21	graduate
 jh-wy-9a	Module 3	whatever	195530eca5209c31	w2_whatever_b57cb88fd
 jh-wy-9a	Module 3	give_up	f47f29b001034848	w2_give_up_8336fc688
@@ -18636,7 +18636,7 @@ jh-wy-9a	Module 9	page	2d5e06f86f0547fe	w2_page_4ff40f8fc
 jh-wy-9a	Module 9	electronic	f45189811e5f1b6f	w2_electronic_021f454cd
 jh-wy-9a	Module 9	technology	431d5ef77725361c	w2_technology_6bef3bde1
 jh-wy-9a	Module 9	powerful	5d39d8b6eb8708bd	w2_big_influence_be01c22a4
-jh-wy-9a	Module 9	memory	a14088b1e0923ca0	memory
+jh-wy-9a	Module 9	memory	a14088b1e0923ca0	w2_memory_chip_0094da02c
 jh-wy-9a	Module 9	full	2fc89878f2e79687	w2_full_72661606d
 jh-wy-9a	Module 9	fix	1b04cf3de5365259	w2_fix_084b918bd
 jh-wy-9a	Module 9	instructions	edb0bb137645ca06	w2_instructions_9cfc02745
@@ -18652,7 +18652,7 @@ jh-wy-9a	Module 9	result	300583322f781896	w2_result_1eb50472c
 jh-wy-9a	Module 9	spread	8cc2b6ba65b72a7b	w2_spread_74a71bec6
 jh-wy-9a	Module 9	in_a_way	ef6c8b0547db93c8	w2_partly_304f9dd0c
 jh-wy-9a	Module 9	compare_..._to	3bfa004cbdc718ef	w2_compare___to_62128cb8c
-jh-wy-9a	Module 9	introduction	9c5093b3d6381655	w2_introduce_6da7c7fe0
+jh-wy-9a	Module 9	introduction	9c5093b3d6381655	w2_adopt_plan_7b1a28e34
 jh-wy-9a	Module 9	amount	a9929a4647445034	number
 jh-wy-9a	Module 9	store	7b9bcdcf4808bade	w2_storage_4fb42bda9
 jh-wy-9a	Module 9	varied	7d27be573f83ba98	various
@@ -18686,7 +18686,7 @@ jh-wy-9a	Module 10	brush_sth._off_sth	548e327472f5e41b	w2_brush_sth__off_sth_583
 jh-wy-9a	Module 10	at_the_time	58b286e5cbfee9bb	w2_at_once_231a06685
 jh-wy-9a	Module 10	be_surprised_at	8c68783a83ee0631	w2_be_surprised_at_ce8fb0a51
 jh-wy-9a	Module 10	period	b239bc184e8fead1	w2_donate_time_f82dd31c5
-jh-wy-9a	Module 10	spirit	f61499115f96b189	w2_spirits_23b4d53c7
+jh-wy-9a	Module 10	spirit	f61499115f96b189	w2_ghost_6f52edad6
 jh-wy-9a	Module 10	relationship	0a7da7551ef6f162	w2_get_along_with_661540b82
 jh-wy-9a	Module 10	relative	cc8baec79d2e6de3	w2_relative_2db63a89f
 jh-wy-9a	Module 10	ham	c780c31bfca877e9	ham
@@ -18920,7 +18920,7 @@ jh-wy-9b	Module 4	whenever	c6d9fcfbc19a03e0	w2_anytime_ddae58275
 jh-wy-9b	Module 4	proper	fadf030445713018	w2_proper_053776597
 jh-wy-9b	Module 4	edge	35dfb918676a2e9a	w2_edge_74e674acd
 jh-wy-9b	Module 4	yourself	09e293698d6d43bb	w2_yourself_f0d13fa0a
-jh-wy-9b	Module 4	go_off	4012b5c491023928	alarm
+jh-wy-9b	Module 4	go_off	4012b5c491023928	w2_leave_f395d9e39
 jh-wy-9b	Module 4	starve	1f4c0c374c6b78b3	w2_hungry_126e98074
 jh-wy-9b	Module 4	go	253c8e3b1ef72849	w2_try_fc5a61061
 jh-wy-9b	Module 4	in_one_go	2f85cb3d742b7ce3	w2_ahead_fc18cda7c
@@ -19097,7 +19097,7 @@ jh-yl-7a	Unit 3	meeting	18de3f7b0f893b17	w2_meeting_d239e1d3c
 jh-yl-7a	Unit 3	o'clock	345bd5693f19cc90	clock
 jh-yl-7a	Unit 3	ok	e5cb199ad78f5384	ok
 jh-yl-7a	Unit 3	gate	9cbe4c4089de4683	w2_gate_8e75915d2
-jh-yl-7a	Unit 3	show	8f1f012891e0db5f	w2_show_cb255d2b5
+jh-yl-7a	Unit 3	show	8f1f012891e0db5f	w2_show_way_332e3ed89
 jh-yl-7a	Unit 3	around	a42e587b9d1229da	everywhere
 jh-yl-7a	Unit 3	show_sb_around	e6cc6c67812d2e30	w2_show_sb__around_d163bbffa
 jh-yl-7a	Unit 3	front	9ac586993baa0447	w2_in_front_of_8af13471f
@@ -19342,7 +19342,7 @@ jh-yl-7a	Unit 7	restaurant	d95020ae08049c04	w2_restaurant_cf1d24033
 jh-yl-7a	Unit 7	top	71961853db7500f7	w2_top_02ce831ad
 jh-yl-7a	Unit 8	fashion	a3e99ad79cddf131	w2_fashionable_d5e0b2f5f
 jh-yl-7a	Unit 8	think_about	e3b062cee7c4773d	w2_think_about_68b9b3bdc
-jh-yl-7a	Unit 8	spend	0ed38330e9e73222	w2_spend_8f592b5f9
+jh-yl-7a	Unit 8	spend	0ed38330e9e73222	w2_pass_the_time_73f981b13
 jh-yl-7a	Unit 8	lazy	ef77e313322fc78c	w2_lazy_801e9aeb3
 jh-yl-7a	Unit 8	blouse	4dd1bc34fa3ca9f0	w2_blouse_918aff089
 jh-yl-7a	Unit 8	tie	e886b8bb38742cbf	w2_tie_c41818f8c
@@ -19682,7 +19682,7 @@ jh-yl-7b	Unit 6	pass	9c4a068ee092d006	w2_go_along_3a1f29b61
 jh-yl-7b	Unit 6	dear	7b50fea39dde3a99	oh
 jh-yl-7b	Unit 6	watch	f5a80674469ec3e9	wristwatch
 jh-yl-7b	Unit 6	stand_up	79cbe5ca0dfef167	w2_stand_020cf7677
-jh-yl-7b	Unit 6	get_away	046466acc87baa94	w2_get_away_e404a92b9
+jh-yl-7b	Unit 6	get_away	046466acc87baa94	w2_escape_3f50ed833
 jh-yl-7b	Unit 6	fall	d1717a141cf1b96e	w2_let_fall_6bf52513c
 jh-yl-7b	Unit 6	hit	7deca5ac3d4e36bf	w2_hit_0ed6a5077
 jh-yl-7b	Unit 6	herself	4f2588d474533e68	w2_herself_c151ecba3
@@ -19962,7 +19962,7 @@ jh-yl-8a	Unit 3	interest	aedc15e719321674	w2_new_interest_0b19b0fa7
 jh-yl-8a	Unit 3	place_of_interest	966f04e10532b32b	w2_landmark_3c4c44ea3
 jh-yl-8a	Unit 3	not_believe_one's_eyes	2d7f0f7441d929f3	w2_unclear_6a8acb76f
 jh-yl-8a	Unit 3	main	7dd497b30d0a5beb	w2_important_08cbb7486
-jh-yl-8a	Unit 3	sights	404d5c503a4fa667	view
+jh-yl-8a	Unit 3	sights	404d5c503a4fa667	w2_scenery_card_287606bb2
 jh-yl-8a	Unit 3	culture	ab61743daa495d8b	w2_culture_35cac41a3
 jh-yl-8a	Unit 3	internet	782ac6c8a1c02a59	w2_internet_80955ba16
 jh-yl-8a	Unit 3	page	b37c003535195974	w2_page_4ff40f8fc
@@ -19975,7 +19975,7 @@ jh-yl-8a	Unit 3	pull	f251109e92d51476	w2_pull_f2dd5f61b
 jh-yl-8a	Unit 3	rock	82f41930ab71be07	w2_stone_9a2d3f67b
 jh-yl-8a	Unit 3	luckily	77a06c8f2472e0ec	w2_lucky_79012e5d9
 jh-yl-8a	Unit 3	climber	33e0a72d44ce2797	w2_climber_1c79a8401
-jh-yl-8a	Unit 3	final	f4ef548f3ee72b22	last
+jh-yl-8a	Unit 3	final	f4ef548f3ee72b22	w2_tournament_final_c1103d342
 jh-yl-8a	Unit 3	support	2a978b3b20d199c5	w2_support_e8a460ccc
 jh-yl-8a	Unit 3	take_place	a1649859b03b057c	w2_happen_498aac00a
 jh-yl-8a	Unit 3	cheer	c22b3fea2d68c49e	w2_cheer_e58eb21f7
@@ -20262,7 +20262,7 @@ jh-yl-8a	Unit 8	direction	e2d80d97c5409153	w2_way_542521246
 jh-yl-8a	Unit 8	in_all_directions	bbd3330480fb1412	w2_in_all_directions_14b7af108
 jh-yl-8a	Unit 8	while	5ce51b013ede2afb	w2_while_827341a8b
 jh-yl-8a	Unit 8	brick	c85c11840729ffd8	w2_brick_eb3a51f03
-jh-yl-8a	Unit 8	come_down	5652236408dc7926	w2_come_down_4c0362611
+jh-yl-8a	Unit 8	come_down	5652236408dc7926	w2_collapse_wall_5e531ff6d
 jh-yl-8a	Unit 8	shaking	b69a1cce379cfd89	w2_back_and_forth_df078304e
 jh-yl-8a	Unit 8	silent	a3fcb9c124287543	w2_quiet_b685c96ce
 jh-yl-8a	Unit 8	not_..._at_all	378fd72be88ee371	zero
@@ -20321,7 +20321,7 @@ jh-yl-8b	Unit 1	turn_..._into	f2f4f3615fed288e	w2_become_402ce6f94
 jh-yl-8b	Unit 1	pollution	f0920c668bb9f9e0	w2_pollute_c93598359
 jh-yl-8b	Unit 1	factory	7ea9a01b7292a77d	w2_factory_1952abfb9
 jh-yl-8b	Unit 1	waste	0bc896acf300a0ff	w2_waste_02b9c0439
-jh-yl-8b	Unit 1	realize	935102563de45e5f	w2_realise_18a109244
+jh-yl-8b	Unit 1	realize	5db23e3dafe95648	w2_realise_18a109244
 jh-yl-8b	Unit 1	improve	39fa61f937e82f94	improve
 jh-yl-8b	Unit 1	situation	a0ab3e00e0192395	w2_situation_bba08a980
 jh-yl-8b	Unit 1	in_some_ways	6c40f9ab0f1f04cd	w2_partly_304f9dd0c
@@ -20424,7 +20424,7 @@ jh-yl-8b	Unit 3	hard	d4a211fc218002cb	w2_hard_work_79394ef67
 jh-yl-8b	Unit 3	musical	0b7ba2f942fdc4f3	music
 jh-yl-8b	Unit 3	so_much_for_sth	0833fa00f90bb9cd	w2_done_db64dfbbe
 jh-yl-8b	Unit 3	bottom	310e5068dfd432d9	w2_bottom_4f458e478
-jh-yl-8b	Unit 3	pick	aaa1008038479213	w2_pick_80cb649e2
+jh-yl-8b	Unit 3	pick	aaa1008038479213	w2_decide_0261be0bc
 jh-yl-8b	Unit 3	play	fd5bc3cbc7f9ac3d	drama
 jh-yl-8b	Unit 3	website	593a18b98d6c3d6d	w2_website_06028ca1e
 jh-yl-8b	Unit 3	dream	095992c70c51f436	w2_dream_e8d6c4d9c
@@ -20469,7 +20469,7 @@ jh-yl-8b	Unit 4	continue	a6ee971d974462c9	w2_continue_1c1e35a66
 jh-yl-8b	Unit 4	either	4c6593cbe613ddae	w2_any_64546292e
 jh-yl-8b	Unit 4	manage	e71ada744f7f409a	w2_manage_c1025df23
 jh-yl-8b	Unit 4	lift	a799a1d0ae61ad01	w2_lifting_case_ebdfd6d81
-jh-yl-8b	Unit 4	army	8e4cca170361d121	w2_army_f325a49fc
+jh-yl-8b	Unit 4	army	8e4cca170361d121	w2_crowd_0d58de34e
 jh-yl-8b	Unit 4	must	2c05baae4d902290	must
 jh-yl-8b	Unit 4	unable	5047b76dffa9e27e	w2_unable_2f88e80ea
 jh-yl-8b	Unit 4	shoulder	1316c1bba67f0927	w2_shoulder_3215b42aa
@@ -20599,7 +20599,7 @@ jh-yl-8b	Unit 6	blood	59c5f766097b3387	w2_blood_12da4c04f
 jh-yl-8b	Unit 6	south-west	1418e6a73c15763d	w2_lesson_compass_southwest_508715008
 jh-yl-8b	Unit 6	north-west	d89ecea91aeee08c	w2_lesson_compass_northwest_7e4681f8f
 jh-yl-8b	Unit 6	project	91362da3b727d13a	w2_project_9ae221616
-jh-yl-8b	Unit 6	introduction	e2f687e2c1e0601f	w2_introduce_6da7c7fe0
+jh-yl-8b	Unit 6	introduction	e2f687e2c1e0601f	w2_book_introduction_6cc3c2fcb
 jh-yl-8b	Unit 6	disease	2a77d85dd40df191	w2_disease_61407fa72
 jh-yl-8b	Unit 6	operation	ac8fd18830c7061f	w2_operation_b09d4e261
 jh-yl-8b	Unit 6	give_a_helping_hand	eaba555188a9c7cf	help
@@ -20674,7 +20674,7 @@ jh-yl-8b	Unit 8	harm	2a5b39c7b68d4d5e	harm
 jh-yl-8b	Unit 8	living	2e21b429fd569ff5	living
 jh-yl-8b	Unit 8	survey	9c41b31f7e30ffb0	w2_survey_9387e0e05
 jh-yl-8b	Unit 8	empty	e93e2f342e75a042	w2_empty_b5e1b4a66
-jh-yl-8b	Unit 8	dust	8a814d6811db9b87	w2_dust_f12510c6b
+jh-yl-8b	Unit 8	dust	717416c4c114f16a	w2_dust_f12510c6b
 jh-yl-8b	Unit 8	harmful	8107bad6a5f006ae	harm
 jh-yl-8b	Unit 8	soil	670de0a8c133d265	soil
 jh-yl-8b	Unit 8	in_place	21c7e508e760f611	w2_arrive_21babfcbe
@@ -20796,7 +20796,7 @@ jh-yl-9a	Unit 2	teens	ca917e6602a27dc6	teenager
 jh-yl-9a	Unit 2	promise	70d79fb217d248f5	w2_promise_e7ab40128
 jh-yl-9a	Unit 2	or	e3dae93060c76809	w2_or_e9dd2bbb7
 jh-yl-9a	Unit 2	work	4f9890fa3462acb3	w2_works_fine_6422712bd
-jh-yl-9a	Unit 2	practise	b408b185c0736f88	w2_practice_6a0743f8a
+jh-yl-9a	Unit 2	practise	b408b185c0736f88	career
 jh-yl-9a	Unit 2	stressed	88e182ef0a8e0308	pressure
 jh-yl-9a	Unit 2	suggest	649e2f4b514bac53	w2_advice_f73a42a56
 jh-yl-9a	Unit 2	would_rather	795602214b458a8b	prefer
@@ -20894,7 +20894,7 @@ jh-yl-9a	Unit 4	break_out	0891432f1a2161cf	w2_break_out_784e0d5a2
 jh-yl-9a	Unit 4	record	57f96afe046ae9de	w2_record_dd0f5851d
 jh-yl-9a	Unit 4	symbol	65ccfebe0a4b24fd	w2_sign_258d884d8
 jh-yl-9a	Unit 4	victory	2d12add4f6f31266	w2_win_cb15e9638
-jh-yl-9a	Unit 4	spirit	9b31405b6163d44d	w2_spirits_23b4d53c7
+jh-yl-9a	Unit 4	spirit	9b31405b6163d44d	w2_ghost_6f52edad6
 jh-yl-9a	Unit 4	jew	67ab3d379072ecb1	w2_jew_922b7ef36
 jh-yl-9a	Unit 4	go_into_hiding	5275fc4b2beaadac	w2_go_into_hiding_955975955
 jh-yl-9a	Unit 4	nazi	04ad4f5bb944860a	w2_nazi_4ea70a6ad
@@ -21104,7 +21104,7 @@ jh-yl-9a	Unit 8	probably	d34d9943a6fcbab1	likely
 jh-yl-9a	Unit 8	criminal	baa7fd2ef5858251	criminal
 jh-yl-9a	Unit 8	female	a2e09906b7a7fe19	w2_female_dbcd0b5de
 jh-yl-9a	Unit 8	boss	86631f3a44b78801	w2_boss_3959fd6d5
-jh-yl-9a	Unit 8	commit	45fb4bb7eb9b43a3	w2_commit_5f4a10db8
+jh-yl-9a	Unit 8	commit	45fb4bb7eb9b43a3	w2_crime_f37f0be58
 jh-yl-9a	Unit 8	turn_out	440fc577671e08ba	w2_result_1eb50472c
 jh-yl-9a	Unit 8	have_nothing_to_do_with	bb4de6d279c544d7	w2_have_nothing_to_do_with_1836001b3
 jh-yl-9a	Unit 8	hurry	c9444c04dc0ab7b1	w2_hurry_c700052de
@@ -21139,7 +21139,7 @@ jh-yl-9b	Unit 1	flag	2f4f03246f1cb19e	w2_flag_533ea89ce
 jh-yl-9b	Unit 1	landscape	617c72f5eda9388c	w2_scenery_card_287606bb2
 jh-yl-9b	Unit 1	attraction	4130aa4637424344	w2_attraction_c4e68d1b3
 jh-yl-9b	Unit 1	watchtower	23995812bb24ca0c	w2_watchtower_b67308523
-jh-yl-9b	Unit 1	wonder	0c8f7b3f38b806b0	w2_wonder_a1a51d215
+jh-yl-9b	Unit 1	wonder	0c8f7b3f38b806b0	w2_great_wall_d7d31a1df
 jh-yl-9b	Unit 1	lie	396ba2af44c03e47	location
 jh-yl-9b	Unit 1	shape	e33d90bff3877b2a	w2_shape_59a9d0f72
 jh-yl-9b	Unit 1	underground	02a20dafeb0064e8	subway
@@ -21151,7 +21151,7 @@ jh-yl-9b	Unit 1	hire	2430ab93d623287f	rent
 jh-yl-9b	Unit 1	eastern	143c8fbe626b0805	w2_lesson_compass_east_9010b41c0
 jh-yl-9b	Unit 1	south-east	58f550ae516b665b	w2_lesson_compass_southeast_1c0eeb6e7
 jh-yl-9b	Unit 1	location	ac3d88672b22fa8a	location
-jh-yl-9b	Unit 1	take_up	ea4df7bb0a70156c	w2_take_up_06ed7a4bc
+jh-yl-9b	Unit 1	take_up	ea4df7bb0a70156c	w2_take_up_space_a2f289252
 jh-yl-9b	Unit 1	quarter	8ff94c3690f39284	w2_quarter_89de70dd8
 jh-yl-9b	Unit 1	either	ecaf85396d9559e0	w2_any_64546292e
 jh-yl-9b	Unit 1	level	384aa119b2adc2ff	w2_level_chart_a542fc4f0
@@ -21391,7 +21391,7 @@ sh-bsd-b1	Unit 1	absolutely	d7f37abfb4bc3c0d	w2_absolutely_a9b53d053
 sh-bsd-b1	Unit 1	stressed	af1ef417e87e0e55	pressure
 sh-bsd-b1	Unit 1	extent	24b3ddb7006365d5	w2_extent_b5353c6da
 sh-bsd-b1	Unit 1	thus	bf29f22a0772896f	therefore
-sh-bsd-b1	Unit 1	tension	86145d90b303ecdf	stress
+sh-bsd-b1	Unit 1	tension	86145d90b303ecdf	pressure
 sh-bsd-b1	Unit 1	organise	b0547b75c00a31f5	organise
 sh-bsd-b1	Unit 1	in_other_words	87d40da86d6480ba	w2_in_other_words_1e7b8b412
 sh-bsd-b1	Unit 1	function	8807c03cb1884664	w2_works_fine_6422712bd
@@ -21817,7 +21817,7 @@ sh-bsd-b2	Unit 5	edge	b2db019ca57deb42	w2_edge_74e674acd
 sh-bsd-b2	Unit 5	on_the_edge_of	0efb2d1362d37397	w2_on_the_edge_of_2e981b6f3
 sh-bsd-b2	Unit 5	barrel	034aafe50d31af5f	w2_barrel_a4e606d68
 sh-bsd-b2	Unit 5	curious	8cdcdee5f2efc7af	curious
-sh-bsd-b2	Unit 5	observation	5a8bac740bd78c0a	observe
+sh-bsd-b2	Unit 5	observation	5a8bac740bd78c0a	w2_observe_ladybird_7c821db88
 sh-bsd-b2	Unit 5	equal	527a897e9c9529e8	w2_equal_0da382379
 sh-bsd-b2	Unit 5	extent	fb8535d61892d374	w2_extent_b5353c6da
 sh-bsd-b2	Unit 5	tube	60dd30fe58ccb23d	w2_pipe_539f343f6
@@ -21867,7 +21867,7 @@ sh-bsd-b2	Unit 5	bravery	78d0b7916774f08c	w2_brave_2825945a6
 sh-bsd-b2	Unit 5	brochure	8589bb4ebe084225	w2_guidebook_2a66dbc7e
 sh-bsd-b2	Unit 5	shelter	fcd230fbf5e7e110	w2_shelter_914cea39b
 sh-bsd-b2	Unit 5	aftershock	5a26adb219aa9beb	w2_aftershock_6e877d9e6
-sh-bsd-b2	Unit 5	observe	def904e4390eedf4	observe
+sh-bsd-b2	Unit 5	observe	def904e4390eedf4	w2_observe_ladybird_7c821db88
 sh-bsd-b2	Unit 5	metal	6c6e8be857332604	w2_metal_2e0ebf39a
 sh-bsd-b2	Unit 5	varied	97484448b50690be	various
 sh-bsd-b2	Unit 5	scary	5f183c8c56027bcc	w2_scary_53c9654c5
@@ -22155,7 +22155,7 @@ sh-bsd-b3	Unit 8	yoghurt	790d374b583715b4	w2_yogurt_eb2c3834d
 sh-bsd-b3	Unit 8	container	b8bbad59a3669ba6	box
 sh-bsd-b3	Unit 8	majority	3b152d238e7710d9	w2_majority_98ac034c5
 sh-bsd-b3	Unit 8	air_conditioning	96de42ac9adb4d47	w2_air_conditioner_f10af00d9
-sh-bsd-b3	Unit 8	sum	d2e41226bfba959e	w2_in_total_81787c2c8
+sh-bsd-b3	Unit 8	sum	d2e41226bfba959e	summary
 sh-bsd-b3	Unit 8	to_sum_up	9e9c03029f94a741	w2_summarize_9995b1cfa
 sh-bsd-b3	Unit 8	indicate	0e893034381b420d	w2_indicate_e2fe459e1
 sh-bsd-b3	Unit 8	landfill	489edd0ad696e77c	w2_landfill_2e76692eb
@@ -22314,7 +22314,7 @@ sh-bsd-x1	Unit 1	obsess_over	15c2fb2f86b9714f	w2_obsess_9eafcf444
 sh-bsd-x1	Unit 1	mate	7e43a258b38ef6a1	friend
 sh-bsd-x1	Unit 1	dominate	fb280e41329b8d03	w2_dominate_f06c2de41
 sh-bsd-x1	Unit 1	deadline	f23fd9ab173d5835	w2_deadline_09765e551
-sh-bsd-x1	Unit 1	scroll	3930a99156dd14d1	w2_scroll_ec20f9b87
+sh-bsd-x1	Unit 1	scroll	3930a99156dd14d1	w2_scroll_screen_8f25301eb
 sh-bsd-x1	Unit 1	inch	3220e554218ceeac	w2_lesson_unit_in_2d07b7a37
 sh-bsd-x1	Unit 1	stimulation	8fcb0ed838dd4b03	w2_stimulation_ee734f28e
 sh-bsd-x1	Unit 1	chase	7df6e42161d66a9b	w2_chase_7561edcff
@@ -22343,7 +22343,7 @@ sh-bsd-x1	Unit 1	clarity	7896300460a725bf	w2_clarity_ef738408a
 sh-bsd-x1	Unit 1	fluency	3ab1365d66606589	w2_fluent_c584d55e8
 sh-bsd-x1	Unit 1	progression	ff9dd471cda6d1f4	improve
 sh-bsd-x1	Unit 1	engagement	62c763ac430e6172	w2_join_27ca06245
-sh-bsd-x1	Unit 1	take_up	2681249c560d36b3	w2_take_up_06ed7a4bc
+sh-bsd-x1	Unit 1	take_up	2681249c560d36b3	w2_take_up_space_a2f289252
 sh-bsd-x1	Unit 1	sincerely	d377a8aa61dc8c7b	w2_honest_8f809434a
 sh-bsd-x1	Unit 1	belong	cf63c499ca521364	w2_belong_8228b5103
 sh-bsd-x1	Unit 1	approval	eb07a8f397b83704	w2_approval_06b0cff42
@@ -22488,7 +22488,7 @@ sh-bsd-x1	Unit 3	solar	d0e6b233a8298952	w2_sunny_0bef99ef7
 sh-bsd-x1	Unit 3	hatch	bb2034c590710d0a	w2_freshly_hatched_c68cc4498
 sh-bsd-x1	Unit 3	restore	f0aaaba7595d1302	w2_restore_096c3832a
 sh-bsd-x1	Unit 3	packet	3a89c6552b6a2d61	w2_packet_0e96de3d5
-sh-bsd-x1	Unit 3	set_out	1eaf533b23a0f5bc	w2_set_off_bf21b2ffd
+sh-bsd-x1	Unit 3	set_out	1eaf533b23a0f5bc	w2_begin_fb3547489
 sh-bsd-x1	Unit 3	packaging	49f9eb9dddf611b5	box
 sh-bsd-x1	Unit 3	coconut	f31c8f1559f3e9ea	w2_coconut_449ec4eac
 sh-bsd-x1	Unit 3	consumer	ff7cf1d4d71dfd77	consumer
@@ -22515,7 +22515,7 @@ sh-bsd-x1	Unit 3	stuck	876a52db55b88f04	w2_stuck_070511896
 sh-bsd-x1	Unit 3	jam	8bf069438ab92b4b	w2_traffic_c5c8d3881
 sh-bsd-x1	Unit 3	traffic_jam	bf8030caf173b307	w2_traffic_c5c8d3881
 sh-bsd-x1	Unit 3	annoyed	e6d6ba5281424ee5	w2_angry_a99326f38
-sh-bsd-x1	Unit 3	stressed_out	2ffd290d9c82c34f	stress
+sh-bsd-x1	Unit 3	stressed_out	2ffd290d9c82c34f	pressure
 sh-bsd-x1	Unit 3	roadworks	1e96a54bf76e8e70	w2_roadworks_9177174e3
 sh-bsd-x1	Unit 3	anger	8c2abf45874afe7d	w2_angry_a99326f38
 sh-bsd-x1	Unit 3	decade	decf10a3eb140aa2	w2_far_age_9ce05ff87
@@ -22538,7 +22538,7 @@ sh-bsd-x1	Unit 3	for_instance	aac7f7b672436bb2	w2_example_dd7ba6789
 sh-bsd-x1	Unit 3	claim	b8ba0f72dc17a58e	w2_says_so_cdcf67743
 sh-bsd-x1	Unit 3	chemical	67dda26c6ae64a36	chemical
 sh-bsd-x1	Unit 3	drug	838666b35690062a	w2_medicine_ba035c257
-sh-bsd-x1	Unit 3	sum	ccee9215a3b3ab8d	w2_in_total_81787c2c8
+sh-bsd-x1	Unit 3	sum	ccee9215a3b3ab8d	summary
 sh-bsd-x1	Unit 3	sum_up	ce82214b080897f1	w2_summarize_9995b1cfa
 sh-bsd-x1	Unit 3	committee	ee548b152964ea31	committee
 sh-bsd-x1	Unit 3	temple	869c761917182eef	w2_temple_309cebfc9
@@ -22605,7 +22605,7 @@ sh-bsd-x2	Unit 4	afterwards	d2f10bab34f1dfb3	after
 sh-bsd-x2	Unit 4	circus	40bb122df0efa2e9	w2_circus_f492bfa98
 sh-bsd-x2	Unit 4	clown	3ac4cbc6f2d81408	w2_clown_55330810d
 sh-bsd-x2	Unit 4	deserve	e41867b098cc2311	w2_deserve_6c67b97c6
-sh-bsd-x2	Unit 4	tension	940545ef6a66586e	stress
+sh-bsd-x2	Unit 4	tension	940545ef6a66586e	pressure
 sh-bsd-x2	Unit 4	muscle	2b2ad9b9c4eceaec	w2_muscle_d27c6d801
 sh-bsd-x2	Unit 4	physical	24ff1bb9ce09dade	body
 sh-bsd-x2	Unit 4	blood_vessel	774599de27dc00e0	w2_blood_vessel_09f8e619e
@@ -22808,7 +22808,7 @@ sh-bsd-x2	Unit 6	debate	97726627e0543d60	debate
 sh-bsd-x2	Unit 6	available	4071703d97e9e033	w2_available_41a96f5f7
 sh-bsd-x2	Unit 6	interpret	5eb411c3e0f5c6a2	w2_interpret_language_5ecc1c220
 sh-bsd-x2	Unit 6	acknowledge	0dfe82e6d123b7ec	w2_agree_37e1dd831
-sh-bsd-x2	Unit 6	dismiss	a6159685f34e56b8	w2_foolish_61c625509
+sh-bsd-x2	Unit 6	dismiss	a6159685f34e56b8	w2_deny_a29268416
 sh-bsd-x2	Unit 6	up-to-date	f3c4f5ab0a434689	w2_latest_764c3038b
 sh-bsd-x2	Unit 6	outline	185035f078a6d269	w2_outline_5b685052b
 sh-bsd-x2	Unit 6	mixture	2c194375b84eb0d7	w2_mixture_198418405
@@ -23449,7 +23449,7 @@ sh-hj-b1	Unit 1	routine	477ee5884b4c5a06	w2_routine_68ae8f99b
 sh-hj-b1	Unit 1	scene	733fb0612893ad3c	scene
 sh-hj-b1	Unit 1	earn	77819481b66755c6	w2_earn_3d5f51c63
 sh-hj-b1	Unit 1	death	5edf63cff982df98	w2_die_5a4b8b226
-sh-hj-b1	Unit 1	button	b6da8407fa020c54	button
+sh-hj-b1	Unit 1	button	b6da8407fa020c54	w2_coat_button_a0b5231fb
 sh-hj-b1	Unit 1	type	275c326d71ad6670	w2_sort_b18ffc980
 sh-hj-b1	Unit 1	unique	55e7ae346b63ed68	unique
 sh-hj-b1	Unit 1	respond	07e994e998cc11bc	w2_answer_c0e99725d
@@ -24106,7 +24106,7 @@ sh-hj-b3	Unit 2	jeans	6d878e0f63fb6161	w2_jeans_1a18ae9fb
 sh-hj-b3	Unit 2	economic	f16c2e27029820be	w2_economy_c54f29b26
 sh-hj-b3	Unit 2	involve	ecf3bd9ac3adc19b	w2_involve_e0224e2e1
 sh-hj-b3	Unit 2	income	87eb9d134187e316	w2_income_8ecee822c
-sh-hj-b3	Unit 2	treatment	0c0b7486cfeb9a25	w2_cure_7e0316b57
+sh-hj-b3	Unit 2	treatment	0c0b7486cfeb9a25	w2_discussion_7c20518de
 sh-hj-b3	Unit 2	quantity	476d0e7424993230	w2_quantity_eea2748c8
 sh-hj-b3	Unit 2	kit	d5a0338e2b489b9d	w2_first_aid_1ed872f26
 sh-hj-b3	Unit 2	gym	d4ddca9a3d2badd3	gym
@@ -24200,7 +24200,7 @@ sh-hj-b3	Unit 3	branch	3bba2e4260310215	branch
 sh-hj-b3	Unit 3	mass	2c1dbd027249b028	w2_mass_70ab163c0
 sh-hj-b3	Unit 3	individual	5f70fa13f96a66c5	individual
 sh-hj-b3	Unit 3	pattern	6c86a78f9a2f0f31	w2_pattern_4effcf4b1
-sh-hj-b3	Unit 3	observe	5cd929dc0e267ced	observe
+sh-hj-b3	Unit 3	observe	5cd929dc0e267ced	w2_observe_ladybird_7c821db88
 sh-hj-b3	Unit 3	constantly	472b8fa3e6d82fcd	w2_constantly_d0684e583
 sh-hj-b3	Unit 3	dive	96f4dfe3c67aa54e	w2_diving_8948dd134
 sh-hj-b3	Unit 3	sort	537211ad75fdebcd	w2_sort_b18ffc980
@@ -24257,7 +24257,7 @@ sh-hj-b3	Unit 4	dolphin	3247b0d352ebbf3f	dolphin
 sh-hj-b3	Unit 4	whale	9b6eaf2ba0ffa4bf	whale
 sh-hj-b3	Unit 4	anxious	8df55836d7e68984	anxious
 sh-hj-b3	Unit 4	scared	249340c2b6069383	w2_scared_6d91e7eb8
-sh-hj-b3	Unit 4	revise	5b5a34526922c037	w2_go_over_404a955c9
+sh-hj-b3	Unit 4	revise	5b5a34526922c037	w2_edit_08c4b2a85
 sh-hj-b3	Unit 4	extra	f8d932f697077401	extra
 sh-hj-b3	Unit 4	engage	b171801ce2cf7731	w2_join_27ca06245
 sh-hj-b3	Unit 4	jogging	dec69e032859cd97	jogging
@@ -24369,7 +24369,7 @@ sh-hj-x1	Unit 1	million	473cbab448ad7eb2	w2_one_million_a0c5a70fe
 sh-hj-x1	Unit 1	suburb	56e103f73b5c153b	w2_suburb_cb07dfcf6
 sh-hj-x1	Unit 1	greedy	4b23e6873a4841f0	w2_greed_e113cbd75
 sh-hj-x1	Unit 1	portion	bacf0dc9c02910b3	w2_portion_f34be10f3
-sh-hj-x1	Unit 1	adopt	f05af96b9723edf5	w2_adopt_fb683716e
+sh-hj-x1	Unit 1	adopt	f05af96b9723edf5	w2_adopt_plan_7b1a28e34
 sh-hj-x1	Unit 1	fry	f86a5f67cd25a760	w2_frying_pan_2f40271dc
 sh-hj-x1	Unit 1	consumption	2f5fa1c4acc658c7	w2_consume_a5ddca8e0
 sh-hj-x1	Unit 1	cancer	edb668f8ceaadcac	w2_cancer_513946ef6
@@ -24719,7 +24719,7 @@ sh-hj-x2	Unit 2	pray	97ee0868a1675396	w2_pray_5e645b453
 sh-hj-x2	Unit 2	intense	fe1d522240f1b325	w2_intense_fc43fecd5
 sh-hj-x2	Unit 2	consistently	00137f28ed37f0aa	w2_constantly_d0684e583
 sh-hj-x2	Unit 2	consequently	41573546293fb238	therefore
-sh-hj-x2	Unit 2	compromise	4ac4e8a51c49058f	w2_compromise_9d2d165ec
+sh-hj-x2	Unit 2	compromise	4ac4e8a51c49058f	w2_in_danger_5bdcdf71d
 sh-hj-x2	Unit 2	nasty	df1066612e6108fc	w2_nasty_d7043dbd3
 sh-hj-x2	Unit 2	profile	1063c7825d8abd9b	w2_profile_d4449f2d4
 sh-hj-x2	Unit 2	delete	645771cd0724831e	w2_delete_929fddbac
@@ -24803,7 +24803,7 @@ sh-hj-x2	Unit 3	devotion	1fccf4a715cbd55f	w2_devotion_06705e1e3
 sh-hj-x2	Unit 3	tailor	623fb8ba43c769ee	w2_tailor_bd132a3f8
 sh-hj-x2	Unit 3	servant	6e6041d024a3098b	w2_servant_a29cf7043
 sh-hj-x2	Unit 3	finance	d174ea13bd161c57	w2_finance_6040d2d31
-sh-hj-x2	Unit 3	vision	32db608df7dd1ea5	eye
+sh-hj-x2	Unit 3	vision	32db608df7dd1ea5	w2_imaginary_6e9e75924
 sh-hj-x2	Unit 3	funeral	5d63ab4ed59436e7	w2_funeral_abace6202
 sh-hj-x2	Unit 3	grave	543aefb1aa2fbf34	w2_headstone_6ed24ed4e
 sh-hj-x2	Unit 3	financial	e88d00a5b909823e	w2_finance_6040d2d31
@@ -24811,7 +24811,7 @@ sh-hj-x2	Unit 3	criticism	6e1870c96bbf1410	w2_criticise_519a969b0
 sh-hj-x2	Unit 3	gradually	19dd5eb13df7e780	w2_gradually_72d0092d5
 sh-hj-x2	Unit 3	splendid	9a1e8bd04c1f6fec	w2_beautiful_22cc18d3e
 sh-hj-x2	Unit 3	substantial	c965a5638d52fee0	w2_substantial_dc574f2a0
-sh-hj-x2	Unit 3	property	b53fa7fe121f1135	w2_property_846528574
+sh-hj-x2	Unit 3	property	b53fa7fe121f1135	w2_material_properties_6d6f4f426
 sh-hj-x2	Unit 3	ruin	3fd00bf5417286fc	w2_ruin_ed6b6c8c1
 sh-hj-x2	Unit 3	jungle	4f97739bb6cb4766	w2_jungle_2f19844b5
 sh-hj-x2	Unit 3	fantasy	6621c934b741fb1b	w2_fantasy_64f26d890
@@ -25063,7 +25063,7 @@ sh-hj-x3	Unit 2	criterion	19de72d73d6dac37	w2_criterion_8a955577d
 sh-hj-x3	Unit 2	mask	95dc072b9743266f	w2_play_mask_d04253a42
 sh-hj-x3	Unit 2	submit	4661e3cd5ef619ce	w2_submit_de12b4ebe
 sh-hj-x3	Unit 2	platform	6e16492fbaaf499a	w2_train_door_b1d3b29d9
-sh-hj-x3	Unit 2	slip	519c23ccddebd85d	w2_slip_8dc0a8d1e
+sh-hj-x3	Unit 2	slip	519c23ccddebd85d	w2_slip_note_49a30edb4
 sh-hj-x3	Unit 2	folder	1f488488faf082a9	w2_folder_fac5ca31d
 sh-hj-x3	Unit 2	initial	81d3b12ae8e58a86	w2_initial_first_3dc3aa069
 sh-hj-x3	Unit 2	guilty	6e80e872554c3a32	w2_bad_d0532e267
@@ -25314,7 +25314,7 @@ sh-pep-b1	Welcome Unit	curious	c91475e639fefd06	curious
 sh-pep-b1	Welcome Unit	company	d0802d5fb2de1992	w2_company_12257c9f7
 sh-pep-b1	Welcome Unit	personality	1a99b7630b7c123a	personality
 sh-pep-b1	Welcome Unit	style	731665407cf69e5f	style
-sh-pep-b1	Welcome Unit	revise	4b7383628d4b2de2	w2_go_over_404a955c9
+sh-pep-b1	Welcome Unit	revise	4b7383628d4b2de2	w2_edit_08c4b2a85
 sh-pep-b1	Unit 1	teenage	15873d1e84d1ce7a	teenager
 sh-pep-b1	Unit 1	teenager	7a83c02973879c73	teenager
 sh-pep-b1	Unit 1	ballet	7416f78731e848f7	w2_ballet_5925e55e7
@@ -25415,7 +25415,7 @@ sh-pep-b1	Unit 2	credit	76630b879e588dff	w2_borrow_credit_593ad686a
 sh-pep-b1	Unit 2	credit_card	fabb1b880d9d5656	w2_credit_card_b23dd264e
 sh-pep-b1	Unit 2	detail	2d4d4eb6bd64c2d4	detail
 sh-pep-b1	Unit 2	check_in	2993c3f8609bd8f9	w2_check_in_f61d20497
-sh-pep-b1	Unit 2	check_out	704a933aa85e3a5f	w2_examine_d00077d25
+sh-pep-b1	Unit 2	check_out	704a933aa85e3a5f	w2_hotel_checkout_269612d59
 sh-pep-b1	Unit 2	request	d5288428dc8d3621	ask_for
 sh-pep-b1	Unit 2	view	8d7454977176fead	w2_view_out_a8969342e
 sh-pep-b1	Unit 2	sight	ed02e8e19d8bd420	sight
@@ -25520,7 +25520,7 @@ sh-pep-b1	Unit 4	gas	514d91f0b04298b2	w2_gas_in_box_d6a82dffb
 sh-pep-b1	Unit 4	as_if	f5b085ce5fe9b28d	look
 sh-pep-b1	Unit 4	ruin	1aac7b0d4faef876	destroy
 sh-pep-b1	Unit 4	in_ruins	5f492d7d1e5af3ff	w2_in_ruins_a09fa3d35
-sh-pep-b1	Unit 4	percent	fb3c5ded87742c02	per_cent
+sh-pep-b1	Unit 4	percent	b4897683d1d41525	per_cent
 sh-pep-b1	Unit 4	brick	aed111fa51dfe033	w2_brick_eb3a51f03
 sh-pep-b1	Unit 4	metal	6c6e8be857332604	w2_metal_2e0ebf39a
 sh-pep-b1	Unit 4	shock	134d3a56a4e61c16	shock
@@ -25726,7 +25726,7 @@ sh-pep-b2	Unit 2	fin	a983c6f495c2e185	w2_fin_74fd0ed72
 sh-pep-b2	Unit 2	on_earth	448b6912395429bb	w2_wherever_962c7411c
 sh-pep-b2	Unit 2	die_out	519b58d085c728e3	w2_die_out_42ab35ce0
 sh-pep-b2	Unit 2	alarming	4f4c74b1086b79a6	w2_alarming_7195683b3
-sh-pep-b2	Unit 2	alarm	44344ff4a475558b	alarm
+sh-pep-b2	Unit 2	alarm	44344ff4a475558b	w2_scared_6d91e7eb8
 sh-pep-b2	Unit 2	rate	38dd44f7996fabd9	w2_speed_5ec9a5fdd
 sh-pep-b2	Unit 2	rating	ec6dbf6ae9eed9c9	w2_rating_6e8daa04d
 sh-pep-b2	Unit 2	extinct	dcadffa954022ef5	w2_extinction_0693e3084
@@ -25757,7 +25757,7 @@ sh-pep-b2	Unit 2	reserve	397e36add88e5ca5	w2_reserve_441e64f96
 sh-pep-b2	Unit 2	plain	58d323f44b088f3c	w2_open_space_af68f2efa
 sh-pep-b2	Unit 2	make_out	c71c8688f2ba6c87	w2_make_out_2b7e21091
 sh-pep-b2	Unit 2	herd	73241e8312f5e2d0	w2_herd_7fb453b59
-sh-pep-b2	Unit 2	observe	4fc2f2bf29d4bed5	observe
+sh-pep-b2	Unit 2	observe	4fc2f2bf29d4bed5	w2_observe_ladybird_7c821db88
 sh-pep-b2	Unit 2	beauty	cf44ff96b409cbd8	beauty
 sh-pep-b2	Unit 2	remind	8978231b47933f30	remind
 sh-pep-b2	Unit 2	remind_sb_of_sb/sth	4054f33ae6763183	w2_remind_sb_of_sb_sth_8fb9bf75d
@@ -25767,7 +25767,7 @@ sh-pep-b2	Unit 2	shoot	a357fe830159d618	w2_shoot_b11e5cb10
 sh-pep-b2	Unit 2	profit	6ceec0e98f7483c4	w2_well_paid_e899af802
 sh-pep-b2	Unit 2	watch_over	6fdbb75b274ff988	w2_watch_over_7805e426d
 sh-pep-b2	Unit 2	day_and_night	bdbee0f97c333bc0	w2_day_and_night_ee93b8ae4
-sh-pep-b2	Unit 2	attack	f920d3a882e3952e	w2_attack_cbb459d92
+sh-pep-b2	Unit 2	attack	1d2e6c7e79435838	w2_attack_cbb459d92
 sh-pep-b2	Unit 2	effective	3cdf0451afd14f6c	w2_effective_36ac5e7ae
 sh-pep-b2	Unit 2	recover	feef35e6ac669532	recover
 sh-pep-b2	Unit 2	remove	aa88b57aba49080d	w2_remove_faaad7f6b
@@ -25781,7 +25781,7 @@ sh-pep-b2	Unit 2	creature	3365609d6e804bc6	creature
 sh-pep-b2	Unit 2	deer	eb2751ec72f8c502	w2_deer_441a3468f
 sh-pep-b2	Unit 2	kangaroo	3dcea8e73f12dd4e	w2_kangaroo_74497d436
 sh-pep-b2	Unit 2	reduce	1f14eacdca9687ed	w2_reduction_chart_eadf24ad3
-sh-pep-b2	Unit 2	due	dfe5bf8fb1a16037	w2_urgent_0edf089ee
+sh-pep-b2	Unit 2	due	dfe5bf8fb1a16037	w2_due_to_rain_05f0458ab
 sh-pep-b2	Unit 2	due_to	f359b4b429eaefbc	because
 sh-pep-b2	Unit 2	insect	463e38fcc31d0e73	insect
 sh-pep-b2	Unit 2	net	2240341e4d838acd	w2_network_168b1c664
@@ -25993,7 +25993,7 @@ sh-pep-b2	Unit 5	ache	faee839ed3819514	w2_awful_3b7f9cc1c
 sh-pep-b2	Unit 5	treatment	a425d91819ccbe82	w2_cure_7e0316b57
 sh-pep-b2	Unit 5	from_(then)_on	970f9a3b0b856ef8	w2_soon_d33d344be
 sh-pep-b2	Unit 5	lean	efd76e0fbf62b3d6	w2_lean_c62c21d20
-sh-pep-b2	Unit 5	get_through	ae945fc1081bb5d4	w2_through_0cbdf4dec
+sh-pep-b2	Unit 5	get_through	ae945fc1081bb5d4	w2_get_through_tasks_b6c6250d1
 sh-pep-b2	Unit 5	moreover	c328691bee944755	w2_moreover_82e6979a2
 sh-pep-b2	Unit 5	satisfaction	1764456cb9ea8500	w2_content_enough_48b6c670f
 sh-pep-b2	Unit 5	being	25fad6274be72c88	w2_being_8e370ac0a
@@ -26079,7 +26079,7 @@ sh-pep-b3	Unit 1	pleased	5a39194a370c1692	happy
 sh-pep-b3	Unit 1	firework	a41977d1225a5bb5	w2_firework_274e12b1e
 sh-pep-b3	Unit 1	frank	561dcb3b1753e6de	w2_honest_8f809434a
 sh-pep-b3	Unit 1	to_be_frank	202356ca2c68f3f3	w2_honestly_ebd900d68
-sh-pep-b3	Unit 1	go_off	8f725ca0fa87c97b	alarm
+sh-pep-b3	Unit 1	go_off	8f725ca0fa87c97b	w2_explosion_d4f710498
 sh-pep-b3	Unit 1	except_for	89ca970063fbdf0b	w2_except_f1174d09f
 sh-pep-b3	Unit 1	inner	9202713bcf33e4a9	inner
 sh-pep-b3	Unit 1	autonomous	0ff378437b5c0d5d	w2_independence_986711569
@@ -26097,7 +26097,7 @@ sh-pep-b3	Unit 1	grace	1cb5b89f0c36dac4	w2_elegant_191226432
 sh-pep-b3	Unit 1	absolutely	f5b99f9a31794e9f	yes
 sh-pep-b3	Unit 1	moment	e53441b8732b672b	moment
 sh-pep-b3	Unit 1	tent	45f4a1887d9cff22	w2_camp_5ab80e5a9
-sh-pep-b3	Unit 1	pot	cc68a44fb2b28277	pot
+sh-pep-b3	Unit 1	pot	cc68a44fb2b28277	w2_jar_26f2416a3
 sh-pep-b3	Unit 1	brief	c22efd405e1e9b7c	w2_brief_ca2298a54
 sh-pep-b3	Unit 1	branch	5cffbc9a3727a854	branch
 sh-pep-b3	Unit 1	wedding	84801e91acb68d69	w2_marry_8ccee3cf7
@@ -26192,7 +26192,7 @@ sh-pep-b3	Unit 2	in_tears	e55cb0fdbc072ae4	w2_in_tears_bde660fff
 sh-pep-b3	Unit 2	despair	856e36b95a9d07f6	w2_despair_43a5fc8de
 sh-pep-b3	Unit 2	in_despair	e4f0d63236532996	w2_in_despair_fdb96286a
 sh-pep-b3	Unit 2	harm	24416ff758c584d1	harm
-sh-pep-b3	Unit 2	might	5c81caddaaef37d7	w2_maybe_4b662a2be
+sh-pep-b3	Unit 2	might	5c81caddaaef37d7	w2_muscle_d27c6d801
 sh-pep-b3	Unit 2	a_great_deal	42f2655668224c24	w2_many_815057bb4
 sh-pep-b3	Unit 2	fable	96dc9ce36482bd22	w2_fable_43bd541f1
 sh-pep-b3	Unit 2	court	9c5c89fc9fcb72f7	w2_court_game_0d333c480
@@ -26200,7 +26200,7 @@ sh-pep-b3	Unit 2	flexible	ec65e33869fdbc19	w2_flexible_574106236
 sh-pep-b3	Unit 2	income	eed6238b77b52575	w2_income_8ecee822c
 sh-pep-b3	Unit 2	per	e856b6a8275dcea3	per
 sh-pep-b3	Unit 2	therefore	3e6dca99cc01ae5a	therefore
-sh-pep-b3	Unit 2	tension	9f91226d331c313d	stress
+sh-pep-b3	Unit 2	tension	9f91226d331c313d	pressure
 sh-pep-b3	Unit 2	peking_union_medical_college	883e57562cfdde76	w2_peking_union_medical_college_b9fe33631
 sh-pep-b3	Unit 2	the_wenhai_scholarship	b0222564c257843d	w2_the_wenhai_scholarship_dc713164f
 sh-pep-b3	Unit 2	the_ob-gyn_department	ef268d1324fd17a0	w2_the_ob_gyn_department_1b63942df
@@ -26210,7 +26210,7 @@ sh-pep-b3	Unit 2	the_north/south_pole	0fbfaa99c0c94f96	w2_the_north_south_pole_e
 sh-pep-b3	Unit 2	henry_norman_bethune	cb7d2a5be380f758	w2_henry_norman_bethune_0a9b58b8b
 sh-pep-b3	Unit 3	diverse	54f205fcece264d3	w2_diverse_b8c39a6fa
 sh-pep-b3	Unit 3	diversity	44f507907f567979	w2_diverse_b8c39a6fa
-sh-pep-b3	Unit 3	fortune	b04c3512d39b6022	fortune
+sh-pep-b3	Unit 3	fortune	b04c3512d39b6022	w2_lucky_79012e5d9
 sh-pep-b3	Unit 3	fortune_cookie	c88bce1c28a30e51	w2_fortune_cookie_32b59663d
 sh-pep-b3	Unit 3	gumbo	441e21a4be35d92a	w2_gumbo_3a2a841c1
 sh-pep-b3	Unit 3	nachos	fde0c92e3626cc0a	w2_nachos_228aab920
@@ -26471,7 +26471,7 @@ sh-pep-x1	Unit 1	academic	0d080fba8858980c	w2_higher_learning_77f28cefc
 sh-pep-x1	Unit 1	objective	976425c66fdc806c	w2_objective_d04a3cdde
 sh-pep-x1	Unit 1	botanical	f7405aadd5075323	w2_botanical_221d3e07c
 sh-pep-x1	Unit 1	evaluate	756babe66923f947	w2_evaluate_716fa3d26
-sh-pep-x1	Unit 1	property	1902f1ce019c27b5	w2_property_846528574
+sh-pep-x1	Unit 1	property	1902f1ce019c27b5	w2_material_properties_6d6f4f426
 sh-pep-x1	Unit 1	distinct	cff1a4f6c0184987	w2_different_052e57f87
 sh-pep-x1	Unit 1	extract	5c8ba4b3343a88c4	w2_extract_0e6974ebc
 sh-pep-x1	Unit 1	wormwood	dad2b18e45c690e1	w2_wormwood_a6f3a4779
@@ -26524,7 +26524,7 @@ sh-pep-x1	Unit 1	professor	fc55d13352d6c588	professor
 sh-pep-x1	Unit 1	mourn	d6e4c344567f819b	w2_mourn_e86e4eebd
 sh-pep-x1	Unit 1	remarkable	0abf54ae4db57895	w2_special_d5610bd88
 sh-pep-x1	Unit 1	device	148110ea82acf80c	w2_way_542521246
-sh-pep-x1	Unit 1	sum	b2640c2a68c7076a	w2_in_total_81787c2c8
+sh-pep-x1	Unit 1	sum	b2640c2a68c7076a	summary
 sh-pep-x1	Unit 1	sum_up	bb4ae9c2662174d4	w2_summarize_9995b1cfa
 sh-pep-x1	Unit 1	draft	baa05df677b33725	w2_draft_25dc7bd0c
 sh-pep-x1	Unit 1	nobel_prize	0d4b494945369d3e	w2_nobel_prize_c8aef4414
@@ -26630,7 +26630,7 @@ sh-pep-x1	Unit 3	cottage	85157594659f5e28	w2_cottage_e9474c1e7
 sh-pep-x1	Unit 3	visible	c60f9b7579c7798a	visible
 sh-pep-x1	Unit 3	on_the_move	41dfcff421ad2704	w2_on_the_move_2688e1afd
 sh-pep-x1	Unit 3	accompany	0c56aa40ff2ac8d4	w2_company_friend_a5e125624
-sh-pep-x1	Unit 3	adopt	d1632b3b5c140117	w2_adopt_fb683716e
+sh-pep-x1	Unit 3	adopt	d1632b3b5c140117	w2_adopt_plan_7b1a28e34
 sh-pep-x1	Unit 3	sour	813803490e65ac88	w2_sour_7835e7b8f
 sh-pep-x1	Unit 3	set_out	f601f9e0b54ff1af	w2_set_off_bf21b2ffd
 sh-pep-x1	Unit 3	bless	4ab1711cd626a3cb	w2_blessing_d6b1e9533
@@ -26705,7 +26705,7 @@ sh-pep-x1	Unit 4	favour	42f106e764290c7a	w2_favour_8f892be1a
 sh-pep-x1	Unit 4	bow	e0d58ce605c4826b	w2_courteous_bow_9ff2d9504
 sh-pep-x1	Unit 4	waist	f3f9176e7d67aa81	w2_waist_e2ac7effa
 sh-pep-x1	Unit 4	make_inferences	50af645ed74d62c7	w2_infer_a93035018
-sh-pep-x1	Unit 4	break_down	8b3bd792e7bd0af1	w2_break_down_24c9fa3f1
+sh-pep-x1	Unit 4	break_down	8b3bd792e7bd0af1	w2_split_e898b172b
 sh-pep-x1	Unit 4	barrier	a2fef3c9f12d0c68	barrier
 sh-pep-x1	Unit 4	fake	7a810d17290cdf93	w2_fake_44f3b29a0
 sh-pep-x1	Unit 4	anger	b59a6ab342f62959	w2_angry_a99326f38
@@ -26792,7 +26792,7 @@ sh-pep-x1	Unit 5	envision	74068bbb03607242	w2_imaginary_6e9e75924
 sh-pep-x1	Unit 5	sorghum	69e9b789ec67166a	w2_sorghum_eca2c8a29
 sh-pep-x1	Unit 5	broom	3c8a689a2d57e906	w2_clean_a7cca79ac
 sh-pep-x1	Unit 5	grain	7ddeb27dd26639f6	w2_grain_037d0313a
-sh-pep-x1	Unit 5	vision	2b4eaa581b61dc7a	eye
+sh-pep-x1	Unit 5	vision	2b4eaa581b61dc7a	w2_imaginary_6e9e75924
 sh-pep-x1	Unit 5	reality	c51d271635228d64	w2_reality_a87727c0a
 sh-pep-x1	Unit 5	salty	86b68759992ec7b8	w2_salt_shaker_f6c929a0a
 sh-pep-x1	Unit 5	urban	21d7a4d778803b88	w2_town_04348b1a9
@@ -26889,7 +26889,7 @@ sh-pep-x2	Unit 1	leadership	44197b1143fa3124	w2_leadership_c408ca480
 sh-pep-x2	Unit 1	trace	1ab4126a75612fb3	w2_trace_5a1506066
 sh-pep-x2	Unit 1	outstanding	1ee62f22af471df3	w2_outstanding_5094a0c1d
 sh-pep-x2	Unit 1	gifted	6915466898f89a42	w2_gifted_a5ac4934b
-sh-pep-x2	Unit 1	come_down	fc8a540f1a056a22	w2_come_down_4c0362611
+sh-pep-x2	Unit 1	come_down	fc8a540f1a056a22	w2_ill_5e5852eb0
 sh-pep-x2	Unit 1	abstract	a142fbe4acb9aa53	w2_abstract_fe824fc51
 sh-pep-x2	Unit 1	steady	daf81d021b1f85f5	w2_steady_71919632e
 sh-pep-x2	Unit 1	concept	3206ab119f926b47	w2_concept_650a90dd8
@@ -27051,7 +27051,7 @@ sh-pep-x2	Unit 3	fundamental	fdcd15e43346f726	base
 sh-pep-x2	Unit 3	chew	a6b0b42c5eb4e05f	w2_chew_40045f890
 sh-pep-x2	Unit 3	consistent	2de1b0629e2907a5	w2_constantly_d0684e583
 sh-pep-x2	Unit 3	modest	454a935c229e279d	w2_modest_7333b755e
-sh-pep-x2	Unit 3	trick	c27fceec51940dce	w2_trick_33444d40e
+sh-pep-x2	Unit 3	trick	c27fceec51940dce	w2_skill_5d61b2ade
 sh-pep-x2	Unit 3	overall	a8ec516b990096c9	entire
 sh-pep-x2	Unit 3	jean_anthelme_brillat-savarin	05a1cb16987987fb	w2_jean_anthelme_brillat_savarin_c4132fe07
 sh-pep-x2	Unit 3	kazak	aea57186e325d0ef	w2_kazak_e06ba7a38
@@ -27334,7 +27334,7 @@ sh-pep-x3	Unit 2	sugary	c6e3dc788d4992e3	w2_sugary_d60a28f6d
 sh-pep-x3	Unit 2	nut	e80aab12cd3107ef	w2_nut_a5911d084
 sh-pep-x3	Unit 2	skateboard	e64988bf37880098	skateboarding
 sh-pep-x3	Unit 2	dynamic	0ff505960e8bab20	w2_dynamic_379f57502
-sh-pep-x3	Unit 2	stressed_out	b1105105453ef5ff	stress
+sh-pep-x3	Unit 2	stressed_out	b1105105453ef5ff	pressure
 sh-pep-x3	Unit 2	worn_out	96053fd95d9f22cd	w2_tired_44e358504
 sh-pep-x3	Unit 2	bowling	30c6f17a2fcaac5f	w2_bowling_e795913ba
 sh-pep-x3	Unit 2	comedy	f6a36224724f988e	w2_comedy_1869ab52d
@@ -27570,7 +27570,7 @@ sh-pep-x4	Unit 1	saleswoman	a25ef5b18515d525	w2_saleswoman_913958f2e
 sh-pep-x4	Unit 1	guilty	264e5b19fa6e066e	w2_bad_d0532e267
 sh-pep-x4	Unit 1	suspend	8f8ebeef9ac8d423	w2_suspend_40ded9775
 sh-pep-x4	Unit 1	ladder	279a8b6e2a04b64b	w2_ladder_8a52b9f3f
-sh-pep-x4	Unit 1	dismiss	fba6e980b9afed54	w2_foolish_61c625509
+sh-pep-x4	Unit 1	dismiss	fba6e980b9afed54	w2_leave_f395d9e39
 sh-pep-x4	Unit 1	declare	dda7ca68d01632d1	w2_declare_7f96496ea
 sh-pep-x4	Unit 1	whereas	509b156cb00029e6	but
 sh-pep-x4	Unit 1	rumour	ec5748611f34c8a6	w2_rumour_671b6f7b0
@@ -27606,7 +27606,7 @@ sh-pep-x4	Unit 1	handkerchief	34f1365be9764b69	w2_handkerchief_a139ebf62
 sh-pep-x4	Unit 1	lamp	fce0e608d9443346	w2_lamp_2f4879851
 sh-pep-x4	Unit 1	turn_out	42a7015ff3fcb571	w2_result_1eb50472c
 sh-pep-x4	Unit 1	pace	763c64bf40e5986d	w2_train_sports_14bf67386
-sh-pep-x4	Unit 1	fall_away	feeaec65068dcf09	w2_fall_away_bb946c9d6
+sh-pep-x4	Unit 1	fall_away	feeaec65068dcf09	w2_gradual_fall_a7ed1d648
 sh-pep-x4	Unit 1	division	b6ba4e322c2894e5	w2_divide_item_0b9497bae
 sh-pep-x4	Unit 1	puff	5b7150cce63be935	w2_smoke_2b1db1e46
 sh-pep-x4	Unit 1	urge	ef5b27a12ed80112	w2_urge_0385db6bb
@@ -27923,7 +27923,7 @@ sh-wy-b2	UNIT 1	tip	f4bbc0725917050e	hint
 sh-wy-b2	UNIT 1	custom	95a7dca8d6f0a0c9	tradition
 sh-wy-b2	UNIT 1	manners	f0cff4481c5b9fc7	w2_manners_068325352
 sh-wy-b2	UNIT 1	in_case	62d4614eb575c4bb	w2_in_case_bb4cfeddf
-sh-wy-b2	UNIT 1	trick	1404c70e3ae72472	w2_trick_33444d40e
+sh-wy-b2	UNIT 1	trick	1404c70e3ae72472	w2_skill_5d61b2ade
 sh-wy-b2	UNIT 1	plate	ed93c2dc1d81c158	plate
 sh-wy-b2	UNIT 1	handle	f5780bae2db8e643	w2_door_grip_370fd40c8
 sh-wy-b2	UNIT 1	differ	9b1a54814bebc65f	w2_different_052e57f87
@@ -27950,7 +27950,7 @@ sh-wy-b2	UNIT 1	belong_to	b72bd15b0aa1656f	w2_belong_to_f2016eda6
 sh-wy-b2	UNIT 1	swing	0167c604af60be87	w2_swing_motion_ea80cc622
 sh-wy-b2	UNIT 1	end_up	15896440e4e79699	w2_end_up_6ccddb5b3
 sh-wy-b2	UNIT 1	honey	7ba02a9199b3ee11	w2_honey_23b84f1f7
-sh-wy-b2	UNIT 1	catch_up	51ca1b483dd69b84	w2_catch_up_with_78149c6c5
+sh-wy-b2	UNIT 1	catch_up	51ca1b483dd69b84	chat
 sh-wy-b2	UNIT 1	construction	9efc560357dcafb7	w2_construction_cea91a69d
 sh-wy-b2	UNIT 1	satisfying	3ffe3776412c0964	w2_content_enough_48b6c670f
 sh-wy-b2	UNIT 1	homemade	2e3aa338e3f203a8	w2_homemade_7f3582cd0
@@ -28070,7 +28070,7 @@ sh-wy-b2	UNIT 3	asthma	55b367678585d695	w2_asthma_07d2ce199
 sh-wy-b2	UNIT 3	lung	77ee08fb4b1cfb53	w2_lung_53d3fac0c
 sh-wy-b2	UNIT 3	power	62f70ca5427ee51c	w2_muscle_d27c6d801
 sh-wy-b2	UNIT 3	network	b22ca6ec0c10b922	w2_network_168b1c664
-sh-wy-b2	UNIT 3	tension	da0c7b628ba0a931	stress
+sh-wy-b2	UNIT 3	tension	da0c7b628ba0a931	pressure
 sh-wy-b2	UNIT 3	disappear	23710c8c9d504a0c	w2_disappear_21b5ef5ab
 sh-wy-b2	UNIT 3	gorilla	75c6c1fe3272f216	w2_gorilla_f4a0f8098
 sh-wy-b2	UNIT 3	die_out	fd8e35ca9d51ce7f	w2_die_out_42ab35ce0
@@ -28128,7 +28128,7 @@ sh-wy-b2	UNIT 4	plot	3d89cace8f768682	w2_storybook_a2bc071db
 sh-wy-b2	UNIT 4	rude	c81f397f4ab0a8c9	w2_impolite_5110a2019
 sh-wy-b2	UNIT 4	transport	30b7bb97789156cb	w2_transport_dee72b866
 sh-wy-b2	UNIT 4	arrangement	2ab941fa4eae6542	w2_plan_aa1162154
-sh-wy-b2	UNIT 4	brief	988588a3246982eb	w2_brief_ca2298a54
+sh-wy-b2	UNIT 4	brief	988588a3246982eb	w2_new_short_time_e84e414b6
 sh-wy-b2	UNIT 4	cinematic	9ad5b93f2ccaa3f6	w2_cinematic_229c46717
 sh-wy-b2	UNIT 4	turkey	a4800281c69abc4a	w2_turkey_movie_29e81dac4
 sh-wy-b2	UNIT 4	storytelling	ae0f589b48cf38b9	w2_read_out_c6add7401
@@ -28208,7 +28208,7 @@ sh-wy-b2	UNIT 6	flood	440b9a55a1cae447	w2_flood_b1a74b510
 sh-wy-b2	UNIT 6	affect	ce0b9a5bdff8989a	w2_affect_1c2821ede
 sh-wy-b2	UNIT 6	supply	c88ed211a1883724	w2_supply_230f46183
 sh-wy-b2	UNIT 6	restore	383f78d24174e2b3	w2_restore_096c3832a
-sh-wy-b2	UNIT 6	adopt	9e5c255eca19e54d	w2_adopt_fb683716e
+sh-wy-b2	UNIT 6	adopt	9e5c255eca19e54d	w2_adopt_plan_7b1a28e34
 sh-wy-b2	UNIT 6	sustainable	187248395ee1f945	w2_sustainable_a1f2741cc
 sh-wy-b2	UNIT 6	bulb	286c9c32906cff04	w2_idea_bulb_365c0f4cc
 sh-wy-b2	UNIT 6	renewable	cebf03a76e699a83	w2_renewable_b8094ea87
@@ -28568,7 +28568,7 @@ sh-wy-x1	UNIT 1	spot	11ae58f9c02d09ff	location
 sh-wy-x1	UNIT 1	put_sb_on_the_spot	1c30e6a4d97ea8f5	w2_put_sb_on_the_spot_57d2d2781
 sh-wy-x1	UNIT 1	cruel	57faa73cb8f925ad	w2_cruel_0af0801b7
 sh-wy-x1	UNIT 1	whisper	d6ef387fb18496e3	w2_whisper_9c43bec04
-sh-wy-x1	UNIT 1	roar	0455e9b9643a1625	w2_roar_673ebc651
+sh-wy-x1	UNIT 1	roar	0455e9b9643a1625	w2_laugh_f625d1565
 sh-wy-x1	UNIT 1	gently	b02a7eff1a3e2d98	w2_gently_b0b2cd4a7
 sh-wy-x1	UNIT 1	tell_off	a7bfe7e5e1d88d8f	w2_scold_cd361e441
 sh-wy-x1	UNIT 1	illuminate	4b28a498e1008935	w2_illuminate_7a7ac3872
@@ -28677,7 +28677,7 @@ sh-wy-x1	UNIT 3	comeback	d500325d80080193	w2_comeback_b2fad2372
 sh-wy-x1	UNIT 3	defeat	bff156d63bcb8218	w2_beat_04fce6139
 sh-wy-x1	UNIT 3	semi-final	bdaf6609e849d0ec	w2_semi_final_25b52f35b
 sh-wy-x1	UNIT 3	steely	6de1f51873a85f52	w2_metal_2e0ebf39a
-sh-wy-x1	UNIT 3	nerve	9377a51a41bc6e86	w2_nerve_7d4d0278c
+sh-wy-x1	UNIT 3	nerve	9377a51a41bc6e86	w2_determination_da03d4634
 sh-wy-x1	UNIT 3	seize	227b9e546aa70c24	w2_seize_3723517ba
 sh-wy-x1	UNIT 3	cooperation	cf333f2e619b4534	w2_teamwork_1d6efe6e3
 sh-wy-x1	UNIT 3	ingredient	1fbcc868f244e63f	w2_ingredient_19e645b37
@@ -28887,7 +28887,7 @@ sh-wy-x2	UNIT 2	personal_finances	1c6a2b6394544615	w2_personal_finances_eb728302
 sh-wy-x2	UNIT 2	jar	8f98e026d11db400	w2_jar_26f2416a3
 sh-wy-x2	UNIT 2	invest	4b7fcab77ba6f67c	w2_invest_e99ba5d0e
 sh-wy-x2	UNIT 2	lifelong	049f3efbc16ee4d9	w2_all_one_s_life_53a0fb9d0
-sh-wy-x2	UNIT 2	vision	db32429b6e356024	eye
+sh-wy-x2	UNIT 2	vision	db32429b6e356024	w2_imaginary_6e9e75924
 sh-wy-x2	UNIT 2	likewise	0b13d0f3da82d7ca	w2_likewise_fcee8c8e0
 sh-wy-x2	UNIT 2	objectively	eb6ec02c49bc0d79	w2_objectively_5047dd901
 sh-wy-x2	UNIT 2	equip	f1ef154d99d0d02e	w2_equip_3b537bafb
@@ -28963,7 +28963,7 @@ sh-wy-x2	UNIT 4	comrade	3a82bf8ef5c31c3c	friend
 sh-wy-x2	UNIT 4	tragic	f3b080a92515c818	w2_sad_41440a7f9
 sh-wy-x2	UNIT 4	ebola	d119576d1c19f2f5	w2_ebola_5cc66dd1b
 sh-wy-x2	UNIT 4	combat	11c804a39ffcba49	w2_combat_dadb88300
-sh-wy-x2	UNIT 4	relieve	a6180ada30b56282	w2_relieve_7eaed08c1
+sh-wy-x2	UNIT 4	relieve	a6180ada30b56282	w2_shift_change_e76077a5e
 sh-wy-x2	UNIT 4	specialist	34d7e7b3368c43b0	w2_specialist_b968add9b
 sh-wy-x2	UNIT 4	infectious	9dbfe66d8df7bd7c	w2_infection_fcb804c67
 sh-wy-x2	UNIT 4	clinic	51abec33eb0bbfd8	w2_clinic_a61281b1b
@@ -29075,7 +29075,7 @@ sh-wy-x2	UNIT 6	seaside	010c261fe16516eb	w2_beach_41a031365
 sh-wy-x2	UNIT 6	suburb	061187122be7b8b0	w2_suburb_cb07dfcf6
 sh-wy-x2	UNIT 6	greedy	1b9d8b3ca3632bc7	w2_greed_e113cbd75
 sh-wy-x2	UNIT 6	thief	a0a0fe78d2698ea0	w2_thief_5bcd070ab
-sh-wy-x2	UNIT 6	commit	6d16f42ce83b3b5c	w2_commit_5f4a10db8
+sh-wy-x2	UNIT 6	commit	6d16f42ce83b3b5c	w2_crime_f37f0be58
 sh-wy-x2	UNIT 6	urban	9ab6889a763844ad	w2_town_04348b1a9
 sh-wy-x2	UNIT 6	predator	77e3b25e1b917d4c	w2_predator_3f93a157c
 sh-wy-x2	UNIT 6	newcomer	95921f938f59b9ae	w2_newcomer_11c25f314
@@ -29248,7 +29248,7 @@ sh-wy-x3	UNIT 2	polish	03f76b224691427b	w2_polish_24662cbce
 sh-wy-x3	UNIT 2	gigantic	ccdfc8ff026951c0	w2_than_5c4fc03c8
 sh-wy-x3	UNIT 2	bark	ff7d6fd03862e8fe	w2_woof_901cb7291
 sh-wy-x3	UNIT 2	flap	1a5e4d688bd7e6a6	w2_flap_f17850b18
-sh-wy-x3	UNIT 2	spin	76a093e724e536dc	w2_spin_89bbda917
+sh-wy-x3	UNIT 2	spin	76a093e724e536dc	w2_spin_yarn_fba4c44aa
 sh-wy-x3	UNIT 2	exaggeration	fb0c30908d38b40f	w2_exaggeration_b8961f4da
 sh-wy-x3	UNIT 2	metaphor	476756ea030ea3fe	w2_metaphor_64656f380
 sh-wy-x3	UNIT 2	nonetheless	e8cb8e1ea50d74d7	w2_nevertheless_3685702dd
@@ -29329,7 +29329,7 @@ sh-wy-x3	UNIT 3	anniversary	200a034ec112e664	w2_anniversary_89257622e
 sh-wy-x3	UNIT 3	reaffirm	9a310896f07d2d9a	w2_reaffirm_fa0935055
 sh-wy-x3	UNIT 3	collective	d302ad57e1ad0423	w2_collective_e41f270ec
 sh-wy-x3	UNIT 3	blueprint	c1dc658b56f8c860	w2_blueprint_2ecd343eb
-sh-wy-x3	UNIT 3	sum	2b326f7427b6983d	w2_in_total_81787c2c8
+sh-wy-x3	UNIT 3	sum	2b326f7427b6983d	w2_money_51ffb4a7a
 sh-wy-x3	UNIT 3	grain	2c9c8a08f069c406	w2_grain_037d0313a
 sh-wy-x3	UNIT 3	relevant	a871bf5d6f56bdb0	w2_relevant_cb219a799
 sh-wy-x3	UNIT 4	artificial	185bb99396a481d8	w2_artificial_d7dbf7b53
@@ -29570,7 +29570,7 @@ sh-wy-x4	UNIT 3	peak	2cbedabb2b493d3c	w2_peak_532dfa5d1
 sh-wy-x4	UNIT 3	taoist_priest	102fbd5de1d5b9c4	w2_taoist_priest_c5fdf3d99
 sh-wy-x4	UNIT 3	scroll	83bc0399c30a6304	w2_scroll_ec20f9b87
 sh-wy-x4	UNIT 3	ceramics	f8871ef7d3e1ef7a	w2_ceramic_13afd332e
-sh-wy-x4	UNIT 3	crossroads	ad3fa0028312c248	w2_crossroads_8fa34dcfc
+sh-wy-x4	UNIT 3	crossroads	ad3fa0028312c248	w2_crowd_0d58de34e
 sh-wy-x4	UNIT 3	expo	591a9d9538869e17	w2_exhibition_347951d5a
 sh-wy-x4	UNIT 3	strengthen	2e068c67a62161c9	w2_strengthen_e59da0c27
 sh-wy-x4	UNIT 3	coverage	59d2118469f86ea6	w2_coverage_8a0d5cd1c
@@ -29656,9 +29656,9 @@ sh-wy-x4	UNIT 5	downfall	e2b38302deb0fa4e	w2_downfall_af541d07d
 sh-wy-x4	UNIT 5	ruin	0feff162d79ffa60	w2_ruin_ed6b6c8c1
 sh-wy-x4	UNIT 5	fall_into_ruin	8e4dffc8d42ad3b4	w2_fall_into_ruin_e908546d9
 sh-wy-x4	UNIT 5	abandon	cc3259a7daed03f6	w2_abandon_86e6fa37b
-sh-wy-x4	UNIT 5	dismiss	977d4c244658e63b	w2_foolish_61c625509
+sh-wy-x4	UNIT 5	dismiss	977d4c244658e63b	w2_deny_a29268416
 sh-wy-x4	UNIT 5	expansion	862db847674d72e5	w2_expand_87ddba174
-sh-wy-x4	UNIT 5	getaway	daa906ed9f3e8168	w2_getaway_024f3aaa8
+sh-wy-x4	UNIT 5	getaway	daa906ed9f3e8168	w2_escape_3f50ed833
 sh-wy-x4	UNIT 5	make_a_getaway	f191ff7e91c3c44d	w2_make_a_getaway_f8bbf9f60
 sh-wy-x4	UNIT 5	run_for_one's_life	664b72baa7679f9f	w2_run_for_one_s_life_fa1ccbd71
 sh-wy-x4	UNIT 5	check_out	1b4ae2c5818efa81	w2_examine_d00077d25
@@ -29682,7 +29682,7 @@ sh-wy-x4	UNIT 5	coral	875cf8c07a606c67	w2_coral_67ab14153
 sh-wy-x4	UNIT 5	millimetre	6442f11d07c7a40f	w2_lesson_unit_mm_332826a3a
 sh-wy-x4	UNIT 5	barreleye	943266903056e1b3	w2_barreleye_3293b1c87
 sh-wy-x4	UNIT 5	upwards	7b8f21e0cba297dd	w2_up_1542d4d8e
-sh-wy-x4	UNIT 5	trench	0cfffbdbf06b9b47	w2_trench_500233a28
+sh-wy-x4	UNIT 5	trench	0cfffbdbf06b9b47	w2_ocean_trench_561404cc3
 sh-wy-x4	UNIT 5	equivalent	d24f73bb091e384d	w2_similar_1fc3d9863
 sh-wy-x4	UNIT 5	stack	c26f072740482e90	w2_stack_2fb31055f
 sh-wy-x4	UNIT 5	furthermore	a05a1950d4c063ef	w2_also_cb7b5d2e5
@@ -29799,7 +29799,7 @@ sh-yl-b1	Unit 2	battle	43d583b47f411549	w2_battle_04852a695
 sh-yl-b1	Unit 2	see_eye_to_eye_with_sb	54df9a3573ba8dc0	w2_agree_37e1dd831
 sh-yl-b1	Unit 2	argument	16e7aad9fd0c8bdc	argue
 sh-yl-b1	Unit 2	teenager	31a7deda3a402a49	teenager
-sh-yl-b1	Unit 2	tension	f64699e2c9262262	stress
+sh-yl-b1	Unit 2	tension	f64699e2c9262262	pressure
 sh-yl-b1	Unit 2	anxious	df634a9d50e24f4c	anxious
 sh-yl-b1	Unit 2	rate	0148710bdde21f8a	w2_speed_5ec9a5fdd
 sh-yl-b1	Unit 2	shoot	a67493adbda2cc74	w2_fast_29ee0d1e2
@@ -30029,7 +30029,7 @@ sh-yl-b2	Unit 1	creative	68ddbff45cc31a93	creative
 sh-yl-b2	Unit 1	approach	41c35cac2789d569	w2_learn_method_c4b9e1e6f
 sh-yl-b2	Unit 1	angle	76411be85de6b8cf	w2_angle_ac9a31891
 sh-yl-b2	Unit 1	prop	e9f332d020bc82f6	w2_prop_900ef9ea5
-sh-yl-b2	Unit 1	revise	147c80cfc36f79ba	w2_go_over_404a955c9
+sh-yl-b2	Unit 1	revise	147c80cfc36f79ba	w2_edit_08c4b2a85
 sh-yl-b2	Unit 1	historian	ac33cb97c5532943	w2_historian_37ada7d0e
 sh-yl-b2	Unit 1	ensure	a5bb91a458ccd746	w2_believe_2e8713284
 sh-yl-b2	Unit 1	atlantic	2c6c666f8749fb09	atlantic
@@ -30224,10 +30224,10 @@ sh-yl-b2	Unit 3	couplet	04bd338920da0c86	w2_couplet_92779086b
 sh-yl-b2	Unit 3	represent	ef1e087f4821a961	w2_representing_23dc22059
 sh-yl-b2	Unit 3	midnight	39a294927e1e9bc2	w2_midnight_62cad34ed
 sh-yl-b2	Unit 3	snack	47d8c700401fe515	w2_snack_8f0d3580d
-sh-yl-b2	Unit 3	set_off	5b52a8078791c5f1	w2_set_off_bf21b2ffd
+sh-yl-b2	Unit 3	set_off	5b52a8078791c5f1	w2_explosion_d4f710498
 sh-yl-b2	Unit 3	firecracker	15953b4f49bee327	w2_firecracker_6f2a27a18
 sh-yl-b2	Unit 3	firework	90606ca8a1c4181b	w2_firework_274e12b1e
-sh-yl-b2	Unit 3	fortune	d6856f516231d361	fortune
+sh-yl-b2	Unit 3	fortune	d6856f516231d361	w2_lucky_79012e5d9
 sh-yl-b2	Unit 3	lantern	2334db52dce66fe6	w2_lantern_20b871879
 sh-yl-b2	Unit 3	riddle	f365074fec596915	w2_riddle_cb3c40c98
 sh-yl-b2	Unit 3	willow	d3baf4f3d97c30a3	w2_willow_4e73f5ae3
@@ -30324,7 +30324,7 @@ sh-yl-b3	Unit 1	frog	ce7b4080ac9b4a8a	frog
 sh-yl-b3	Unit 1	in_turn	34d0df244807775a	w2_in_turn_87757ae91
 sh-yl-b3	Unit 1	insect	463e38fcc31d0e73	insect
 sh-yl-b3	Unit 1	microorganism	42c744433c81346f	w2_microorganism_14addce60
-sh-yl-b3	Unit 1	break_down	f37d9deb75704d8d	w2_break_down_24c9fa3f1
+sh-yl-b3	Unit 1	break_down	f37d9deb75704d8d	w2_split_e898b172b
 sh-yl-b3	Unit 1	nutrient	632802be09b0c2a7	w2_nutrient_e43117b34
 sh-yl-b3	Unit 1	breathe_life_into	b709a9387ecc1835	w2_plant_trees_3a52407ce
 sh-yl-b3	Unit 1	carbon	1ed5867b16d6c5dc	w2_carbon_d655bc2da
@@ -30661,7 +30661,7 @@ sh-yl-x1	Unit 1	sauce	903b3af78229a75a	w2_gravy_386ef82d7
 sh-yl-x1	Unit 1	plain	cbce8f9d3831ea64	plain
 sh-yl-x1	Unit 1	slice	50e99adb8f09b077	slice
 sh-yl-x1	Unit 1	chef	b02785bf684fabd0	w2_chef_a62274b1b
-sh-yl-x1	Unit 1	property	bedf8e49ac7ec9c9	w2_property_846528574
+sh-yl-x1	Unit 1	property	bedf8e49ac7ec9c9	w2_material_properties_6d6f4f426
 sh-yl-x1	Unit 1	appropriate	32db94f22f2016d1	w2_fit_for_947e736f9
 sh-yl-x1	Unit 1	estimate	dd5200bb332da371	w2_estimate_a8f44d33f
 sh-yl-x1	Unit 1	consume	b21e2c16f83895a9	eat
@@ -30787,7 +30787,7 @@ sh-yl-x1	Unit 3	brushwork	9f3e14091aa2448f	w2_brushwork_0dc320dc0
 sh-yl-x1	Unit 3	realistic	fbcd22cab5717c90	w2_realistic_3c041c51b
 sh-yl-x1	Unit 3	essence	6a6270ad7b1807ba	w2_essence_7ef9988ef
 sh-yl-x1	Unit 3	vivid	0b0d66593105692c	w2_vivid_8e1836b0e
-sh-yl-x1	Unit 3	vision	2fef979922cfdb0b	eye
+sh-yl-x1	Unit 3	vision	2fef979922cfdb0b	w2_imaginary_6e9e75924
 sh-yl-x1	Unit 3	display	5cb95a0ed878baea	w2_show_cb255d2b5
 sh-yl-x1	Unit 3	worthy	ba9cb030417695bc	price
 sh-yl-x1	Unit 3	calling	9bbb8fb3e0b63e54	career
@@ -30945,7 +30945,7 @@ sh-yl-x2	Unit 1	bring_sth_to_light	e8f55afd956ce3ac	w2_reason_05295def1
 sh-yl-x2	Unit 1	minimum	6ac29c8b35433afb	w2_min_chart_ed8061949
 sh-yl-x2	Unit 1	maximum	647c130f3d36a73d	w2_max_chart_9dcf42059
 sh-yl-x2	Unit 1	sum_up	1fd3fd37c215e2c9	w2_summarize_9995b1cfa
-sh-yl-x2	Unit 1	sum	d23389d610290b4a	w2_in_total_81787c2c8
+sh-yl-x2	Unit 1	sum	d23389d610290b4a	w2_money_51ffb4a7a
 sh-yl-x2	Unit 1	accurate	ac93adbb77aad000	w2_exactly_c50eb1372
 sh-yl-x2	Unit 1	committed	5633dd722f493a47	w2_committed_2718e7ac8
 sh-yl-x2	Unit 1	be_committed_to	a1c00289b1fae0fa	w2_committed_2718e7ac8
@@ -31187,7 +31187,7 @@ sh-yl-x2	Unit 4	to_name_but_a_few	0af832e66768cd04	w2_to_name_but_a_few_ce215391
 sh-yl-x2	Unit 4	autonomous	7b96340e28237db1	w2_independence_986711569
 sh-yl-x2	Unit 4	domestic	18b32535cfe9b32a	w2_domestic_356fabaad
 sh-yl-x2	Unit 4	threaten	39810c5468bec0ed	w2_threat_8143b7389
-sh-yl-x2	Unit 4	commit	ac3f97e7d91f6622	w2_commit_5f4a10db8
+sh-yl-x2	Unit 4	commit	ac3f97e7d91f6622	w2_crime_f37f0be58
 sh-yl-x2	Unit 4	crime	7edba3829ff14e0b	w2_crime_f37f0be58
 sh-yl-x2	Unit 4	murder	74ba7ae2fadbe7e4	w2_murder_2c17be7cf
 sh-yl-x2	Unit 4	urge	d294444e54128524	w2_urge_0385db6bb
@@ -31417,7 +31417,7 @@ sh-yl-x3	Unit 3	compass	5acf8633803d93fe	w2_compass_d83aa625b
 sh-yl-x3	Unit 3	log	1516cf0f79006093	journal
 sh-yl-x3	Unit 3	strengthen	1a401e80ec5cbbaa	w2_strengthen_e59da0c27
 sh-yl-x3	Unit 3	harmonious	65d0ea28d6710d6d	harmony
-sh-yl-x3	Unit 3	dismiss	334af93bf1dfc620	w2_foolish_61c625509
+sh-yl-x3	Unit 3	dismiss	334af93bf1dfc620	w2_deny_a29268416
 sh-yl-x3	Unit 3	proof	8004d6634ba1163d	w2_proof_19366a971
 sh-yl-x3	Unit 3	acknowledge	71975cdb423dc7fd	w2_agree_37e1dd831
 sh-yl-x3	Unit 3	influential	45be6aa841c7d794	w2_influential_9b806f6e2
@@ -31449,7 +31449,7 @@ sh-yl-x3	Unit 3	exceptional	ac2b8555fbe79083	w2_exceptional_7485b0ee0
 sh-yl-x3	Unit 3	phrase	99d4032974b15b1b	w2_phrase_b6aeb4744
 sh-yl-x3	Unit 3	format	bb02386d92c2afc3	w2_format_d8a513de3
 sh-yl-x3	Unit 3	shelf	0149b7a054d165b5	w2_shelf_d209e92da
-sh-yl-x3	Unit 3	adopt	0166caaca4ef7779	w2_adopt_fb683716e
+sh-yl-x3	Unit 3	adopt	0166caaca4ef7779	w2_adopt_plan_7b1a28e34
 sh-yl-x3	Unit 3	comparison	4797d4ead3490697	w2_one___the_other_451297512
 sh-yl-x3	Unit 3	pack	a151c620fbf6703d	w2_suitcase_packing_1a7469271
 sh-yl-x3	Unit 3	contrary	e21acfe3dfe27d77	w2_contrary_0e8631b54
@@ -31625,7 +31625,7 @@ sh-yl-x4	Unit 1	discouraged	55da6931fbb690b2	w2_disappointment_e655974a4
 sh-yl-x4	Unit 1	garbage	cd1008e8598e9663	w2_litter_8f796d430
 sh-yl-x4	Unit 1	saving	30779f0577585ab8	w2_saving_18991d7e9
 sh-yl-x4	Unit 1	bonus	8107d7e709a7c371	w2_bonus_e6a15642e
-sh-yl-x4	Unit 1	weigh_on_sb/sth	fdb081a82d0bcab6	stress
+sh-yl-x4	Unit 1	weigh_on_sb/sth	fdb081a82d0bcab6	pressure
 sh-yl-x4	Unit 1	jade	fe55d5aaf7b37f83	w2_jade_8f37c28b9
 sh-yl-x4	Unit 1	sow	173f2a5d1e7ea967	w2_sow_3ba4cb03e
 sh-yl-x4	Unit 1	harvest	e6b9869f807e8ab5	w2_grow_crops_5b4f2ecb3
