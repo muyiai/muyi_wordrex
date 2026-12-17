@@ -10,6 +10,7 @@ import { CardState } from './srs'
 
 export const PROGRESS_KEY = 'wordrex:progress'
 export const PROGRESS_META_KEY = 'wordrex:progress:meta'
+export const PROGRESS_MIGRATED_KEY = 'wordrex:progress:migrated'
 export const PROGRESS_SHARD_PREFIX = 'wordrex:progress:cards:'
 export const PROGRESS_SHARD_ALT_SUFFIX = ':b'
 export const PROGRESS_SHARD_COUNT = 16
@@ -30,6 +31,18 @@ export interface SaveProgressOptions {
   /** 显式用户重置或明确强制覆写时置 true，跳过写前修订号与空卡防覆盖保护 */
   forceReset?: boolean
 }
+
+export type SaveProgressFailureReason =
+  | 'tainted'
+  | 'read_error'
+  | 'corrupt'
+  | 'partial'
+  | 'conflict'
+  | 'write_error'
+
+export type SaveProgressResult =
+  | { ok: true }
+  | { ok: false; reason: SaveProgressFailureReason; error: string }
 
 interface ShardedMeta {
   version: 1
@@ -333,12 +346,48 @@ function probeDiskState(): DiskProbe {
     }
   }
 
-  // meta 返回空：读取历史单键（含旧单键迁移前中断状态）
+  // meta 返回空：严禁在未核验键列表、迁移提交标记与双缓冲分片前直接回退到历史单键
+  const listed = listStorageKeys()
+  if (listed.status === 'error') {
+    return { status: 'read_error', progress: emptyProgress(), error: '校验存储键列表失败' }
+  }
+  if (listed.status === 'ok' && listed.keys.includes(PROGRESS_META_KEY)) {
+    return { status: 'read_error', progress: emptyProgress(), error: '进度元数据键存在但读取返回空值' }
+  }
+
+  const migratedRes = readStorageKey(PROGRESS_MIGRATED_KEY)
+  if (migratedRes.status === 'error') {
+    return { status: 'read_error', progress: emptyProgress(), error: '读取分片迁移标记失败' }
+  }
+  if (migratedRes.status === 'ok') {
+    return { status: 'partial', progress: emptyProgress(), error: '进度元数据缺失，已阻止回退至过期的旧版单键记录' }
+  }
+  if (listed.status === 'ok' && listed.keys.includes(PROGRESS_MIGRATED_KEY)) {
+    return { status: 'read_error', progress: emptyProgress(), error: '分片迁移标记键存在但读取返回空值' }
+  }
+
+  // 若检测到任意 :b 双缓冲槽位分片，说明至少已提交过 gen>=2 分片态，绝不可回退至旧单键
+  if (listed.status === 'ok' && listed.keys.some((k) => k.startsWith(PROGRESS_SHARD_PREFIX) && k.endsWith(PROGRESS_SHARD_ALT_SUFFIX))) {
+    return { status: 'partial', progress: emptyProgress(), error: '进度元数据缺失但检测到双缓冲分片数据' }
+  }
+
+  // 读取历史单键（仅在确认无 meta、无已提交迁移标记、无双缓冲槽位分片时才作为合法旧单键或首次迁移未提交中断态）
   const singleRes = readStorageKey(PROGRESS_KEY)
   if (singleRes.status === 'error') {
     return { status: 'read_error', progress: emptyProgress(), error: '读取学习进度失败' }
   }
   if (singleRes.status === 'ok') {
+    if (listed.status === 'unavailable') {
+      for (let i = 0; i < PROGRESS_SHARD_COUNT; i++) {
+        const altRes = readStorageKey(shardSlotKey(i, 1))
+        if (altRes.status === 'error') {
+          return { status: 'read_error', progress: emptyProgress(), error: '检测进度分片失败' }
+        }
+        if (altRes.status === 'ok') {
+          return { status: 'partial', progress: emptyProgress(), error: '进度元数据缺失但检测到双缓冲分片数据' }
+        }
+      }
+    }
     if (!isValidRawLegacyProgress(singleRes.value)) {
       return { status: 'corrupt', progress: emptyProgress(), error: '学习进度数据损坏' }
     }
@@ -346,13 +395,9 @@ function probeDiskState(): DiskProbe {
     return { status: 'legacy', progress, rev: progressContentRev('legacy', progress) }
   }
 
-  // meta 与单键均返回空：严禁直接当成初次新用户，先核验键列表与遗留分片以捕获缺 meta 留片、键枚举失败或静默空返回
-  const listed = listStorageKeys()
-  if (listed.status === 'error') {
-    return { status: 'read_error', progress: emptyProgress(), error: '校验存储键列表失败' }
-  }
+  // meta 与单键均返回空：严禁直接当成初次新用户，核验键列表与遗留分片以捕获缺 meta 留片或静默空返回
   if (listed.status === 'ok') {
-    if (listed.keys.includes(PROGRESS_META_KEY) || listed.keys.includes(PROGRESS_KEY)) {
+    if (listed.keys.includes(PROGRESS_KEY)) {
       return { status: 'read_error', progress: emptyProgress(), error: '存储键存在但读取返回空值' }
     }
     if (listed.keys.some((k) => k.startsWith(PROGRESS_SHARD_PREFIX))) {
@@ -498,49 +543,60 @@ function writeShardedCoW(
     }
   }
 
-  // 仅在分片元数据提交成功后再移除旧单键，释放配额并避免回退到过期快照
+  // 仅在分片元数据提交成功后先落迁移提交标记，再移除旧单键；即使旧键清理失败且随后 meta 缺失，也绝不回退至过期旧单键
   if (hadLegacyKey || (existing && existing.hadLegacyKey)) {
+    try {
+      wx.setStorageSync(PROGRESS_MIGRATED_KEY, { version: 1, gen: nextGen })
+    } catch {
+      // 配额已紧时不回滚已提交的 meta，仍继续尝试清理旧单键
+    }
     safeRemoveStorage(PROGRESS_KEY)
   }
   return { gen: nextGen, slots: nextSlots }
 }
 
-export function saveProgress(p: Progress, opts: SaveProgressOptions = {}): boolean {
+export function saveProgressResult(p: Progress, opts: SaveProgressOptions = {}): SaveProgressResult {
   // 1) 拦截来自失败读取快照（或其展开/派生对象）的陈旧写回，即使之后某次重读已恢复
   if (!opts.forceReset && isTainted(p)) {
     console.warn('拒绝保存来自读取异常快照的进度，原进度已受保护')
     notifyWarning('进度读取异常，未覆盖原记录')
-    return false
+    return { ok: false, reason: 'tainted', error: '进度读取异常，未覆盖原记录' }
   }
 
-  // 2) 写入前严格探测磁盘已提交态，区分首次无键、合法旧态、读异常、损坏、缺 meta 留片与缺失分片
+  // 2) 写入前严格探测磁盘已提交态，区分首次无键、合法旧态、读异常、损坏、缺 meta 留片与缺失分片；
+  //    注意：写前单次读异常不应永久毒化后续正常保存，只需阻断本次写入并如实返回 read_error 供上层重试
   const probe = probeDiskState()
   if (probe.status !== 'empty' && probe.status !== 'legacy' && probe.status !== 'sharded') {
-    lastLoadFailure = { status: probe.status, error: probe.error }
     console.warn('保存前校验磁盘进度失败，已中止写入保护原数据', probe.status, probe.error)
     notifyWarning('进度读取异常，未覆盖原记录')
-    return false
+    return { ok: false, reason: probe.status, error: probe.error }
   }
 
-  // 3) 若此前发生过未解除的读取失败且磁盘上存在已提交进度，必须先完成一次成功的重新读取再允许覆盖
+  const baseRev = readProgressRev(p)
+
+  // 3) 若此前 loadProgressResult 发生过未解除的读取失败且磁盘非空：
+  //    仅当 p 持有与当前实盘完全一致的已校验修订号（证明并非源自失败读取）时才自动解除，否则拒绝未标记覆盖
   if (!opts.forceReset && lastLoadFailure !== null) {
     if (probe.status !== 'empty') {
-      console.warn('存在未恢复的进度读取异常，拒绝覆盖已有进度', lastLoadFailure.status)
-      notifyWarning('进度读取异常，未覆盖原记录')
-      return false
+      if (baseRev !== undefined && baseRev === probe.rev) {
+        lastLoadFailure = null
+      } else {
+        console.warn('存在未恢复的进度读取异常，拒绝覆盖已有进度', lastLoadFailure.status)
+        notifyWarning('进度读取异常，未覆盖原记录')
+        return { ok: false, reason: lastLoadFailure.status, error: lastLoadFailure.error }
+      }
+    } else {
+      lastLoadFailure = null
     }
-    // 磁盘确认完全为空（首次新环境）：安全解除遗留标记
-    lastLoadFailure = null
   }
 
   // 4) 写前完整修订号校验：拦截静默空读后覆写（origin='empty' vs 实盘非空）、同键二次写旧状态与多页面延迟写
-  const baseRev = readProgressRev(p)
   if (!opts.forceReset) {
     if (baseRev !== undefined && baseRev !== probe.rev) {
       markTainted(p)
       console.warn('进度修订号已变更，拒绝以旧快照覆盖磁盘进度', baseRev, '!=', probe.rev)
       notifyWarning('进度已更新，已保护最新记录不被覆盖')
-      return false
+      return { ok: false, reason: 'conflict', error: '进度已在其他页面更新，请重新加载最新进度' }
     }
     if (
       baseRev === undefined
@@ -550,7 +606,7 @@ export function saveProgress(p: Progress, opts: SaveProgressOptions = {}): boole
     ) {
       console.warn('拒绝用未标记的空卡片进度覆盖已有记录')
       notifyWarning('进度校验异常，未覆盖原记录')
-      return false
+      return { ok: false, reason: 'conflict', error: '进度校验异常，未覆盖原记录' }
     }
   }
 
@@ -560,7 +616,7 @@ export function saveProgress(p: Progress, opts: SaveProgressOptions = {}): boole
       if (baseRev !== undefined) {
         stampProgressRev(p, progressContentRev('sharded', p, committed.gen, committed.slots))
       }
-      return true
+      return { ok: true }
     }
 
     const hadLegacyKey = probe.status === 'legacy'
@@ -570,7 +626,7 @@ export function saveProgress(p: Progress, opts: SaveProgressOptions = {}): boole
       if (baseRev !== undefined) {
         stampProgressRev(p, progressContentRev('sharded', p, committed.gen, committed.slots))
       }
-      return true
+      return { ok: true }
     }
 
     try {
@@ -578,20 +634,24 @@ export function saveProgress(p: Progress, opts: SaveProgressOptions = {}): boole
       if (baseRev !== undefined) {
         stampProgressRev(p, progressContentRev('legacy', p))
       }
-      return true
+      return { ok: true }
     } catch {
       // 单键配额更紧时降级到 CoW 分片存储；旧单键只在 meta 原子提交成功后才清理
       const committed = writeShardedCoW(p, null, hadLegacyKey, PROGRESS_SHARD_COUNT)
       if (baseRev !== undefined) {
         stampProgressRev(p, progressContentRev('sharded', p, committed.gen, committed.slots))
       }
-      return true
+      return { ok: true }
     }
   } catch (err) {
     console.warn('学习进度保存失败', err)
     notifyWarning('存储空间不足，进度未保存')
-    return false
+    return { ok: false, reason: 'write_error', error: '存储空间不足或写入失败，进度尚未保存' }
   }
+}
+
+export function saveProgress(p: Progress, opts: SaveProgressOptions = {}): boolean {
+  return saveProgressResult(p, opts).ok
 }
 
 /** 显式用户主动重置本地进度（仅在用户确认清空时调用）。 */

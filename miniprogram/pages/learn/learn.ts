@@ -2,7 +2,7 @@ import { MEDIA_BASE } from '../../config'
 import { createAudioPlayer } from '../../lib/audio'
 import { syncProgress } from '../../lib/cloud-sync'
 import { inheritProgressRev, Progress, QuizKind, Session, Step } from '../../lib/progress'
-import { loadProgressResult, saveProgress } from '../../lib/progress-store'
+import { loadProgressResult, SaveProgressFailureReason, SaveProgressResult, saveProgressResult } from '../../lib/progress-store'
 import {
   advance, allStudyWords, answer, buildSession, buildWordSetSession, gradeFor, repairUnavailableClozeStep,
   repairUnavailableListenStep, sessionStats, StudyWord,
@@ -27,6 +27,14 @@ let stepStart = 0
 const player = createAudioPlayer()
 let failedAudio = new Set<string>()
 
+interface PendingSave {
+  nextProgress: Progress
+  action: 'submit' | 'next'
+  correct?: boolean
+  value?: string
+}
+let pendingSave: PendingSave | null = null
+
 interface Option {
   id: string
   label: string
@@ -45,12 +53,25 @@ const SCOPE_TITLES: Record<VocabFilter, string> = {
   mastered: '自测生词',
 }
 
-function persistProgress(): boolean {
-  if (!scopedMode) return saveProgress(progress)
-  const toSave = inheritProgressRev(progress, { ...progress, session: preservedSession })
-  const ok = saveProgress(toSave)
-  if (ok) inheritProgressRev(toSave, progress)
-  return ok
+function persistProgressResult(candidate: Progress): SaveProgressResult {
+  if (!scopedMode) return saveProgressResult(candidate)
+  const toSave = inheritProgressRev(candidate, { ...candidate, session: preservedSession })
+  const res = saveProgressResult(toSave)
+  if (res.ok) inheritProgressRev(toSave, candidate)
+  return res
+}
+
+function describeSaveFailure(reason: SaveProgressFailureReason): { kind: 'retryable' | 'conflict'; message: string } {
+  if (reason === 'read_error') {
+    return { kind: 'retryable', message: '本地进度校验读取异常，本次操作尚未保存，请点击「重试保存」' }
+  }
+  if (reason === 'write_error') {
+    return { kind: 'retryable', message: '存储空间不足或写入失败，本次操作尚未保存，请清理空间后点击「重试保存」' }
+  }
+  if (reason === 'conflict') {
+    return { kind: 'conflict', message: '本地进度已在其他页面更新，为避免覆盖最新记录，请点击「加载最新进度」' }
+  }
+  return { kind: 'conflict', message: '本地进度存储异常，已保护原记录不被覆盖，请点击「加载最新进度」' }
 }
 
 function parseUnitQuery(raw: string | undefined): number | undefined {
@@ -90,6 +111,8 @@ Page({
     hint: '',
     answered: false,
     correct: false,
+    saveError: '',
+    saveErrorKind: '' as '' | 'retryable' | 'conflict',
     stats: { total: 0, correct: 0, accuracy: 0 },
   },
 
@@ -98,8 +121,10 @@ Page({
     activeSeq = seq
     ;(this as unknown as { __loadSeq?: number }).__loadSeq = seq
     lastQuery = { ...query }
+    pendingSave = null
     player.stop()
     failedAudio = new Set<string>()
+    this.setData({ saveError: '', saveErrorKind: '' })
     const settings = getSettings()
     const targetBookId = settings.bookId
     const isScoped = query.scope === 'bookmarks'
@@ -136,7 +161,7 @@ Page({
         const summary = vocabSummary(book, dict, bmLoaded.bookmarks, progress, now)
         const targetIds = filterVocab(summary.items, filter).map((item) => item.id)
         const session = buildWordSetSession(words, targetIds, targetBookId, progress, studySettings(settings), now)
-        progress = { ...progress, session }
+        progress = inheritProgressRev(progress, { ...progress, session })
       } catch (err) {
         if (isStale()) return
         this.setData({ state: 'error', error: (err as Error).message })
@@ -203,14 +228,17 @@ Page({
     if (!resumable) {
       const now = Date.now()
       const opts = { unit: targetUnit, reviewOnly: !!query.review }
-      progress = inheritProgressRev(progress, {
+      const nextProgress = inheritProgressRev(progress, {
         ...progress,
         session: buildSession(words, targetBookId, progress, studySettings(settings), now, opts),
       })
-      if (!persistProgress()) {
-        this.setData({ state: 'error', error: '本地学习进度校验异常，已保护原进度不被覆盖，请重试或返回' })
+      const saved = persistProgressResult(nextProgress)
+      if (!saved.ok) {
+        const info = describeSaveFailure(saved.reason)
+        this.setData({ state: 'error', error: info.message })
         return
       }
+      progress = nextProgress
     }
     if (!(progress.session as Session).steps.length) {
       this.setData({
@@ -224,8 +252,29 @@ Page({
   },
 
   retry() {
-    this.setData({ state: 'loading', error: '' })
+    pendingSave = null
+    this.setData({ state: 'loading', error: '', saveError: '', saveErrorKind: '' })
     return this.onLoad(lastQuery)
+  },
+
+  retrySave() {
+    if (!pendingSave) return
+    const pending = pendingSave
+    const res = persistProgressResult(pending.nextProgress)
+    if (!res.ok) {
+      const info = describeSaveFailure(res.reason)
+      if (info.kind !== 'retryable') pendingSave = null
+      this.setData({ saveError: info.message, saveErrorKind: info.kind })
+      return
+    }
+    progress = pending.nextProgress
+    pendingSave = null
+    this.setData({ saveError: '', saveErrorKind: '' })
+    if (pending.action === 'submit') {
+      this.reveal(!!pending.correct, pending.value || '')
+    } else {
+      this.show()
+    }
   },
 
   onHide() {
@@ -238,6 +287,7 @@ Page({
     if (mySeq !== undefined && activeSeq === mySeq) {
       activeSeq = 0
     }
+    pendingSave = null
     player.stop()
   },
 
@@ -252,21 +302,39 @@ Page({
     const repairedListen = repairUnavailableListenStep(progress, words, curSettings, audioKnownBroken)
     const repaired = repairUnavailableClozeStep(repairedListen, words, curSettings, audioKnownBroken)
     if (repaired !== progress) {
-      progress = repaired
-      persistProgress()
+      const saved = persistProgressResult(repaired)
+      if (!saved.ok) {
+        const info = describeSaveFailure(saved.reason)
+        this.setData({ state: 'error', error: info.message, saveError: '', saveErrorKind: '' })
+        return
+      }
       if (!notice && repairedListen !== progress && audioKnownBroken) notice = '发音暂不可用，已切换为文字题'
+      progress = repaired
     }
     const s = progress.session as Session
     if (s.index >= s.steps.length) {
-      this.setData({ state: 'done', playingAudio: false, audioNotice: '', stats: sessionStats(s) })
+      this.setData({
+        state: 'done',
+        playingAudio: false,
+        audioNotice: '',
+        saveError: '',
+        saveErrorKind: '',
+        stats: sessionStats(s),
+      })
       syncProgress() // 学完一轮马上同步
       return
     }
     const step = s.steps[s.index]
     const w = byId.get(step.id)
     if (!w) {
-      progress = advance(progress, 0, Date.now()) // 书的数据更新后这个词没了：跳过
-      persistProgress()
+      const skipped = advance(progress, 0, Date.now()) // 书的数据更新后这个词没了：跳过
+      const saved = persistProgressResult(skipped)
+      if (!saved.ok) {
+        const info = describeSaveFailure(saved.reason)
+        this.setData({ state: 'error', error: info.message, saveError: '', saveErrorKind: '' })
+        return
+      }
+      progress = skipped
       this.show()
       return
     }
@@ -347,13 +415,15 @@ Page({
         const cur = progress.session
         if (!cur || cur.index !== stepIndex) return
         const curStep = cur.steps[stepIndex]
-        if (curStep.kind === 'listen' && !this.data.answered && !cur.pending) {
+        if (curStep.kind === 'listen' && !this.data.answered && !cur.pending && !pendingSave) {
           const degraded = repairUnavailableListenStep(progress, words, studySettings(getSettings()), true)
           if (degraded !== progress) {
-            progress = degraded
-            persistProgress()
-            this.show('发音暂不可用，已切换为文字题')
-            return
+            const saved = persistProgressResult(degraded)
+            if (saved.ok) {
+              progress = degraded
+              this.show('发音暂不可用，已切换为文字题')
+              return
+            }
           }
         }
         this.setData({ playingAudio: false, hasAudio: false, audioNotice: '发音暂不可用' })
@@ -362,7 +432,7 @@ Page({
   },
 
   choose(e: WechatMiniprogram.TouchEvent) {
-    if (this.data.answered) return
+    if (this.data.answered || pendingSave || this.data.saveError) return
     const s = progress.session as Session
     const step = s.steps[s.index]
     const picked = e.currentTarget.dataset.id as string
@@ -370,11 +440,13 @@ Page({
   },
 
   onType(e: WechatMiniprogram.Input) {
+    if (this.data.answered || pendingSave || this.data.saveError) return
     this.setData({ typed: e.detail.value })
   },
 
   /** 拼写提示：多给一个字母。用了提示最多算 Hard。 */
   giveHint() {
+    if (this.data.answered || pendingSave || this.data.saveError) return
     const s = progress.session as Session
     const target = (byId.get(s.steps[s.index].id) as StudyWord).hw
     const n = Math.min(target.length, this.data.hint.length + 1)
@@ -382,7 +454,7 @@ Page({
   },
 
   submitSpelling() {
-    if (this.data.answered) return
+    if (this.data.answered || pendingSave || this.data.saveError) return
     const s = progress.session as Session
     const step = s.steps[s.index]
     const target = (byId.get(step.id) as StudyWord).hw
@@ -391,10 +463,19 @@ Page({
   },
 
   submit(step: Step, correct: boolean, value: string, hinted: boolean) {
-    if (step.kind === 'intro') return
+    if (step.kind === 'intro' || pendingSave || this.data.saveError) return
     const grade = gradeFor(step.kind, correct, Date.now() - stepStart, hinted)
-    progress = answer(progress, words, step, correct, grade, value, Date.now())
-    persistProgress()
+    const candidate = answer(progress, words, step, correct, grade, value, Date.now())
+    const saved = persistProgressResult(candidate)
+    if (!saved.ok) {
+      const info = describeSaveFailure(saved.reason)
+      pendingSave = info.kind === 'retryable' ? { nextProgress: candidate, action: 'submit', correct, value } : null
+      this.setData({ saveError: info.message, saveErrorKind: info.kind })
+      return
+    }
+    progress = candidate
+    pendingSave = null
+    this.setData({ saveError: '', saveErrorKind: '' })
     this.reveal(correct, value)
   },
 
@@ -419,9 +500,19 @@ Page({
   },
 
   next() {
+    if (pendingSave || this.data.saveError) return
     player.stop()
-    progress = advance(progress, (Date.now() - stepStart) / 1000, Date.now())
-    persistProgress()
+    const candidate = advance(progress, (Date.now() - stepStart) / 1000, Date.now())
+    const saved = persistProgressResult(candidate)
+    if (!saved.ok) {
+      const info = describeSaveFailure(saved.reason)
+      pendingSave = info.kind === 'retryable' ? { nextProgress: candidate, action: 'next' } : null
+      this.setData({ saveError: info.message, saveErrorKind: info.kind })
+      return
+    }
+    progress = candidate
+    pendingSave = null
+    this.setData({ saveError: '', saveErrorKind: '' })
     this.show()
   },
 

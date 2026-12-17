@@ -111,3 +111,60 @@ def test_normalize_ocr_backfills_empty_unit_senses_from_index():
     assert by_id["august"]["senses"] == [{"pos": "", "zh": "八月"}]
     # 单元表已有释义的不被总表覆盖
     assert by_id["june"]["senses"] == [{"pos": "", "zh": "六月"}]
+
+
+def test_paper_phrases26_preserves_word_ids_and_printed_punctuation():
+    """回归：paper-phrases26 11 处标点与撇号还原均保留原 wordId（含 in_ones_opinion），不影响其他册。"""
+    extracted_8b = {
+        "id": "jh-pep-8b",
+        "ocr": True,
+        "units": [
+            {
+                "name": "Unit 4",
+                "entries": [
+                    {"hw": "in ones opinion", "ipa": "", "senses": [{"pos": "", "zh": "依……看"}], "page": "", "core": True, "ocr": True},
+                ],
+            },
+            {
+                "name": "Unit 9",
+                "entries": [
+                    {
+                        "hw": "on the one hand ... on the other hand..",
+                        "ipa": "",
+                        "senses": [{"pos": "", "zh": "一方面……另一方面……"}],
+                        "page": "",
+                        "core": True,
+                        "ocr": True,
+                    }
+                ],
+            },
+        ],
+        "index": [],
+        "warnings": [],
+    }
+    norm_8b = normalize_book(extracted_8b)
+    w_op = norm_8b["units"][0]["words"][0]
+    w_hand = norm_8b["units"][1]["words"][0]
+    assert w_op["id"] == "in_ones_opinion"
+    assert w_op["hw"] == "in one's opinion"
+    assert w_hand["id"] == "on_the_one_hand_..._on_the_other_hand"
+    assert w_hand["hw"] == "on the one hand ... on the other hand ..."
+
+    extracted_7b = {
+        "id": "jh-pep-7b",
+        "ocr": True,
+        "units": [
+            {
+                "name": "Unit 10",
+                "entries": [
+                    {"hw": "bring good luck to.", "ipa": "", "senses": [{"pos": "", "zh": "给……带来好运"}], "page": "", "core": True, "ocr": True},
+                ],
+            }
+        ],
+        "index": [],
+        "warnings": [],
+    }
+    norm_7b = normalize_book(extracted_7b)
+    w_luck = norm_7b["units"][0]["words"][0]
+    assert w_luck["id"] == "bring_good_luck_to"
+    assert w_luck["hw"] == "bring good luck to ..."

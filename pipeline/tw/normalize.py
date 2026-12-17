@@ -1318,9 +1318,26 @@ def normalize_book(extracted):
             else:
                 core_flag = e["core"]
             raw_ipa_for_clean = "" if e.get("ocr") else e["ipa"]
-            # 核人教高中必修三 p114: 原书为 Soyuz /sɔːˈjʊz/ 11 “联盟11号”，保留既有学习 ID soyuz 并还原完整词头 Soyuz 11
-            if (extracted["id"], unit["name"], wid) == ("sh-pep-b3", "Unit 4", "soyuz"):
-                fixed = "Soyuz 11"
+            # 核原书印刷页后精确还原的词头拼写与标点（保持既有学习 ID、req、词义与插图场景不变，绝不触碰原三册）：
+            # - sh-pep-b3 p114: Soyuz /sɔːˈjʊz/ 11 “联盟11号”，保留 soyuz
+            # - paper-phrases26 (11 处): jh-pep-8b p127 in one's opinion（保留 in_ones_opinion）、
+            #   jh-pep-7b p138 bring good luck to ... 及 9 处扫描双点还原三点省略号
+            _PRINTED_HW_OVERRIDES = {
+                ("sh-pep-b3", "Unit 4", "soyuz"): "Soyuz 11",
+                ("jh-pep-7b", "Unit 1", "talk_to"): "talk to ...",
+                ("jh-pep-7b", "Unit 1", "be_good_with"): "be good with ...",
+                ("jh-pep-7b", "Unit 2", "either_..._or"): "either ... or ...",
+                ("jh-pep-7b", "Unit 4", "listen_to"): "listen to ...",
+                ("jh-pep-7b", "Unit 10", "bring_good_luck_to"): "bring good luck to ...",
+                ("jh-pep-7b", "Unit 12", "shout_at"): "shout at ...",
+                ("jh-pep-7b", "Unit 12", "shout_to"): "shout to ...",
+                ("jh-pep-8b", "Unit 4", "in_ones_opinion"): "in one's opinion",
+                ("jh-pep-8b", "Unit 9", "on_the_one_hand_..._on_the_other_hand"): "on the one hand ... on the other hand ...",
+                ("sh-bsd-b3", "Unit 9", "at_the_heart_of"): "at the heart of ...",
+                ("sh-bsd-b3", "Unit 9", "be_based_on"): "be based on ...",
+            }
+            if (extracted["id"], unit["name"], wid) in _PRINTED_HW_OVERRIDES:
+                fixed = _PRINTED_HW_OVERRIDES[(extracted["id"], unit["name"], wid)]
             pos_override = load_pos_fixes().get((extracted["id"], unit["name"], wid, fixed.lower()))
             final_senses = pos_override if pos_override is not None else ([] if bad_zh else senses)
             word = {

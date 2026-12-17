@@ -132,6 +132,34 @@ _INFLECTED_SENSES = {
 }
 
 
+# 通用词典中带位置指称（如「所列为名词音」「上列为名词音标」「音标按此顺序列出」）的 tip，
+# 在教材单列出动词音标或单列一种音标时会与页面上方所列音标直接矛盾；改为客观的词性重音说明。
+_TIP_OVERRIDES = {
+    "protest": "名词重音在前，读/ˈprəʊtest/；动词重音在后，英音/prəˈtest/，常接against。",
+    "transport": "名词重音在前，读/ˈtrænspɔːt/；动词重音在后，读/trænˈspɔːt/。",
+    "project": "名词重音在前，动词重音在后。",
+}
+
+
+# 分写短语/动词短语在 dicts.variants() 去空格或换连字符后会误命中 Word Atlas 中的连写/连字符名词或形容词
+# （如 hand out -> handout 讲义、work out -> workout、over time -> overtime 加班、make up -> make-up 化妆品等）。
+# 精确按 wordId 隔离这 11 个分写短语，不套用错义词光词条（音标/释义/例句/搭配/tip/音频），
+# 同时完全保留独立词头 workout / make-up 等及语义一致的 take away / post office / home town 等。
+_BLOCK_ATLAS_COMPOUND_WIDS = frozenset({
+    "hand_out",
+    "lay_out",
+    "work_out",
+    "over_time",
+    "slow_down",
+    "make_up",
+    "in_store",
+    "take_off",
+    "check_out",
+    "get_together",
+    "keep_fit",
+})
+
+
 _PHRASE_FUNC_WORDS = frozenset(
     {"a", "an", "the", "of", "in", "on", "at", "to", "for", "or", "and", "da", "de", "van", "von"}
 )
@@ -186,12 +214,22 @@ def build_entry(wid, occ, atlas, ecdict, forged=None):
     人名与独立缩略词（如 it_abbr / us_abbr 及全大写 abbr 同形小写普通词）不套用词光普通词义与例句。
     """
     skip_dict = occ["kind"] == "name" or wid.endswith("_abbr")
-    a, e, lemma = lookup(occ["hw"], atlas, ecdict, allow_lemma=(wid != "used")) if not skip_dict else (None, None, "")
+    block_atlas = wid in _BLOCK_ATLAS_COMPOUND_WIDS
+    if skip_dict:
+        a, e, lemma = None, None, ""
+    elif block_atlas:
+        # 仅在 ECDICT 查真实分写词头，禁用 Word Atlas 连写/连字符错义词条与词形归并
+        exact_key = occ["hw"].strip().lower()
+        a = None
+        e = dicts.pick_case(ecdict[exact_key], occ["hw"]) if exact_key in ecdict else None
+        lemma = ""
+    else:
+        a, e, lemma = lookup(occ["hw"], atlas, ecdict, allow_lemma=(wid != "used"))
     if a and occ["kind"] == "abbr" and occ["hw"].isupper() and a.get("w", "").islower() and "." not in occ["hw"]:
         a = None
-    if not a and occ["kind"] == "word":
+    if not a and not block_atlas and occ["kind"] == "word":
         a = atlas_spelling(occ["hw"], atlas)
-    base = atlas_base_form(e, atlas) if e and not a and occ["kind"] == "word" and wid != "used" else None
+    base = atlas_base_form(e, atlas) if e and not a and not block_atlas and occ["kind"] == "word" and wid != "used" else None
     entry = {"id": wid, "w": occ["hw"], "kind": occ["kind"]}
     g = (forged or {}).get(wid)
     if g and not a and not base:
@@ -258,6 +296,8 @@ def build_entry(wid, occ, atlas, ecdict, forged=None):
             entry["tags"] = tags
     if lemma:
         entry["lemma"] = lemma
+    if wid in _TIP_OVERRIDES and entry.get("tip"):
+        entry["tip"] = _TIP_OVERRIDES[wid]
     return entry
 
 

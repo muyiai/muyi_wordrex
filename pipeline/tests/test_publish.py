@@ -270,3 +270,88 @@ def test_build_example_overrides_validation_and_sense_id_parity(tmp_path):
     )
     with pytest.raises(ValueError, match="无效的例句覆写动作"):
         build.load_example_overrides(bad_action)
+
+
+def test_validate_publish_dir_checks_order_art_global_dict_qa_and_explicit_full_vs_subset(tmp_path, monkeypatch):
+    """回归：三审 protected3 / qa-subset3 / subset3 / gate3 全项覆盖（无任意册数阈值，顺序以 normalized 为准）。"""
+    import pytest
+    from tw import paths
+
+    if not (paths.BUILD_DIR / "catalog.json").is_file() or not (paths.OUT / "qa" / "report.json").is_file():
+        pytest.skip("需要本地真实 build 与 qa 产物")
+
+    # 1) 合法 QA 例外册（ps-pep1-1b）单独发布到空目录必须通过，保留 qa=False
+    exc_dir = tmp_path / "exc-only"
+    publish.main(book_ids=["ps-pep1-1b"], publish_dir=exc_dir, local_preview=False)
+    assert publish.validate_publish_dir(exc_dir, local_preview=False) == []
+    exc_cat = json.loads((exc_dir / "data" / "catalog.json").read_text(encoding="utf-8"))
+    exc_meta = exc_cat["stages"][0]["editions"][0]["books"][0]
+    assert exc_meta["id"] == "ps-pep1-1b" and exc_meta["qa"] is False
+
+    # 2) 9 册与 10 册正常子集均通过子集预检，无 9/10 任意阈值跳变；显式 require_full_catalog=True 对两者均一致拦截
+    all_cat = json.loads((paths.BUILD_DIR / "catalog.json").read_text(encoding="utf-8"))
+    all_ids = sorted(
+        b["id"]
+        for st in all_cat["stages"]
+        for ed in st["editions"]
+        for b in ed["books"]
+    )
+    for qty in (9, 10):
+        sub_dir = tmp_path / f"sub-{qty}"
+        publish.main(book_ids=all_ids[:qty], publish_dir=sub_dir, local_preview=False)
+        assert publish.validate_publish_dir(sub_dir, local_preview=False) == []
+        full_errs = publish.validate_publish_dir(sub_dir, local_preview=False, require_full_catalog=True)
+        assert full_errs and any("全量发布/上传校验失败" in e for e in full_errs)
+        monkeypatch.setattr(publish, "PUBLISH", sub_dir)
+        monkeypatch.setattr(publish, "UPLOADED", tmp_path / f"uploaded-{qty}.json")
+        # 模拟预检 dry_run=True 默认允许合法子集；显式 allow_subset=False 或正式上传则一致拦截
+        publish.upload("sim-only", dry_run=True)
+        with pytest.raises(RuntimeError, match="禁止上传"):
+            publish.upload("sim-only", dry_run=True, allow_subset=False)
+        with pytest.raises(RuntimeError, match="禁止上传"):
+            publish.upload("sim-only", dry_run=False)
+
+    # 3) 错绑已有合法图、对调词序（即使重算 manifest）、全空全局词典分块，均必须被拦截
+    tamper_dir = tmp_path / "tamper"
+    publish.main(book_ids=["ps-pep-3a"], publish_dir=tamper_dir, local_preview=False)
+    bf = tamper_dir / "data" / "books" / "ps-pep-3a.json"
+    orig_bytes = bf.read_bytes()
+    orig_manifest = (tamper_dir / "manifest.json").read_bytes()
+
+    def _rehash_manifest(root: Path):
+        files = sorted(p for p in root.rglob("*") if p.is_file() and p.name != "manifest.json")
+        mf = {str(p.relative_to(root)): {"size": p.stat().st_size, "sha1": publish.sha1(p)} for p in files}
+        (root / "manifest.json").write_text(json.dumps(mf, indent=0), encoding="utf-8")
+
+    # 3a) 对调 ruler 与 pencil 顺序（即便更新 manifest）
+    book_obj = json.loads(orig_bytes)
+    book_obj["units"][0]["words"][:2] = [book_obj["units"][0]["words"][1], book_obj["units"][0]["words"][0]]
+    bf.write_text(json.dumps(book_obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    _rehash_manifest(tamper_dir)
+    order_errs = publish.validate_publish_dir(tamper_dir, local_preview=False)
+    assert any("normalized" in e for e in order_errs), order_errs
+
+    # 3b) 把 ruler 的 art 替换成 pencil 的真实有效图（即便更新 manifest）
+    book_obj = json.loads(orig_bytes)
+    book_obj["units"][0]["words"][0]["art"] = book_obj["units"][0]["words"][1]["art"]
+    bf.write_text(json.dumps(book_obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    _rehash_manifest(tamper_dir)
+    art_errs = publish.validate_publish_dir(tamper_dir, local_preview=False)
+    assert any("插图映射" in e for e in art_errs), art_errs
+
+    # 还原书籍与 manifest
+    bf.write_bytes(orig_bytes)
+    (tamper_dir / "manifest.json").write_bytes(orig_manifest)
+    assert publish.validate_publish_dir(tamper_dir, local_preview=False) == []
+
+    # 3c) 所有全局词典分块改为空对象 {}
+    for cf in (tamper_dir / "data" / "dict").glob("*.json"):
+        cf.write_text("{}", encoding="utf-8")
+    _rehash_manifest(tamper_dir)
+    empty_dict_errs = publish.validate_publish_dir(tamper_dir, local_preview=False)
+    assert any("合计为空" in e for e in empty_dict_errs), empty_dict_errs
+
+    # 4) 北师两册（sh-bsd-x1 / sh-bsd-x4）存在 6 处相对 illustrations.tsv 行序的纸面校序，以 normalized 为准必须正常通过
+    bsd_dir = tmp_path / "bsd-order"
+    publish.main(book_ids=["sh-bsd-x1", "sh-bsd-x4"], publish_dir=bsd_dir, local_preview=False)
+    assert publish.validate_publish_dir(bsd_dir, local_preview=False) == []

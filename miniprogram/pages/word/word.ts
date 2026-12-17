@@ -3,7 +3,7 @@ import { createAudioPlayer } from '../../lib/audio'
 import { loadProgress } from '../../lib/progress-store'
 import { source } from '../../lib/source'
 import {
-  collocations, displayHeadword, examplesForWord, ImageSlot, isCurrentImageError, lexicalEntryFor, mediaUrl, phonetics, tagNames, textbookMeaning, wordImageUrl,
+  collocations, displayHeadword, displayTip, examplesForWord, ImageSlot, isCurrentImageError, lexicalEntryFor, mediaUrl, phonetics, tagNames, textbookMeaning, wordImageUrl,
 } from '../../lib/text'
 import { Example, Sense } from '../../lib/types'
 import { hasBookmark, STATUS_LABELS, wordStatus, WordStatus } from '../../lib/vocab'
@@ -124,7 +124,7 @@ Page({
         fam: (lex?.fam || []).join('；'),
         syn: (lex?.syn || []).join('；'),
         ant: (lex?.ant || []).join('；'),
-        tip: lex?.tip || '',
+        tip: displayTip(lex?.tip),
         lemma: lex?.lemma || '',
       })
       this.refreshMeta(word.id)

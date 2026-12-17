@@ -34,6 +34,14 @@
 
   <view wx:if="{{audioNotice}}" class="audio-notice muted">{{audioNotice}}</view>
 
+  <view wx:if="{{saveError}}" class="save-error">
+    <view class="save-error-msg">{{saveError}}</view>
+    <view class="row save-error-actions">
+      <button wx:if="{{saveErrorKind === 'retryable'}}" class="btn" size="mini" bindtap="retrySave">重试保存</button>
+      <button class="btn-plain" size="mini" bindtap="retry">{{saveErrorKind === 'conflict' ? '加载最新进度' : '重新加载'}}</button>
+    </view>
+  </view>
+
   <!-- 新词：先认识 -->
   <view wx:if="{{kind === 'intro'}}" class="card">
     <view class="hw">{{hw}}</view>

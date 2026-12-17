@@ -122,9 +122,17 @@ def main(argv):
             return 1
     elif step == "upload":
         if "--env" not in ids or ids.index("--env") + 1 >= len(ids):
-            print("用法：python run.py upload --env <云开发环境ID> [--dry-run]")
+            print("用法：python run.py upload --env <云开发环境ID> [--dry-run] [--full | --allow-subset]")
             return 1
-        publish.upload(ids[ids.index("--env") + 1], dry_run="--dry-run" in ids)
+        allow_subset = None
+        if "--full" in ids and "--allow-subset" in ids:
+            print("错误：--full 与 --allow-subset 不能同时指定")
+            return 1
+        if "--full" in ids:
+            allow_subset = False
+        elif "--allow-subset" in ids:
+            allow_subset = True
+        publish.upload(ids[ids.index("--env") + 1], dry_run="--dry-run" in ids, allow_subset=allow_subset)
     elif step == "all":  # 已下载的书从提取跑到打包
         extract.main(ids)
         normalize.main(ids)

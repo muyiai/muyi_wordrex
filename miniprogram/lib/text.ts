@@ -14,11 +14,26 @@ const LEADING_ORPHAN_CLOSE_RE = /^[）)]\s*/
 // 剥离教材印刷中第二词性音标粘在前一义项末尾的裸 /IPA/（如 sh-pep-b1 graduate 的「毕业；获得学位/ˈgrædʒuət/」），保留括号内形态注与全部后续真义项
 const TRAILING_BARE_IPA_RE = /\s*\/[^/\u4e00-\u9fff]{2,35}\/\s*$/
 
+const LEADING_POS_TOKEN_RE = /^(?:(?:det|pron|prep|conj|interj|excl|modal\s*v|aux|num|art|vt|vi|adj|adv|n|v|a)\.(?:\s*[，,&/、]\s*|\s+))+/i
+
+function stripDuplicateLeadingPos(pos: string, zh: string): string {
+  const p = pos.trim()
+  if (!p) return zh
+  const m = zh.match(LEADING_POS_TOKEN_RE)
+  if (!m) return zh
+  const posTags = new Set((p.toLowerCase().match(/[a-z]+\./g) || []))
+  const leadTags = m[0].toLowerCase().match(/[a-z]+\./g) || []
+  if (!leadTags.length || !leadTags.every((t) => posTags.has(t))) return zh
+  const rest = zh.slice(m[0].length).trim()
+  return rest || zh
+}
+
 function cleanSenseForDisplay(s: Sense): Sense | null {
   const raw = (s.zh || '').trim()
   if (!raw || TRUNCATED_NOTE_RE.test(raw)) return null
-  // 清理旧册遗留孤立前闭括号（如 jh-pep-7a found 的「）找到；发现」）与义项末尾粘连的裸音标，不改动原书数据与 908 指纹
-  const zh = raw.replace(LEADING_ORPHAN_CLOSE_RE, '').replace(TRAILING_BARE_IPA_RE, '').trim()
+  // 清理旧册遗留孤立前闭括号（如 jh-pep-7a found 的「）找到；发现」）、义项末尾粘连的裸音标，以及与 s.pos 重复的开头词性前缀（如 jh-bsd-7a all 的「det.，pron. 」），不改动原书数据与指纹
+  const stripped = raw.replace(LEADING_ORPHAN_CLOSE_RE, '').replace(TRAILING_BARE_IPA_RE, '').trim()
+  const zh = stripDuplicateLeadingPos(s.pos || '', stripped)
   if (!zh) return null
   return zh === s.zh ? s : { pos: s.pos, zh }
 }
@@ -35,8 +50,23 @@ export function textbookMeaning(word: BookWord): string {
  * 3) 带缩略点缩写 No.（number 缩写）与普通词 no；
  * 4) 拓展专名（word.kind === 'proper' 且 !word.req，如 sh-hj-b1 Guy 盖伊）与全小写普通词词条。
  * 以上情形仅保留同音英美读音与音标，严格隔离普通词典义项、例句、例句音频、搭配、词族、近反义词与考试标签，且绝不改变 wordId、hw、sense_id 或同名普通词。 */
+const BLOCKED_ATLAS_COMPOUND_PHRASES = new Set([
+  'hand_out',
+  'lay_out',
+  'work_out',
+  'over_time',
+  'slow_down',
+  'make_up',
+  'in_store',
+  'take_off',
+  'check_out',
+  'get_together',
+  'keep_fit',
+])
+
 export function lexicalEntryFor(word: BookWord, entry?: Entry): Entry | undefined {
   if (!entry) return undefined
+  if (BLOCKED_ATLAS_COMPOUND_PHRASES.has(word.id) && entry.src === 'atlas') return undefined
   if (word.kind === 'name' && entry.kind !== 'name') return undefined
   const hw = word.hw.trim()
   const ew = (entry.w || '').trim()
@@ -774,4 +804,17 @@ export function isCurrentImageError(currentSrc: string, currentToken: number, e?
 
 export function tagNames(entry?: Entry): string[] {
   return (entry?.tags || []).filter((t) => Object.prototype.hasOwnProperty.call(TAG_NAMES, t)).map((t) => TAG_NAMES[t])
+}
+
+const DEICTIC_TIP_REPLACEMENTS: Record<string, string> = {
+  '所列为名词音；动词英音/prəˈtest/，常接against。': '名词重音在前，读/ˈprəʊtest/；动词重音在后，英音/prəˈtest/，常接against。',
+  '上列为名词音标；动词重音后移，英/t/前为/n/。': '名词重音在前，读/ˈtrænspɔːt/；动词重音在后，读/trænˈspɔːt/。',
+  '名词重音在前，动词重音在后；音标按此顺序列出。': '名词重音在前，动词重音在后。',
+}
+
+/** 兜底清洗旧缓存通用词典中与上方实列音标相矛盾的指称型 tip，保留客观词性与重音说明。 */
+export function displayTip(tip?: string): string {
+  const s = (tip || '').trim()
+  if (!s) return ''
+  return Object.prototype.hasOwnProperty.call(DEICTIC_TIP_REPLACEMENTS, s) ? DEICTIC_TIP_REPLACEMENTS[s] : s
 }

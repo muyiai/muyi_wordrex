@@ -382,3 +382,83 @@ jh-bsd-8b	parlour	parlour	local_prompt		parlor	parlour	实听英音错读三音�
 sh-wy-x1	in_favour_of	in favour of	local_prompt		in favor of	in favor of	实听两嗓读作 /æ/，两轨改 in favor of，保留原拼写与 ID
 jh-yl-9a	local_colour	local colour	local_prompt		local colour	local color	实听美音误与 collar 同音，英音留 local colour，美音改 local color，保留原拼写与 ID
 ps-yl-3a	what_colour	What colour ...?	local_prompt		What colour?	What color?	实听美音误与 collar 同音，英音留 What colour?，美音改 What color?，保留原拼写与 ID
+jh-bsd-8a	pyjama	pyjama	local_prompt		pajama	pajama	原首音误读 pie
+jh-bsd-8b	landmine	landmine	local_prompt		land mine	land mine	后半段误读 mean
+jh-bsd-8b	teenage	teenage	local_prompt		teen age	teen age	原误读 /ɪdʒ/
+jh-pep-8b	the_ming_dynasty	the Ming Dynasty	local_prompt		the Ming dinnasty	the Ming Dynasty	朝代英音 /dɪ-/
+jh-pep-9	saint	saint	local_prompt		saynt	saint	英音单独朗读不弱化
+jh-pep-9	teenage	teenage	local_prompt		teen age	teen age	原误读 /ɪdʒ/
+jh-wy-9a	sui_and_tang_dynasties	Sui and Tang Dynasties	local_prompt		Sui and Tang dinnasties	Sui and Tang Dynasties	课本英音 /ˈdɪnəstɪz/
+jh-yl-7b	dynasty	dynasty	local_prompt		dinnasty	dynasty	课本英音 /ˈdɪnəsti/，与已修 sh-wy-b1 一致
+jh-yl-9a	teenage	teenage	local_prompt		teen age	teen age	原误读 /ɪdʒ/
+sh-bsd-b1	hotpot	hotpot	local_prompt		hot pot	hot pot	后半段误读 put
+sh-bsd-b2	digitise	digitise	local_prompt		digitise	digitize	美音误读尾音 -ees
+sh-bsd-b2	overuse	overuse	local_prompt		over-yooz	over-yooz	课本动词 /z/
+sh-bsd-b3	sculptor	sculptor	local_prompt		sculptor	skulpt er	美音错读为 sculpture
+sh-bsd-b3	yoghurt	yoghurt	local_prompt		yogurt	yogurt	原两音均误单音节
+sh-bsd-b3	memorise	memorise	local_prompt		memorise	memorize	美音误读成 memories，需与 sh-wy-b1 对齐
+sh-bsd-x1	unrecyclable	unrecyclable	local_prompt		un-recyclable	unrecyclable	原英音漏 /aɪ/
+sh-bsd-x1	scenic	scenic	local_prompt		scenic	see nick	美音首韵需 /iː/
+sh-bsd-x2	energise	energise	local_prompt		energise	energize	美音误读成 energies
+sh-bsd-x2	incorporate	incorporate	local_prompt		incorporate	incorpor-ate	作动词美音需读 /eɪt/
+sh-hj-b1	the_tang_dynasty	the Tang Dynasty	local_prompt		the Tang dinnasty	the Tang Dynasty	朝代英音 /dɪ-/
+sh-hj-b1	yoghurt	yoghurt	local_prompt		yogurt	yogurt	原两音均误单音节
+sh-hj-x1	ringtone	ringtone	local_prompt		ringtone	ring tone	原美音末韵 /ɑn/
+sh-hj-x2	sculptor	sculptor	local_prompt		sculptor	skulpt er	美音错读为 sculpture
+sh-hj-x3	cybercrime	cybercrime	local_prompt		sighber crime	sighber crime	英音首音误读 /sɪ/，美音末音误读 /krɪm/
+sh-pep-b1	teenage	teenage	local_prompt		teen age	teen age	原误读 /ɪdʒ/
+sh-pep-b1	dynasty	dynasty	local_prompt		dinnasty	dynasty	课本英音 /ˈdɪnəsti/，与已修 sh-wy-b1 一致
+sh-pep-b2	troll	troll	local_prompt		trol	troll	英音教材 /trɒl/ 美音 /troʊl/ 保留
+sh-pep-b2	cyberbully	cyberbully	local_prompt		sighber bully	cyberbully	英音首音误读 /sɪ/
+sh-pep-b3	commercialise	commercialise	local_prompt		commercialise	commercialize	美音误读尾音 -ees
+sh-pep-b3	nachos	nachos	local_prompt		natch owes	natch owes	原误念 nachus
+sh-pep-b3	spacewalk	spacewalk	local_prompt		space walk	space walk	两音合在一起识别错位
+sh-pep-x1	nanobot	nanobot	local_prompt		nano bot	nano bot	原末尾误读 but
+sh-pep-x3	sculptor	sculptor	local_prompt		sculptor	skulpt er	美音错读为 sculpture
+sh-pep-x3	methane	methane	local_prompt		mee thane	methane	英音课本 /miː/，美音保留 /mɛ/
+sh-pep-x3	cinquain	cinquain	local_prompt		sing cane	sing cane	课本 /sɪŋˈkeɪn/，原含 /w/
+sh-pep-x4	categorise	categorise	local_prompt		categorise	categorize	美音误读成 categories
+sh-wy-b2	yoghurt	yoghurt	local_prompt		yogurt	yogurt	原两音均误单音节
+sh-wy-b2	poutine	poutine	local_prompt		poo tin	poutine	英音对齐教材 /puːˈtɪn/
+sh-wy-b3	sculptor	sculptor	local_prompt		sculptor	skulpt er	美音错读为 sculpture
+sh-wy-x1	cybercrime	cybercrime	local_prompt		sighber crime	sighber crime	英音首音误读 /sɪ/，美音末音误读 /krɪm/
+sh-wy-x2	primeval	primeval	local_prompt		prime evil	primeval	英音起始应为 /praɪ/
+sh-wy-x2	detox	detox	local_prompt		detox	dee tox	美音首音误读 /dɛ/
+sh-wy-x2	emphasise	emphasise	local_prompt		emphasise	emphasize	美音误读尾音 -ees
+sh-wy-x2	vertebrate	vertebrate	local_prompt		vertebrit	vertebrate	英音末字母组合应弱读
+sh-wy-x4	megadrought	megadrought	local_prompt		mega drought	mega drought	后半段误读 draught
+sh-wy-x4	barreleye	barreleye	local_prompt		barrel eye	barrel eye	两轨末音误念 barely
+sh-yl-b3	webcam	webcam	local_prompt		web cam	webcam	英音末字母组合 /æm/
+sh-yl-x1	dynasty	dynasty	local_prompt		dinnasty	dynasty	课本英音 /ˈdɪnəsti/，与已修 sh-wy-b1 一致
+sh-yl-x1	finale	finale	local_prompt		finale	fih nah lee	末音节保留 /li/
+sh-yl-x1	unforgiving	unforgiving	local_prompt		un-forgiving	un-forgiving	原误读 /dʒaɪv/
+jh-pep-8a	have_to_do_with	have to do with	local_prompt		have to do with	have too do with	表示与……有关，和义务的 have to 区分。
+sh-hj-b1	peanut_butter	peanut butter	local_prompt		peanut butter	peanut buhtter	美音原有异常拉长和卡顿，改为正常连读。
+sh-hj-b3	neon_light	neon light	local_prompt		knee on light	neon light	英音要读清 neon 的两个元音。
+sh-pep-b3	in_tears	in tears	local_prompt		in tiers	in tiers	读眼泪的 tears，与本册 tear 单词一致，避免误读撕裂。
+sh-pep-x4	conflict_with	conflict with	local_prompt		cun-flict with	cun-flict with	动词搭配重音在第二个音节。
+sh-pep-x4	the_haka	the haka	local_prompt		the haaka	the haka	对照本册 /ˈhɑːkə/，英音由短元音改开口长音。
+jh-bsd-8b	billion	billion	exclude_atlas_word		billion	billion	词光原版双音均误读为复数 billions；可分发版不启错音仅保留例句，本地试用按单数 billion 合成
+jh-wy-8a	billion	billion	exclude_atlas_word		billion	billion	词光原版双音均误读为复数 billions；可分发版不启错音仅保留例句，本地试用按单数 billion 合成
+jh-yl-9b	billion	billion	exclude_atlas_word		billion	billion	词光原版双音均误读为复数 billions；可分发版不启错音仅保留例句，本地试用按单数 billion 合成
+sh-bsd-x1	billion	billion	exclude_atlas_word		billion	billion	词光原版双音均误读为复数 billions；可分发版不启错音仅保留例句，本地试用按单数 billion 合成
+sh-hj-b2	billion	billion	exclude_atlas_word		billion	billion	词光原版双音均误读为复数 billions；可分发版不启错音仅保留例句，本地试用按单数 billion 合成
+sh-hj-x1	billion	billion	exclude_atlas_word		billion	billion	词光原版双音均误读为复数 billions；可分发版不启错音仅保留例句，本地试用按单数 billion 合成
+sh-pep-b1	billion	billion	exclude_atlas_word		billion	billion	词光原版双音均误读为复数 billions；可分发版不启错音仅保留例句，本地试用按单数 billion 合成
+sh-wy-b3	billion	billion	exclude_atlas_word		billion	billion	词光原版双音均误读为复数 billions；可分发版不启错音仅保留例句，本地试用按单数 billion 合成
+sh-yl-b3	billion	billion	exclude_atlas_word		billion	billion	词光原版双音均误读为复数 billions；可分发版不启错音仅保留例句，本地试用按单数 billion 合成
+sh-wy-x3	dove	dove	exclude_atlas_word		duv	duv	教材为名词鸽子 /dʌv/，词光原音误读动词 dive 过去式 /dəʊv/；可分发版不启错音保留白鸽例句，本地试用按 duv 合成
+sh-pep-x4	gramme	gramme	atlas_alias	gram			教材英语克 /græm/，词光 gramme 原双轨为法语读音，词音别名映射至词光英语 gram（不复用 gram 例句音）
+sh-bsd-x3	guarantee	guarantee	exclude_atlas_word		guarantee	guarantee	词光英音首音节误读 darrantee，按成对音常规排除错词音保留例句，本机双轨用 guarantee
+sh-hj-x1	guarantee	guarantee	exclude_atlas_word		guarantee	guarantee	词光英音首音节误读 darrantee，按成对音常规排除错词音保留例句，本机双轨用 guarantee
+sh-pep-x3	guarantee	guarantee	exclude_atlas_word		guarantee	guarantee	词光英音首音节误读 darrantee，按成对音常规排除错词音保留例句，本机双轨用 guarantee
+sh-wy-x1	guarantee	guarantee	exclude_atlas_word		guarantee	guarantee	词光英音首音节误读 darrantee，按成对音常规排除错词音保留例句，本机双轨用 guarantee
+sh-yl-x1	guarantee	guarantee	exclude_atlas_word		guarantee	guarantee	词光英音首音节误读 darrantee，按成对音常规排除错词音保留例句，本机双轨用 guarantee
+sh-bsd-x4	premier	premier	exclude_atlas_word		premier	premier	词光英轨误读法语，按成对音常规排除错词音保留例句，本机双轨用 premier
+sh-pep-x4	premier	premier	exclude_atlas_word		premier	premier	词光英轨误读法语，按成对音常规排除错词音保留例句，本机双轨用 premier
+sh-yl-x4	premier	premier	exclude_atlas_word		premier	premier	词光英轨误读法语，按成对音常规排除错词音保留例句，本机双轨用 premier
+jh-hj-8a	pyramid	pyramid	exclude_atlas_word		pyramid	pyramid	词光英轨硬辅音误读 kiramid，按成对音常规排除错词音保留例句，本机双轨用 pyramid
+sh-pep-b2	pyramid	pyramid	exclude_atlas_word		pyramid	pyramid	词光英轨硬辅音误读 kiramid，按成对音常规排除错词音保留例句，本机双轨用 pyramid
+sh-wy-x4	pyramid	pyramid	exclude_atlas_word		pyramid	pyramid	词光英轨硬辅音误读 kiramid，按成对音常规排除错词音保留例句，本机双轨用 pyramid
+sh-yl-x3	pyramid	pyramid	exclude_atlas_word		pyramid	pyramid	词光英轨硬辅音误读 kiramid，按成对音常规排除错词音保留例句，本机双轨用 pyramid
+jh-pep-9	zipper	zipper	exclude_atlas_word		zipper	zipper	词光英轨误读 zicker，按成对音常规排除错词音保留例句，本机双轨用 zipper

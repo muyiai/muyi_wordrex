@@ -1006,3 +1006,151 @@ def test_auto_say_prompts_sb_sth_and_multi_slash_phrases():
     for hw, expected in cases.items():
         got = pronunciation.auto_say_prompts(hw)
         assert got == (expected, expected), f"{hw!r} -> {got!r} != {expected!r}"
+
+
+def test_local_voice_variant26_rules_and_shared_aids():
+    """回归：39 个词头 / 50 处本机补音提示全部落库，且 memorise、dynasty 与既有 sh-wy-b1 共用相同 AID。"""
+    rules = pronunciation.load_rules()
+    expected = [
+        ("jh-bsd-8a", "pyjama", "pyjama", "pajama", "pajama"),
+        ("jh-bsd-8b", "landmine", "landmine", "land mine", "land mine"),
+        ("jh-bsd-8b", "teenage", "teenage", "teen age", "teen age"),
+        ("jh-pep-8b", "the_ming_dynasty", "the Ming Dynasty", "the Ming dinnasty", "the Ming Dynasty"),
+        ("jh-pep-9", "saint", "saint", "saynt", "saint"),
+        ("jh-pep-9", "teenage", "teenage", "teen age", "teen age"),
+        ("jh-wy-9a", "sui_and_tang_dynasties", "Sui and Tang Dynasties", "Sui and Tang dinnasties", "Sui and Tang Dynasties"),
+        ("jh-yl-7b", "dynasty", "dynasty", "dinnasty", "dynasty"),
+        ("jh-yl-9a", "teenage", "teenage", "teen age", "teen age"),
+        ("sh-bsd-b1", "hotpot", "hotpot", "hot pot", "hot pot"),
+        ("sh-bsd-b2", "digitise", "digitise", "digitise", "digitize"),
+        ("sh-bsd-b2", "overuse", "overuse", "over-yooz", "over-yooz"),
+        ("sh-bsd-b3", "sculptor", "sculptor", "sculptor", "skulpt er"),
+        ("sh-bsd-b3", "yoghurt", "yoghurt", "yogurt", "yogurt"),
+        ("sh-bsd-b3", "memorise", "memorise", "memorise", "memorize"),
+        ("sh-bsd-x1", "unrecyclable", "unrecyclable", "un-recyclable", "unrecyclable"),
+        ("sh-bsd-x1", "scenic", "scenic", "scenic", "see nick"),
+        ("sh-bsd-x2", "energise", "energise", "energise", "energize"),
+        ("sh-bsd-x2", "incorporate", "incorporate", "incorporate", "incorpor-ate"),
+        ("sh-hj-b1", "the_tang_dynasty", "the Tang Dynasty", "the Tang dinnasty", "the Tang Dynasty"),
+        ("sh-hj-b1", "yoghurt", "yoghurt", "yogurt", "yogurt"),
+        ("sh-hj-x1", "ringtone", "ringtone", "ringtone", "ring tone"),
+        ("sh-hj-x2", "sculptor", "sculptor", "sculptor", "skulpt er"),
+        ("sh-hj-x3", "cybercrime", "cybercrime", "sighber crime", "sighber crime"),
+        ("sh-pep-b1", "teenage", "teenage", "teen age", "teen age"),
+        ("sh-pep-b1", "dynasty", "dynasty", "dinnasty", "dynasty"),
+        ("sh-pep-b2", "troll", "troll", "trol", "troll"),
+        ("sh-pep-b2", "cyberbully", "cyberbully", "sighber bully", "cyberbully"),
+        ("sh-pep-b3", "commercialise", "commercialise", "commercialise", "commercialize"),
+        ("sh-pep-b3", "nachos", "nachos", "natch owes", "natch owes"),
+        ("sh-pep-b3", "spacewalk", "spacewalk", "space walk", "space walk"),
+        ("sh-pep-x1", "nanobot", "nanobot", "nano bot", "nano bot"),
+        ("sh-pep-x3", "sculptor", "sculptor", "sculptor", "skulpt er"),
+        ("sh-pep-x3", "methane", "methane", "mee thane", "methane"),
+        ("sh-pep-x3", "cinquain", "cinquain", "sing cane", "sing cane"),
+        ("sh-pep-x4", "categorise", "categorise", "categorise", "categorize"),
+        ("sh-wy-b2", "yoghurt", "yoghurt", "yogurt", "yogurt"),
+        ("sh-wy-b2", "poutine", "poutine", "poo tin", "poutine"),
+        ("sh-wy-b3", "sculptor", "sculptor", "sculptor", "skulpt er"),
+        ("sh-wy-x1", "cybercrime", "cybercrime", "sighber crime", "sighber crime"),
+        ("sh-wy-x2", "primeval", "primeval", "prime evil", "primeval"),
+        ("sh-wy-x2", "detox", "detox", "detox", "dee tox"),
+        ("sh-wy-x2", "emphasise", "emphasise", "emphasise", "emphasize"),
+        ("sh-wy-x2", "vertebrate", "vertebrate", "vertebrit", "vertebrate"),
+        ("sh-wy-x4", "megadrought", "megadrought", "mega drought", "mega drought"),
+        ("sh-wy-x4", "barreleye", "barreleye", "barrel eye", "barrel eye"),
+        ("sh-yl-b3", "webcam", "webcam", "web cam", "webcam"),
+        ("sh-yl-x1", "dynasty", "dynasty", "dinnasty", "dynasty"),
+        ("sh-yl-x1", "finale", "finale", "finale", "fih nah lee"),
+        ("sh-yl-x1", "unforgiving", "unforgiving", "un-forgiving", "un-forgiving"),
+    ]
+    assert len(expected) == 50
+    for bid, wid, hw, uk_p, us_p in expected:
+        r = pronunciation.rule_for_entry(bid, wid, [hw], rules)
+        assert r is not None and r.action == "local_prompt", f"missing rule: {bid}/{wid}"
+        assert (r.local_uk_prompt, r.local_us_prompt) == (uk_p, us_p)
+
+    # memorise 与 dynasty 与既有 sh-wy-b1 产生完全一致的共享 AID
+    r_mem_old = pronunciation.rule_for_entry("sh-wy-b1", "memorise", ["memorise"], rules)
+    r_mem_new = pronunciation.rule_for_entry("sh-bsd-b3", "memorise", ["memorise"], rules)
+    assert r_mem_old and r_mem_new
+    assert pronunciation.local_aid_for("memorise", r_mem_old.local_uk_prompt, r_mem_old.local_us_prompt) == (
+        pronunciation.local_aid_for("memorise", r_mem_new.local_uk_prompt, r_mem_new.local_us_prompt)
+    )
+    r_dyn_old = pronunciation.rule_for_entry("sh-wy-b1", "dynasty", ["dynasty"], rules)
+    assert r_dyn_old
+    base_dyn_aid = pronunciation.local_aid_for("dynasty", r_dyn_old.local_uk_prompt, r_dyn_old.local_us_prompt)
+    for bid in ("jh-yl-7b", "sh-pep-b1", "sh-yl-x1"):
+        r_dyn = pronunciation.rule_for_entry(bid, "dynasty", ["dynasty"], rules)
+        assert r_dyn
+        assert pronunciation.local_aid_for("dynasty", r_dyn.local_uk_prompt, r_dyn.local_us_prompt) == base_dyn_aid
+
+
+def test_local_voice_phrase26_and_paper_phrases26_audio_stability():
+    """回归：6 处短语本机提示全部落库，bring good luck to ... 去掉单点噪声，其余 9 处两改三点保持原 AID 不变。"""
+    rules = pronunciation.load_rules()
+    phrase_cases = [
+        ("jh-pep-8a", "have_to_do_with", "have to do with", "have to do with", "have too do with"),
+        ("sh-hj-b1", "peanut_butter", "peanut butter", "peanut butter", "peanut buhtter"),
+        ("sh-hj-b3", "neon_light", "neon light", "knee on light", "neon light"),
+        ("sh-pep-b3", "in_tears", "in tears", "in tiers", "in tiers"),
+        ("sh-pep-x4", "conflict_with", "conflict with", "cun-flict with", "cun-flict with"),
+        ("sh-pep-x4", "the_haka", "the haka", "the haaka", "the haka"),
+    ]
+    for bid, wid, hw, uk_p, us_p in phrase_cases:
+        r = pronunciation.rule_for_entry(bid, wid, [hw], rules)
+        assert r is not None and r.action == "local_prompt"
+        assert (r.local_uk_prompt, r.local_us_prompt) == (uk_p, us_p)
+
+    # bring good luck to ... 双轨均只读 bring good luck to（无末尾单点）
+    assert pronunciation.auto_say_prompts("bring good luck to ...") == ("bring good luck to", "bring good luck to")
+    assert pronunciation.auto_say_prompts("in one's opinion") == ("in one's opinion", "in one's opinion")
+
+    # 9 处扫描双点还原三点：自动朗读提示词完全一致，避免改变已正确短语音
+    for old_hw, new_hw in (
+        ("talk to..", "talk to ..."),
+        ("be good with..", "be good with ..."),
+        ("either ... or..", "either ... or ..."),
+        ("listen to..", "listen to ..."),
+        ("shout at..", "shout at ..."),
+        ("shout to..", "shout to ..."),
+        ("on the one hand ... on the other hand..", "on the one hand ... on the other hand ..."),
+        ("at the heart of..", "at the heart of ..."),
+        ("be based on..", "be based on ..."),
+    ):
+        assert pronunciation.auto_say_prompts(old_hw) == pronunciation.auto_say_prompts(new_hw)
+
+    # billion 9 处单数位置全部走 exclude_atlas_word（与 million 相同：常规包不播错音 billions，本机按单数 billion 合成）
+    for bid in ("jh-bsd-8b", "jh-wy-8a", "jh-yl-9b", "sh-bsd-x1", "sh-hj-b2", "sh-hj-x1", "sh-pep-b1", "sh-wy-b3", "sh-yl-b3"):
+        r_b = pronunciation.rule_for_entry(bid, "billion", ["billion"], rules)
+        assert r_b is not None and r_b.action == "exclude_atlas_word"
+        assert (r_b.local_uk_prompt, r_b.local_us_prompt) == ("billion", "billion")
+
+    # dove（sh-wy-x3 鸽子 /dʌv/）排除词光动词过去式 /dəʊv/，本机按 duv/duv 合成
+    r_dove = pronunciation.rule_for_entry("sh-wy-x3", "dove", ["dove"], rules)
+    assert r_dove is not None and r_dove.action == "exclude_atlas_word"
+    assert (r_dove.local_uk_prompt, r_dove.local_us_prompt) == ("duv", "duv")
+
+    # gramme（sh-pep-x4 英语克）别名映射至 Atlas gram（不复用 gram 例句音）
+    r_gramme = pronunciation.rule_for_entry("sh-pep-x4", "gramme", ["gramme"], rules)
+    assert r_gramme is not None and r_gramme.action == "atlas_alias" and r_gramme.atlas_aid == "gram"
+
+    # guarantee（5 册）词光英音误读 darrantee，常规排除错词音保留例句，本机双轨用 guarantee
+    for bid in ("sh-bsd-x3", "sh-hj-x1", "sh-pep-x3", "sh-wy-x1", "sh-yl-x1"):
+        r_g = pronunciation.rule_for_entry(bid, "guarantee", ["guarantee"], rules)
+        assert r_g is not None and r_g.action == "exclude_atlas_word"
+        assert (r_g.local_uk_prompt, r_g.local_us_prompt) == ("guarantee", "guarantee")
+
+    # premier（3 册）、pyramid（4 册）、zipper（1 册）常规排除词光错轨保留例句，本机双轨用原拼写
+    for bid, wid in (
+        ("sh-bsd-x4", "premier"),
+        ("sh-pep-x4", "premier"),
+        ("sh-yl-x4", "premier"),
+        ("jh-hj-8a", "pyramid"),
+        ("sh-pep-b2", "pyramid"),
+        ("sh-wy-x4", "pyramid"),
+        ("sh-yl-x3", "pyramid"),
+        ("jh-pep-9", "zipper"),
+    ):
+        r_x = pronunciation.rule_for_entry(bid, wid, [wid], rules)
+        assert r_x is not None and r_x.action == "exclude_atlas_word"
+        assert (r_x.local_uk_prompt, r_x.local_us_prompt) == (wid, wid)

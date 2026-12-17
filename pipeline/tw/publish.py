@@ -15,7 +15,7 @@ import re
 import shutil
 from pathlib import Path
 
-from . import illustrations, pronunciation
+from . import illustrations, normalize as normalize_mod, pronunciation, qa as qa_mod
 from .audio_files import is_local_only_audio, is_valid_audio
 from .build import CHUNK_SIZE, chunk_of
 from .dicts import VENDOR
@@ -212,11 +212,154 @@ def _load_and_validate_preserved_books(pdir: Path, selected_set: set[str]) -> tu
     return prev_catalog, preserved_books
 
 
-def _plan_by_book() -> dict[str, set[tuple[str, str, str]]]:
-    by_book: dict[str, set[tuple[str, str, str]]] = {}
-    for (bid, uname, wid, sense), _scene in illustrations.plan().items():
-        by_book.setdefault(bid, set()).add((uname, wid, sense))
+def _plan_by_book() -> dict[str, dict[tuple[str, str, str], str]]:
+    """按书返回受控绑定 {(unit, wordId, sense): scene}，与 illustrations.tsv 行顺序无关。"""
+    by_book: dict[str, dict[tuple[str, str, str], str]] = {}
+    for (bid, uname, wid, sense), scene in illustrations.plan().items():
+        by_book.setdefault(bid, {})[(uname, wid, sense)] = scene
     return by_book
+
+
+def _normalized_sequence(bid: str, normalized_dir: Path | None = None) -> list[tuple[str, str, str]] | None:
+    """从已核实原书 normalized/<bid>.json 读取权威词条顺序 [(unit, wordId, sense), ...]。"""
+    ndir = normalized_dir or normalize_mod.NORMALIZED_DIR
+    nfile = ndir / f"{bid}.json"
+    if not nfile.is_file():
+        return None
+    norm = json.loads(nfile.read_text(encoding="utf-8"))
+    return [
+        (u.get("name", ""), w["id"], illustrations.sense_id(w))
+        for u in norm.get("units", [])
+        for w in u.get("words", [])
+    ]
+
+
+_EXPECTED_ART_CACHE: dict[str, str] = {}
+
+
+def _expected_art_id(scene: str) -> str:
+    art_id = _EXPECTED_ART_CACHE.get(scene)
+    if art_id is None:
+        art_id, _ = illustrations.render(scene)
+        _EXPECTED_ART_CACHE[scene] = art_id
+    return art_id
+
+
+def _is_verified_qa_exception(bid: str, rec: dict) -> bool:
+    """基于上游 QA 报告实际指标核验已知原书结构例外（不依赖放宽阈值或盲目白名单）。"""
+    if rec.get("pass") is True:
+        return True
+    # 1) 教材正文末无字母索引总表（如沪教高中 6 册）：index == 0
+    if rec.get("index") == 0 and rec.get("coverage") is None:
+        return True
+    # 2) 高总表回填率 + 单词多余率结构例外（如冀教四下主单元表仅列四会词）：cov == 1.0, missing == [], filled/words >= 10%
+    words_n = rec.get("words") or 0
+    filled_n = rec.get("filled") or 0
+    if rec.get("coverage") == 1.0 and not rec.get("missing") and words_n > 0 and (filled_n / words_n) >= 0.10:
+        return True
+    # 3) 扫描版字母总表 OCR 噪声例外（ps-pep1-1b：43 项总表 6 项 OCR 错字，单元主表 45/45 已逐页核准）
+    cov = rec.get("coverage")
+    if bid == "ps-pep1-1b" and rec.get("ocr") is True and isinstance(cov, (int, float)) and cov >= 0.85:
+        return True
+    return False
+
+
+def _validate_upstream_qa(
+    meta_map: dict[str, dict],
+    bound_book_stats: dict[str, tuple[int, int]],
+    qa_report_path: Path | None = None,
+) -> list[str]:
+    errors: list[str] = []
+    for bid, meta in sorted(meta_map.items()):
+        if not isinstance(meta.get("qa"), bool):
+            errors.append(f"{bid} catalog.json 缺少合法布尔字段 qa={meta.get('qa')!r}")
+    if not bound_book_stats:
+        return errors
+
+    qpath = qa_report_path or (qa_mod.QA_DIR / "report.json")
+    if not qpath.is_file():
+        errors.append(f"缺少上游 QA 报告 {qpath}，禁止发布受控教材")
+        return errors
+    try:
+        raw_report = json.loads(qpath.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        errors.append(f"上游 QA 报告 {qpath} 损坏或无法解析: {exc}")
+        return errors
+    if not isinstance(raw_report, list) or not raw_report:
+        errors.append(f"上游 QA 报告 {qpath} 为空或结构无效")
+        return errors
+
+    qa_by_id: dict[str, dict] = {}
+    for item in raw_report:
+        if isinstance(item, dict) and isinstance(item.get("id"), str):
+            qa_by_id[item["id"]] = item
+    has_non_exception_in_report = any(not _is_verified_qa_exception(b, r) for b, r in qa_by_id.items())
+    if has_non_exception_in_report and not any(r.get("pass") is True for r in qa_by_id.values()):
+        errors.append(f"上游 QA 报告 {qpath} 全部非例外教材 pass=false（疑似报告异常），禁止发布")
+        return errors
+
+    for bid, (actual_units, actual_words) in sorted(bound_book_stats.items()):
+        rec = qa_by_id.get(bid)
+        if rec is None:
+            errors.append(f"上游 QA 报告缺少受控教材 {bid} 的记录")
+            continue
+        if not isinstance(rec.get("pass"), bool):
+            errors.append(f"上游 QA 报告 {bid} 缺少布尔 pass 字段")
+            continue
+        if rec.get("units") != actual_units or rec.get("words") != actual_words:
+            errors.append(
+                f"上游 QA 报告 {bid} 计数已过期（QA units={rec.get('units')}, words={rec.get('words')} != 实际 {actual_units}/{actual_words}）"
+            )
+            continue
+        cat_qa = meta_map[bid].get("qa")
+        if isinstance(cat_qa, bool) and cat_qa is not rec["pass"]:
+            errors.append(f"{bid} catalog.json qa={cat_qa} 与上游 QA 报告 pass={rec['pass']} 不一致")
+            continue
+        if rec["pass"] is False and not _is_verified_qa_exception(bid, rec):
+            errors.append(f"{bid} 上游 QA 未通过且不属于已核实原书结构例外（cov={rec.get('coverage')}, index={rec.get('index')}），禁止发布")
+    return errors
+
+
+def _validate_manifest(pub_dir: Path) -> list[str]:
+    """校验 manifest.json 与目录内全部 data/media 文件的清单集合、大小和 SHA-1 完全一致。"""
+    mpath = pub_dir / "manifest.json"
+    if not mpath.is_file():
+        return [f"缺少 manifest.json: {mpath}"]
+    try:
+        manifest = json.loads(mpath.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        return [f"manifest.json 无法解析: {exc}"]
+    if not isinstance(manifest, dict) or not manifest:
+        return ["manifest.json 为空或结构无效"]
+
+    errors: list[str] = []
+    disk_files = {
+        str(p.relative_to(pub_dir)): p
+        for p in pub_dir.rglob("*")
+        if p.is_file() and p.relative_to(pub_dir).as_posix() != "manifest.json"
+    }
+    manifest_keys = set(manifest)
+    missing_on_disk = sorted(manifest_keys - set(disk_files))
+    extra_on_disk = sorted(set(disk_files) - manifest_keys)
+    if missing_on_disk:
+        errors.append(f"manifest.json 引用了缺失文件（{len(missing_on_disk)} 处），首项: {missing_on_disk[0]}")
+    if extra_on_disk:
+        errors.append(f"目录存在未纳入 manifest.json 的文件（{len(extra_on_disk)} 处），首项: {extra_on_disk[0]}")
+    for rel in sorted(manifest_keys & set(disk_files)):
+        entry = manifest[rel]
+        p = disk_files[rel]
+        if not isinstance(entry, dict) or not isinstance(entry.get("size"), int) or not isinstance(entry.get("sha1"), str):
+            errors.append(f"manifest.json 条目格式无效: {rel}")
+            break
+        actual_size = p.stat().st_size
+        if actual_size != entry["size"]:
+            errors.append(f"manifest.json 大小不匹配: {rel} (清单 {entry['size']} != 实际 {actual_size})")
+            break
+        actual_sha1 = sha1(p)
+        if actual_sha1 != entry["sha1"]:
+            errors.append(f"manifest.json SHA-1 校验失败: {rel} (清单 {entry['sha1']} != 实际 {actual_sha1})")
+            break
+    return errors
 
 
 def _catalog_meta_map(catalog: dict) -> dict[str, dict]:
@@ -235,9 +378,15 @@ def validate_publish_dir(
     *,
     local_preview: bool = False,
     require_bound_catalog: bool = False,
+    require_full_catalog: bool = False,
     selected_ids: set[str] | None = None,
+    qa_report_path: Path | None = None,
+    normalized_dir: Path | None = None,
 ) -> list[str]:
-    """强校验发布目录（catalog 计数、学习 ID 与词典完整性、受控插图绑定、音频文件存在性与同册单元覆盖一致性）。"""
+    """强校验发布目录（manifest 哈希、上游 QA、全局词典分块、normalized 权威顺序与精确插图映射、音频存在性与单元覆盖一致性）。
+
+    全量与子集通过显式参数 `require_full_catalog` 区分，绝不依赖任意册数阈值推断。
+    """
     errors: list[str] = []
     data_dir = pub_dir / "data"
     media_dir = pub_dir / "media"
@@ -254,15 +403,15 @@ def validate_publish_dir(
     if not cat_ids:
         return ["catalog.json 不包含任何教材"]
 
+    errors.extend(_validate_manifest(pub_dir))
+
     plan_by_book = _plan_by_book()
     plan_books = set(plan_by_book)
     is_real_catalog = require_bound_catalog or (bool(plan_books) and plan_books.issubset(cat_ids))
-    if not selected_ids and len(cat_ids & plan_books) >= 10:
+    if require_full_catalog and plan_books:
         missing_books = sorted(plan_books - cat_ids)
         if missing_books:
-            errors.append(f"catalog.json 缺少 {len(missing_books)} 册受控教材，如 {', '.join(missing_books[:5])}")
-    if is_real_catalog and not any(bool(m.get("qa")) for m in meta_map.values()):
-        errors.append("正式受控目录全部教材 qa=false（疑似缺少 QA 报告），禁止发布")
+            errors.append(f"全量发布/上传校验失败：catalog.json 缺少 {len(missing_books)} 册受控教材，如 {', '.join(missing_books[:5])}")
 
     global_dict: dict[str, dict] = {}
     dict_dir = data_dir / "dict"
@@ -276,11 +425,29 @@ def validate_publish_dir(
                 errors.append(f"缺少全局词典分块 {cf.name}")
                 continue
             try:
-                global_dict.update(json.loads(cf.read_text(encoding="utf-8")))
+                chunk_obj = json.loads(cf.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
                 errors.append(f"全局词典分块 {cf.name} 无法解析: {exc}")
+                continue
+            if not isinstance(chunk_obj, dict):
+                errors.append(f"全局词典分块 {cf.name} 不是有效对象")
+                continue
+            for wid, entry in chunk_obj.items():
+                if chunk_of(wid, chunks) != i:
+                    errors.append(f"全局词典分块 {cf.name} 词条 {wid} 路由桶不匹配（期望 {chunk_of(wid, chunks)}）")
+                    break
+                if not isinstance(entry, dict) or entry.get("id") != wid:
+                    errors.append(f"全局词典分块 {cf.name} 词条 {wid} 结构无效")
+                    break
+                if not local_preview and is_local_only_audio(entry.get("aid") or ""):
+                    errors.append(f"可分发包全局词典分块 {cf.name}:{wid} 含有本地音频")
+                    break
+            global_dict.update(chunk_obj)
+        if not global_dict:
+            errors.append("全局词典分块 data/dict/*.json 合计为空，缺少全部词条")
 
     rules = pronunciation.load_rules()
+    bound_book_stats: dict[str, tuple[int, int]] = {}
     for bid in sorted(cat_ids):
         meta = meta_map[bid]
         bf = data_dir / "books" / f"{bid}.json"
@@ -308,7 +475,7 @@ def validate_publish_dir(
         actual_units = len(units)
         actual_words = 0
         actual_req = 0
-        actual_keys: set[tuple[str, str, str]] = set()
+        actual_seq: list[tuple[str, str, str, str]] = []
         missing_dict_ids: list[str] = []
         missing_global_ids: list[str] = []
         missing_art_words: list[str] = []
@@ -323,10 +490,10 @@ def validate_publish_dir(
                 wid = w["id"]
                 if wid not in bdict:
                     missing_dict_ids.append(wid)
-                if global_dict and wid not in global_dict:
+                if wid not in global_dict:
                     missing_global_ids.append(wid)
-                actual_keys.add((uname, wid, illustrations.sense_id(w)))
-                art_id = w.get("art")
+                art_id = w.get("art") or ""
+                actual_seq.append((uname, wid, illustrations.sense_id(w), art_id))
                 if art_id:
                     if not (media_dir / "art" / f"{art_id}.webp").is_file():
                         missing_art_words.append(f"{uname}:{wid}(missing webp {art_id})")
@@ -347,13 +514,15 @@ def validate_publish_dir(
                     if w.get("m") != 0:
                         errors.append(f"可分发包 {bid}:{uname}:{wid} 单元异读排除未生效 (m={w.get('m')!r})")
 
-        bound_keys = plan_by_book.get(bid)
+        bound_map = plan_by_book.get(bid)
         is_bound_book = bool(
-            bound_keys
-            and (is_real_catalog or meta.get("words") == len(bound_keys) or actual_words >= max(5, len(bound_keys) // 2))
+            bound_map
+            and (is_real_catalog or meta.get("words") == len(bound_map) or actual_words >= max(5, len(bound_map) // 2))
         )
+        if is_bound_book:
+            bound_book_stats[bid] = (actual_units, actual_words)
         # 正式受控教材与未入库扩展册均强校验目录计数；仅对复用了正式 bookId 的极小合成单元测试夹具保留既有元数据测试能力
-        enforce_counts = is_bound_book or (not bound_keys)
+        enforce_counts = is_bound_book or (not bound_map)
         if enforce_counts:
             if meta.get("units") != actual_units:
                 errors.append(f"{bid} 目录单元数={meta.get('units')} 与实际 {actual_units} 不一致")
@@ -376,13 +545,44 @@ def validate_publish_dir(
                     if not aid or not (media_dir / folder / f"{aid}.mp3").is_file():
                         errors.append(f"{bid}:{wid} 缺少音频文件 {folder}/{aid}.mp3")
 
-        if bound_keys and is_bound_book:
+        if bound_map and is_bound_book:
             if missing_art_words:
                 errors.append(f"{bid} 受控教材存在缺图词条（{len(missing_art_words)} 处），首项: {missing_art_words[0]}")
-            missing_bound = sorted(bound_keys - actual_keys)
-            if missing_bound:
-                sample = f"{missing_bound[0][0]}:{missing_bound[0][1]}"
-                errors.append(f"{bid} 与受控插图绑定不一致，缺失 {len(missing_bound)} 处（如 {sample}）")
+            actual_keys = [(au, awid, asense) for au, awid, asense, _ in actual_seq]
+            actual_key_set = set(actual_keys)
+            expected_key_set = set(bound_map)
+            if len(actual_keys) != len(bound_map) or actual_key_set != expected_key_set:
+                missing_b = sorted(expected_key_set - actual_key_set)
+                extra_b = sorted(actual_key_set - expected_key_set)
+                errors.append(
+                    f"{bid} 词条与受控插图绑定不一致（总数 {len(actual_keys)}/{len(bound_map)}，"
+                    f"缺 {len(missing_b)} 处，多 {len(extra_b)} 处，"
+                    f"首差: {(missing_b or extra_b or [('duplicate', '', '')])[0]}）"
+                )
+            else:
+                # 1) 每条词义绑定必须指向对应的精确画稿 art ID（与 TSV 行顺序无关）
+                for au, awid, asense, aart in actual_seq:
+                    bscene = bound_map[(au, awid, asense)]
+                    exp_art = _expected_art_id(bscene)
+                    if aart != exp_art:
+                        errors.append(
+                            f"{bid} {au}:{awid} 插图映射与受控画稿 {bscene} 不一致: 实际 {aart!r} != 期望 {exp_art!r}"
+                        )
+                        break
+                # 2) 教材词条顺序以已核实原书 normalized/<bid>.json 为权威基准，绝不依赖 illustrations.tsv 行顺序
+                norm_seq = _normalized_sequence(bid, normalized_dir=normalized_dir)
+                if norm_seq is not None and actual_keys != norm_seq:
+                    diff_idx = next(
+                        (i for i, (a, b) in enumerate(zip(actual_keys, norm_seq)) if a != b),
+                        min(len(actual_keys), len(norm_seq)),
+                    )
+                    a_item = actual_keys[diff_idx] if diff_idx < len(actual_keys) else None
+                    n_item = norm_seq[diff_idx] if diff_idx < len(norm_seq) else None
+                    errors.append(
+                        f"{bid} 第 {diff_idx} 项顺序与已核实原书 normalized 不一致: 实际 {a_item} != 期望 {n_item}"
+                    )
+
+    errors.extend(_validate_upstream_qa(meta_map, bound_book_stats, qa_report_path=qa_report_path))
 
     if not local_preview:
         errors.extend(pronunciation.validate_distributable_dir(pub_dir))
@@ -431,6 +631,7 @@ def main(
     rules = pronunciation.load_rules()
     plan_by_book = _plan_by_book()
     is_bound_catalog = bool(plan_by_book) and set(plan_by_book).issubset(set(all_build_ids))
+    is_full_default_build = (book_ids is None) and (is_bound_catalog or bdir.resolve() == BUILD_DIR.resolve())
     missing_local_audio: list[str] = []
 
     def audio_source(rel: str, preserved: bool) -> Path | None:
@@ -727,6 +928,7 @@ def main(
             staging,
             local_preview=local_preview,
             require_bound_catalog=is_bound_catalog,
+            require_full_catalog=is_full_default_build,
             selected_ids=set(selected_ids) if book_ids else None,
         )
         if integrity_errors:
@@ -770,10 +972,11 @@ def main(
     return manifest
 
 
-def changed(old_manifest: Path, new_manifest: Path = PUBLISH / "manifest.json"):
+def changed(old_manifest: Path, new_manifest: Path | None = None):
     """和上一次发布的清单比，列出新增或变化的文件（只上传这些）。"""
+    nm = new_manifest or (PUBLISH / "manifest.json")
     old = json.loads(old_manifest.read_text()) if old_manifest.exists() else {}
-    new = json.loads(new_manifest.read_text())
+    new = json.loads(nm.read_text())
     return sorted(k for k, v in new.items() if old.get(k, {}).get("sha1") != v["sha1"])
 
 
@@ -782,12 +985,19 @@ STAGING = OUT / "upload-staging"
 CLOUD_PREFIX = "wordrex"  # 云存储里的目录：wordrex/data/…、wordrex/media/…
 
 
-def upload(env_id, dry_run=False):
+def upload(env_id, dry_run=False, *, allow_subset: bool | None = None):
     """把 out/publish/ 里新增或变化的文件传到云开发的云存储。
-    用 CloudBase CLI，先登录一次：npx -p @cloudbase/cli@3 tcb login"""
+    用 CloudBase CLI，先登录一次：npx -p @cloudbase/cli@3 tcb login
+
+    全量与子集显式区分（不依赖任意册数阈值）：
+    - 正式上传（dry_run=False）默认要求完整全量受控目录（require_full_catalog=True），除非显式传 allow_subset=True。
+    - 模拟预检（dry_run=True）默认允许合法子集（allow_subset 未指定时对任意规模子集与全量一致执行完整校验），
+      传入 allow_subset=False 时在预检阶段同样强制校验完整全量目录。
+    """
     import subprocess
 
-    dist_errors = validate_publish_dir(PUBLISH, local_preview=False)
+    require_full = (not allow_subset) if allow_subset is not None else (not dry_run)
+    dist_errors = validate_publish_dir(PUBLISH, local_preview=False, require_full_catalog=require_full)
     if dist_errors:
         raise RuntimeError(f"安全拦截：{PUBLISH} 未通过可分发完整性预检（{len(dist_errors)} 项，如 {dist_errors[0]}），禁止上传")
 
