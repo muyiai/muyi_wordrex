@@ -195,7 +195,7 @@ def test_distributable_and_local_preview_are_physically_isolated_and_upload_guar
     # Also plant a rogue wr-local-*.mp3 inside atlas_media to prove distributable mode ignores it
     (amedia / "audio/uk" / f"{LOCAL_AUDIO_PREFIX}rogue.mp3").write_bytes(_DECODABLE_MP3)
 
-    # 1) Default distributable publish
+    # 1) Default distributable publish (synthetic mini fixture injects controlled_plan={})
     dist_manifest = publish.main(
         ["jh-pep-7a", "sh-wy-b1"],
         build_dir=bdir,
@@ -204,6 +204,7 @@ def test_distributable_and_local_preview_are_physically_isolated_and_upload_guar
         forge_media=tmp_path / "no-forge",
         local_preview=False,
         local_audio=laudio,
+        controlled_plan={},
     )
     assert not (dist_dir / pronunciation.LOCAL_PREVIEW_MARKER).exists()
     assert not any(is_local_only_audio(k) for k in dist_manifest)
@@ -235,6 +236,7 @@ def test_distributable_and_local_preview_are_physically_isolated_and_upload_guar
         forge_media=tmp_path / "no-forge",
         local_preview=True,
         local_audio=laudio,
+        controlled_plan={},
     )
     assert (prev_dir / pronunciation.LOCAL_PREVIEW_MARKER).is_file()
     assert any(is_local_only_audio(k) for k in prev_manifest)
@@ -265,6 +267,7 @@ def test_distributable_and_local_preview_are_physically_isolated_and_upload_guar
         forge_media=tmp_path / "no-forge",
         local_preview=False,
         local_audio=laudio,
+        controlled_plan={},
     )
     assert dist_manifest_2 == dist_manifest
 
@@ -353,6 +356,7 @@ def test_mixed_full_default_publish_strips_global_dict_local_refs_and_upload_rej
         atlas_media=amedia,
         forge_media=tmp_path / "no-forge",
         local_preview=False,
+        controlled_plan={},
     )
 
     # 书词典与全局分块均不得残留任何 wr-local-* aid（包括 m=0）
@@ -414,7 +418,7 @@ def test_subset_republish_from_legacy_release_applies_heteronym_exclusions_to_pr
             (amedia / folder / f"{aid}.mp3").write_bytes(_DECODABLE_MP3)
 
     # 先发全量，再模拟旧版发布产物（excuse / graduate / million 仍带旧的 m=14 与对应 uk/us mp3）
-    publish.main(build_dir=bdir, publish_dir=pub_dir, atlas_media=amedia, forge_media=tmp_path / "no-forge")
+    publish.main(build_dir=bdir, publish_dir=pub_dir, atlas_media=amedia, forge_media=tmp_path / "no-forge", controlled_plan={})
     orig_jh_book = (pub_dir / "data/books/jh-pep-7a.json").read_text(encoding="utf-8")
     orig_sh_book = (pub_dir / "data/books/sh-wy-b1.json").read_text(encoding="utf-8")
 
@@ -435,6 +439,7 @@ def test_subset_republish_from_legacy_release_applies_heteronym_exclusions_to_pr
         publish_dir=pub_dir,
         atlas_media=amedia,
         forge_media=tmp_path / "no-forge",
+        controlled_plan={},
     )
 
     # 保留册正文、ID、插图完全不变；错词性/复数错音 word bits (2|4) 已清除，仅保留合法例句音 (m=8)
@@ -581,7 +586,7 @@ def test_preview_subset_republish_preserves_corrected_recordings_even_without_ex
     full_manifest = publish.main(
         ["ps-pep-3a", "jh-pep-7a", "sh-wy-b1"],
         build_dir=bdir, publish_dir=prev_dir, atlas_media=amedia, forge_media=tmp_path / "no-forge",
-        local_preview=True, local_audio=laudio,
+        local_preview=True, local_audio=laudio, controlled_plan={},
     )
     orig_jh_book = (prev_dir / "data/books/jh-pep-7a.json").read_text(encoding="utf-8")
     orig_sh_book = (prev_dir / "data/books/sh-wy-b1.json").read_text(encoding="utf-8")
@@ -590,7 +595,7 @@ def test_preview_subset_republish_preserves_corrected_recordings_even_without_ex
     sub1 = publish.main(
         ["ps-pep-3a"],
         build_dir=bdir, publish_dir=prev_dir, atlas_media=amedia, forge_media=tmp_path / "no-forge",
-        local_preview=True, local_audio=laudio,
+        local_preview=True, local_audio=laudio, controlled_plan={},
     )
     assert sub1 == full_manifest
     jh_d = json.loads((prev_dir / "data/books/jh-pep-7a.dict.json").read_text(encoding="utf-8"))
@@ -610,7 +615,7 @@ def test_preview_subset_republish_preserves_corrected_recordings_even_without_ex
         sub_next = publish.main(
             subset,
             build_dir=bdir, publish_dir=prev_dir, atlas_media=amedia, forge_media=tmp_path / "no-forge",
-            local_preview=True, local_audio=empty_local,
+            local_preview=True, local_audio=empty_local, controlled_plan={},
         )
         jh_d2 = json.loads((prev_dir / "data/books/jh-pep-7a.dict.json").read_text(encoding="utf-8"))
         sh_d2 = json.loads((prev_dir / "data/books/sh-wy-b1.dict.json").read_text(encoding="utf-8"))
@@ -622,7 +627,7 @@ def test_preview_subset_republish_preserves_corrected_recordings_even_without_ex
     publish.main(
         ["ps-pep-3a"],
         build_dir=bdir, publish_dir=prev_dir, atlas_media=amedia, forge_media=tmp_path / "no-forge",
-        local_preview=False, local_audio=laudio,
+        local_preview=False, local_audio=laudio, controlled_plan={},
     )
     assert pronunciation.validate_distributable_dir(prev_dir) == []
 
@@ -653,7 +658,7 @@ def test_old_preview_subset_migrates_eight_reviewed_items_and_safe_fallback_with
     publish.main(
         ["ps-pep-3a", "jh-pep-7a", "sh-wy-b1"],
         build_dir=bdir, publish_dir=clean_prev, atlas_media=amedia, forge_media=tmp_path / "no-forge",
-        local_preview=True, local_audio=laudio,
+        local_preview=True, local_audio=laudio, controlled_plan={},
     )
 
     # 构造 6f30f15 形态旧预览目录：7 词用旧提示词 aid，million 用旧 Atlas aid=million m=14
@@ -699,7 +704,7 @@ def test_old_preview_subset_migrates_eight_reviewed_items_and_safe_fallback_with
     publish.main(
         ["ps-pep-3a"],
         build_dir=bdir, publish_dir=old_prev, atlas_media=amedia, forge_media=tmp_path / "no-forge",
-        local_preview=True, local_audio=laudio,
+        local_preview=True, local_audio=laudio, controlled_plan={},
     )
     for bid, wids in (
         ("jh-pep-7a", ("excuse", "nba", "mrs", "gina", "mom")),
@@ -715,7 +720,7 @@ def test_old_preview_subset_migrates_eight_reviewed_items_and_safe_fallback_with
     publish.main(
         ["ps-pep-3a"],
         build_dir=bdir, publish_dir=old_prev_nocache, atlas_media=amedia, forge_media=tmp_path / "no-forge",
-        local_preview=True, local_audio=tmp_path / "missing-cache",
+        local_preview=True, local_audio=tmp_path / "missing-cache", controlled_plan={},
     )
     jh_nc = json.loads((old_prev_nocache / "data/books/jh-pep-7a.dict.json").read_text(encoding="utf-8"))
     sh_nc = json.loads((old_prev_nocache / "data/books/sh-wy-b1.dict.json").read_text(encoding="utf-8"))

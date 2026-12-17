@@ -360,7 +360,11 @@ function probeDiskState(): DiskProbe {
     return { status: 'read_error', progress: emptyProgress(), error: '读取分片迁移标记失败' }
   }
   if (migratedRes.status === 'ok') {
-    return { status: 'partial', progress: emptyProgress(), error: '进度元数据缺失，已阻止回退至过期的旧版单键记录' }
+    const mState = isPlainObject(migratedRes.value) ? migratedRes.value.state : undefined
+    const errMsg = mState === 'committing'
+      ? '进度迁移提交状态未确认（元数据缺失），已保留原数据并阻止写入'
+      : '进度元数据缺失，已阻止回退至过期的旧版单键记录'
+    return { status: 'partial', progress: emptyProgress(), error: errMsg }
   }
   if (listed.status === 'ok' && listed.keys.includes(PROGRESS_MIGRATED_KEY)) {
     return { status: 'read_error', progress: emptyProgress(), error: '分片迁移标记键存在但读取返回空值' }
@@ -505,12 +509,29 @@ function writeShardedCoW(
     toWrite.push({ index: i, key: shardSlotKey(i, targetSlot), data: nextBuckets[i] })
   }
 
-  // 仅向未被引用的非活跃槽位写入新分片，绝不原地覆盖当前已提交分片
+  // 仅向未被引用的非活跃槽位写入新分片，绝不原地覆盖当前已提交分片；
+  // 涉及旧单键迁移（或旧单键仍残留）时，必须在提交 meta 之前先持久落盘 write-ahead 迁移意图标记（committing）：
+  // - 写分片或写意图标记失败 -> meta 从未尝试提交，清理暂存分片后旧单键 100% 健康可恢复；
+  // - 意图标记落盘后至 meta 提交窗口崩溃且随后 meta 丢失 -> 识别为不明/已提交状态（partial），保留全部原数据、阻止覆盖与回退旧题；
+  // - meta 同步写入明确抛错且复核 meta 确实未落盘 -> 仅在能安全移除意图标记时回滚至未提交态，否则保留意图标记按歧义保护。
+  const needsMigrationBarrier = hadLegacyKey || (existing !== null && existing.hadLegacyKey)
   const stagedKeys: string[] = []
+  let wroteBarrierHere = false
+  let metaAttempted = false
   try {
     for (const item of toWrite) {
       wx.setStorageSync(item.key, item.data)
       stagedKeys.push(item.key)
+    }
+    if (needsMigrationBarrier) {
+      const existingMarker = readStorageKey(PROGRESS_MIGRATED_KEY)
+      if (existingMarker.status === 'error') {
+        throw existingMarker.error
+      }
+      if (existingMarker.status === 'absent') {
+        wx.setStorageSync(PROGRESS_MIGRATED_KEY, { version: 1, state: 'committing', gen: nextGen })
+        wroteBarrierHere = true
+      }
     }
     const meta: ShardedMeta = {
       version: 1,
@@ -524,11 +545,37 @@ function writeShardedCoW(
       mistakes: p.mistakes,
       session: p.session,
     }
+    metaAttempted = true
     wx.setStorageSync(PROGRESS_META_KEY, meta)
   } catch (err) {
-    // meta 尚未切换：旧提交态（旧 meta+活跃分片 或 旧单键）逐字节完好；尽力清理本次新写的非活跃片释放空间
-    for (let i = stagedKeys.length - 1; i >= 0; i--) {
-      safeRemoveStorage(stagedKeys[i])
+    let safeToRollbackStaged = !metaAttempted
+    if (metaAttempted) {
+      // 仅当明确复核 meta 未发生变化（新迁移时 meta 仍不存在；已分片时 meta.gen 仍为旧代）才可清理本次暂存
+      const verifyMeta = readStorageKey(PROGRESS_META_KEY)
+      if (!existing) {
+        safeToRollbackStaged = verifyMeta.status === 'absent'
+      } else {
+        safeToRollbackStaged = verifyMeta.status === 'ok'
+          && isShardedMeta(verifyMeta.value)
+          && (verifyMeta.value.gen ?? 0) === existing.gen
+      }
+    }
+    if (safeToRollbackStaged) {
+      let barrierCleared = !wroteBarrierHere
+      if (wroteBarrierHere && typeof wx.removeStorageSync === 'function') {
+        try {
+          wx.removeStorageSync(PROGRESS_MIGRATED_KEY)
+          barrierCleared = true
+        } catch {
+          // 无法移除意图标记时保留歧义态与暂存片，严禁静默当成未提交
+          barrierCleared = false
+        }
+      }
+      if (barrierCleared) {
+        for (let i = stagedKeys.length - 1; i >= 0; i--) {
+          safeRemoveStorage(stagedKeys[i])
+        }
+      }
     }
     throw err
   }
@@ -543,12 +590,12 @@ function writeShardedCoW(
     }
   }
 
-  // 仅在分片元数据提交成功后先落迁移提交标记，再移除旧单键；即使旧键清理失败且随后 meta 缺失，也绝不回退至过期旧单键
-  if (hadLegacyKey || (existing && existing.hadLegacyKey)) {
+  // meta 已原子提交：尽力将意图标记升级为 committed 并清理旧单键（即使此处崩溃或失败，提交前落盘的 barrier 已确保绝不回退旧单键）
+  if (needsMigrationBarrier) {
     try {
-      wx.setStorageSync(PROGRESS_MIGRATED_KEY, { version: 1, gen: nextGen })
+      wx.setStorageSync(PROGRESS_MIGRATED_KEY, { version: 1, state: 'committed', gen: nextGen })
     } catch {
-      // 配额已紧时不回滚已提交的 meta，仍继续尝试清理旧单键
+      // 配额已紧时不回滚已提交的 meta，原有 committing 标记已足够阻止回退至旧单键
     }
     safeRemoveStorage(PROGRESS_KEY)
   }

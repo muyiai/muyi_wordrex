@@ -28,12 +28,59 @@ const player = createAudioPlayer()
 let failedAudio = new Set<string>()
 
 interface PendingSave {
+  seq: number
+  stepIndex: number
+  wordId: string
+  stepToken: number
   nextProgress: Progress
-  action: 'submit' | 'next'
+  action: 'submit' | 'next' | 'degrade'
   correct?: boolean
   value?: string
+  notice?: string
 }
 let pendingSave: PendingSave | null = null
+
+interface LearnInstanceLike {
+  __loadSeq?: number
+  data: {
+    state: 'loading' | 'empty' | 'step' | 'done' | 'error'
+    index: number
+    wordId: string
+    kind: QuizKind | 'intro'
+    answered: boolean
+    stepToken: number
+    saveError: string
+    saveErrorKind: '' | 'retryable' | 'conflict'
+    options: Option[]
+  }
+}
+
+function pageSeq(inst: unknown): number | undefined {
+  return (inst as LearnInstanceLike).__loadSeq
+}
+
+function isCurrentInstance(inst: unknown): boolean {
+  const seq = pageSeq(inst)
+  return seq !== undefined && seq === activeSeq && seq === loadSeq
+}
+
+function matchesEventStep(inst: LearnInstanceLike, e?: { currentTarget?: { dataset?: Record<string, unknown> } }): boolean {
+  const ds = e?.currentTarget?.dataset
+  if (!ds) return true
+  if (ds.step !== undefined && ds.step !== '' && Number(ds.step) !== inst.data.index) return false
+  if (ds.wordId !== undefined && ds.wordId !== '' && String(ds.wordId) !== inst.data.wordId) return false
+  if (ds.stepToken !== undefined && ds.stepToken !== '' && Number(ds.stepToken) !== inst.data.stepToken) return false
+  return true
+}
+
+function currentActiveStep(inst: LearnInstanceLike): { session: Session; step: Step } | null {
+  if (!isCurrentInstance(inst) || inst.data.state !== 'step') return null
+  const s = progress?.session as Session | null
+  if (!s || s.finished || s.index < 0 || s.index >= s.steps.length) return null
+  const step = s.steps[s.index]
+  if (s.index !== inst.data.index || step.id !== inst.data.wordId || step.kind !== inst.data.kind) return null
+  return { session: s, step }
+}
 
 interface Option {
   id: string
@@ -88,6 +135,7 @@ Page({
     emptySub: '没有到期要复习的词，新词也学够了今天的量',
     index: 0,
     total: 0,
+    stepToken: 0,
     wordId: '',
     saved: false,
     kind: 'intro' as QuizKind | 'intro',
@@ -104,6 +152,7 @@ Page({
     imageSlots: [] as ImageSlot[],
     imageFailed: false,
     hasAudio: false,
+    listenHeard: false,
     playingAudio: false,
     audioNotice: '',
     options: [] as Option[],
@@ -252,14 +301,28 @@ Page({
   },
 
   retry() {
+    const mySeq = pageSeq(this)
+    if (mySeq !== undefined && activeSeq !== 0 && mySeq !== activeSeq) return
+    if (mySeq !== undefined && mySeq !== loadSeq) return
     pendingSave = null
     this.setData({ state: 'loading', error: '', saveError: '', saveErrorKind: '' })
     return this.onLoad(lastQuery)
   },
 
-  retrySave() {
+  retrySave(e?: WechatMiniprogram.TouchEvent) {
+    if (!isCurrentInstance(this)) return
+    if (!matchesEventStep(this as unknown as LearnInstanceLike, e)) return
     if (!pendingSave) return
+    const mySeq = pageSeq(this)
     const pending = pendingSave
+    if (
+      pending.seq !== mySeq
+      || pending.stepIndex !== this.data.index
+      || pending.wordId !== this.data.wordId
+      || pending.stepToken !== this.data.stepToken
+    ) {
+      return
+    }
     const res = persistProgressResult(pending.nextProgress)
     if (!res.ok) {
       const info = describeSaveFailure(res.reason)
@@ -272,23 +335,26 @@ Page({
     this.setData({ saveError: '', saveErrorKind: '' })
     if (pending.action === 'submit') {
       this.reveal(!!pending.correct, pending.value || '')
+    } else if (pending.action === 'degrade') {
+      this.show(pending.notice || '发音暂不可用，已切换为文字题')
     } else {
       this.show()
     }
   },
 
   onHide() {
+    if (!isCurrentInstance(this)) return
     player.stop()
     if (this.data.playingAudio) this.setData({ playingAudio: false })
   },
 
   onUnload() {
-    const mySeq = (this as unknown as { __loadSeq?: number }).__loadSeq
+    const mySeq = pageSeq(this)
     if (mySeq !== undefined && activeSeq === mySeq) {
       activeSeq = 0
+      pendingSave = null
+      player.stop()
     }
-    pendingSave = null
-    player.stop()
   },
 
   /** 显示当前这一步；作答后没点继续就退出的，回来时直接显示结果。 */
@@ -345,6 +411,7 @@ Page({
       })
       : []
     stepStart = Date.now()
+    const stepToken = this.data.stepToken + 1
     const imageToken = this.data.imageToken + 1
     const showIntroImage = step.kind === 'intro' && !!w.image
     const usableAudio = !!w.audio && !failedAudio.has(w.audio)
@@ -352,6 +419,7 @@ Page({
       state: 'step',
       index: s.index,
       total: s.steps.length,
+      stepToken,
       wordId: w.id,
       saved: hasBookmark(loadBookmarks(), w.id),
       kind: step.kind,
@@ -368,6 +436,7 @@ Page({
       imageSlots: showIntroImage ? [{ token: imageToken, src: w.image }] : [],
       imageFailed: false,
       hasAudio: usableAudio,
+      listenHeard: false,
       playingAudio: false,
       audioNotice: notice,
       options,
@@ -381,50 +450,94 @@ Page({
   },
 
   onImageError(e?: WechatMiniprogram.CustomEvent) {
-    if (this.data.imageFailed) return
+    if (!isCurrentInstance(this) || this.data.imageFailed) return
     const slot = this.data.imageSlots[0]
     if (!slot || !isCurrentImageError(slot.src, slot.token, e)) return
     this.setData({ imageFailed: true })
   },
 
   toggleBookmark() {
-    if (!this.data.wordId) return
+    if (!isCurrentInstance(this) || !this.data.wordId) return
     const res = toggleSavedWord(this.data.wordId)
     if (res.ok) this.setData({ saved: res.saved })
   },
 
-  play() {
-    const s = progress.session as Session | null
-    if (!s || s.index >= s.steps.length) return
-    const stepIndex = s.index
-    const step = s.steps[stepIndex]
+  play(e?: WechatMiniprogram.TouchEvent) {
+    const active = currentActiveStep(this as unknown as LearnInstanceLike)
+    if (!active) return
+    if (!matchesEventStep(this as unknown as LearnInstanceLike, e)) return
+    const mySeq = pageSeq(this) as number
+    const stepIndex = active.session.index
+    const step = active.step
+    const stepToken = this.data.stepToken
     // 防泄题：填空与拼写题作答前不得播放单词读音
     if ((step.kind === 'cloze' || step.kind === 'spell') && !this.data.answered) return
+    // 听音题未播放即音频不可用且等待降级保存时，不重复发起无效播放
+    if (step.kind === 'listen' && !this.data.answered && !this.data.hasAudio && !this.data.listenHeard) return
     const w = byId.get(step.id)
     const url = w ? w.audio : ''
     if (!url) return
     if (this.data.audioNotice && step.kind !== 'listen') this.setData({ audioNotice: '' })
     player.play(url, {
       onState: (playingSrc) => {
+        if (!isCurrentInstance(this) || pageSeq(this) !== mySeq) return
         const cur = progress.session
-        if (!cur || cur.index !== stepIndex) return
+        if (!cur || cur.index !== stepIndex || this.data.stepToken !== stepToken) return
         this.setData({ playingAudio: !!playingSrc })
+      },
+      onStarted: () => {
+        if (!isCurrentInstance(this) || pageSeq(this) !== mySeq) return
+        const cur = progress.session
+        if (!cur || cur.index !== stepIndex || this.data.stepToken !== stepToken) return
+        if (!this.data.listenHeard) this.setData({ listenHeard: true })
       },
       onError: () => {
         failedAudio.add(url)
+        if (!isCurrentInstance(this) || pageSeq(this) !== mySeq) return
         const cur = progress.session
-        if (!cur || cur.index !== stepIndex) return
+        if (!cur || cur.index !== stepIndex || this.data.stepToken !== stepToken) return
         const curStep = cur.steps[stepIndex]
-        if (curStep.kind === 'listen' && !this.data.answered && !cur.pending && !pendingSave) {
+        if (curStep.kind === 'listen' && !this.data.answered && !cur.pending && !pendingSave && !this.data.listenHeard) {
           const degraded = repairUnavailableListenStep(progress, words, studySettings(getSettings()), true)
           if (degraded !== progress) {
             const saved = persistProgressResult(degraded)
             if (saved.ok) {
               progress = degraded
+              pendingSave = null
+              this.setData({ saveError: '', saveErrorKind: '' })
               this.show('发音暂不可用，已切换为文字题')
               return
             }
+            const info = describeSaveFailure(saved.reason)
+            pendingSave = info.kind === 'retryable'
+              ? {
+                seq: mySeq,
+                stepIndex: this.data.index,
+                wordId: this.data.wordId,
+                stepToken: this.data.stepToken,
+                nextProgress: degraded,
+                action: 'degrade',
+                notice: '发音暂不可用，已切换为文字题',
+              }
+              : null
+            this.setData({
+              playingAudio: false,
+              hasAudio: false,
+              options: [],
+              audioNotice: '发音暂不可用，无法切换到文字题',
+              saveError: info.message,
+              saveErrorKind: info.kind,
+            })
+            return
           }
+          // 即使无法降级为其他题型，未播放过的听音题也不得继续暴露选项供盲选
+          this.setData({
+            playingAudio: false,
+            hasAudio: false,
+            options: [],
+            audioNotice: '发音暂不可用',
+          })
+          return
         }
         this.setData({ playingAudio: false, hasAudio: false, audioNotice: '发音暂不可用' })
       },
@@ -433,43 +546,67 @@ Page({
 
   choose(e: WechatMiniprogram.TouchEvent) {
     if (this.data.answered || pendingSave || this.data.saveError) return
-    const s = progress.session as Session
-    const step = s.steps[s.index]
-    const picked = e.currentTarget.dataset.id as string
+    const inst = this as unknown as LearnInstanceLike
+    const active = currentActiveStep(inst)
+    if (!active || active.session.pending) return
+    if (!matchesEventStep(inst, e)) return
+    const { step } = active
+    if (step.kind === 'intro' || step.kind === 'spell') return
+    // 听音题若未实际播放过且当前无可用发音，禁止盲选与计分
+    if (step.kind === 'listen' && !this.data.hasAudio && !this.data.listenHeard) return
+    const picked = e?.currentTarget?.dataset?.id
+    if (typeof picked !== 'string' || !picked) return
+    if (!this.data.options.some((o) => o.id === picked)) return
     this.submit(step, picked === step.id, picked, false)
   },
 
   onType(e: WechatMiniprogram.Input) {
     if (this.data.answered || pendingSave || this.data.saveError) return
+    const inst = this as unknown as LearnInstanceLike
+    const active = currentActiveStep(inst)
+    if (!active || active.step.kind !== 'spell' || active.session.pending) return
+    if (!matchesEventStep(inst, e as unknown as { currentTarget?: { dataset?: Record<string, unknown> } })) return
     this.setData({ typed: e.detail.value })
   },
 
   /** 拼写提示：多给一个字母。用了提示最多算 Hard。 */
-  giveHint() {
+  giveHint(e?: WechatMiniprogram.TouchEvent) {
     if (this.data.answered || pendingSave || this.data.saveError) return
-    const s = progress.session as Session
-    const target = (byId.get(s.steps[s.index].id) as StudyWord).hw
+    const inst = this as unknown as LearnInstanceLike
+    const active = currentActiveStep(inst)
+    if (!active || active.step.kind !== 'spell' || active.session.pending) return
+    if (!matchesEventStep(inst, e)) return
+    const target = (byId.get(active.step.id) as StudyWord).hw
     const n = Math.min(target.length, this.data.hint.length + 1)
     this.setData({ hint: target.slice(0, n), typed: target.slice(0, n) })
   },
 
-  submitSpelling() {
+  submitSpelling(e?: WechatMiniprogram.TouchEvent) {
     if (this.data.answered || pendingSave || this.data.saveError) return
-    const s = progress.session as Session
-    const step = s.steps[s.index]
+    const inst = this as unknown as LearnInstanceLike
+    const active = currentActiveStep(inst)
+    if (!active || active.step.kind !== 'spell' || active.session.pending) return
+    if (!matchesEventStep(inst, e)) return
+    const { step } = active
     const target = (byId.get(step.id) as StudyWord).hw
     const norm = (x: string) => x.trim().toLowerCase().replace(/\s+/g, ' ')
     this.submit(step, norm(this.data.typed) === norm(target), this.data.typed, !!this.data.hint)
   },
 
   submit(step: Step, correct: boolean, value: string, hinted: boolean) {
-    if (step.kind === 'intro' || pendingSave || this.data.saveError) return
+    const inst = this as unknown as LearnInstanceLike
+    const active = currentActiveStep(inst)
+    if (!active || active.session.pending || step.kind === 'intro' || this.data.answered || pendingSave || this.data.saveError) return
+    if (active.step.id !== step.id || active.step.kind !== step.kind) return
+    const mySeq = pageSeq(this) as number
     const grade = gradeFor(step.kind, correct, Date.now() - stepStart, hinted)
     const candidate = answer(progress, words, step, correct, grade, value, Date.now())
     const saved = persistProgressResult(candidate)
     if (!saved.ok) {
       const info = describeSaveFailure(saved.reason)
-      pendingSave = info.kind === 'retryable' ? { nextProgress: candidate, action: 'submit', correct, value } : null
+      pendingSave = info.kind === 'retryable'
+        ? { seq: mySeq, stepIndex: this.data.index, wordId: this.data.wordId, stepToken: this.data.stepToken, nextProgress: candidate, action: 'submit', correct, value }
+        : null
       this.setData({ saveError: info.message, saveErrorKind: info.kind })
       return
     }
@@ -479,8 +616,9 @@ Page({
     this.reveal(correct, value)
   },
 
-  /** 显示对错：选择题标出正确项和选错的项。 */
+  /** 显示对错：选择题标出正确项和选错的项；答错追加重练步时同步刷新总步数，避免首显与续学步数不一致。 */
   reveal(correct: boolean, value: string) {
+    if (!isCurrentInstance(this)) return
     const s = progress.session as Session
     const step = s.steps[s.index]
     const options = this.data.options.map((o) => ({
@@ -489,6 +627,7 @@ Page({
     }))
     const revealToken = this.data.imageToken + 1
     this.setData({
+      total: s.steps.length,
       answered: true,
       correct,
       options,
@@ -499,14 +638,23 @@ Page({
     if (step.kind !== 'listen' && this.data.hasAudio) this.play()
   },
 
-  next() {
+  next(e?: WechatMiniprogram.TouchEvent) {
     if (pendingSave || this.data.saveError) return
+    const inst = this as unknown as LearnInstanceLike
+    const active = currentActiveStep(inst)
+    if (!active) return
+    if (!matchesEventStep(inst, e)) return
+    // 非新词步骤必须已作答并落盘 pending 后才允许继续，杜绝双击「继续」跳过下一道未答题
+    if (active.step.kind !== 'intro' && (!this.data.answered || !active.session.pending)) return
+    const mySeq = pageSeq(this) as number
     player.stop()
     const candidate = advance(progress, (Date.now() - stepStart) / 1000, Date.now())
     const saved = persistProgressResult(candidate)
     if (!saved.ok) {
       const info = describeSaveFailure(saved.reason)
-      pendingSave = info.kind === 'retryable' ? { nextProgress: candidate, action: 'next' } : null
+      pendingSave = info.kind === 'retryable'
+        ? { seq: mySeq, stepIndex: this.data.index, wordId: this.data.wordId, stepToken: this.data.stepToken, nextProgress: candidate, action: 'next' }
+        : null
       this.setData({ saveError: info.message, saveErrorKind: info.kind })
       return
     }

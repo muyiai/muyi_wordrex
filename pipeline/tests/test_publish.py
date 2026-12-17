@@ -125,11 +125,11 @@ def test_subset_republish_matches_full_publish_byte_for_byte(tmp_path):
         pdir = tmp_path / ("pub-local" if local else "pub-dist")
         m_full = publish.main(
             build_dir=bdir, publish_dir=pdir, atlas_media=amedia, forge_media=absent,
-            local_preview=local, local_audio=laudio,
+            local_preview=local, local_audio=laudio, controlled_plan={},
         )
         m_sub = publish.main(
             book_ids=["ps-pep-3a"], build_dir=bdir, publish_dir=pdir, atlas_media=amedia, forge_media=absent,
-            local_preview=local, local_audio=absent,
+            local_preview=local, local_audio=absent, controlled_plan={},
         )
         assert m_sub == m_full, f"local={local} subset republish differed: {set(m_sub) ^ set(m_full)}"
         gdict = json.loads((pdir / "data" / "dict" / "0.json").read_text(encoding="utf-8"))
@@ -182,7 +182,7 @@ def test_publish_rejects_broken_catalog_counts_and_missing_dict_preserving_exist
     (bdir / "dict" / "0.json").write_text(json.dumps(dict_good), encoding="utf-8")
 
     pdir = tmp_path / "pub"
-    m_good = publish.main(build_dir=bdir, publish_dir=pdir, atlas_media=amedia, forge_media=absent)
+    m_good = publish.main(build_dir=bdir, publish_dir=pdir, atlas_media=amedia, forge_media=absent, controlled_plan={})
     before_manifest = (pdir / "manifest.json").read_text(encoding="utf-8")
     assert m_good
 
@@ -190,7 +190,7 @@ def test_publish_rejects_broken_catalog_counts_and_missing_dict_preserving_exist
     bad_dict = {k: v for k, v in dict_good.items() if k != "apple"}
     (bdir / "books" / "ps-synth-1a.dict.json").write_text(json.dumps(bad_dict), encoding="utf-8")
     with pytest.raises(ValueError, match="缺少词典条目"):
-        publish.main(build_dir=bdir, publish_dir=pdir, atlas_media=amedia, forge_media=absent)
+        publish.main(build_dir=bdir, publish_dir=pdir, atlas_media=amedia, forge_media=absent, controlled_plan={})
     assert (pdir / "manifest.json").read_text(encoding="utf-8") == before_manifest
 
     # 2) 缺词条（catalog 仍记 2 词）
@@ -199,7 +199,7 @@ def test_publish_rejects_broken_catalog_counts_and_missing_dict_preserving_exist
     del bad_book_word["units"][0]["words"][0]
     (bdir / "books" / "ps-synth-1a.json").write_text(json.dumps(bad_book_word), encoding="utf-8")
     with pytest.raises(ValueError, match="目录词条数"):
-        publish.main(build_dir=bdir, publish_dir=pdir, atlas_media=amedia, forge_media=absent)
+        publish.main(build_dir=bdir, publish_dir=pdir, atlas_media=amedia, forge_media=absent, controlled_plan={})
     assert (pdir / "manifest.json").read_text(encoding="utf-8") == before_manifest
 
     # 3) 缺单元（catalog 仍记 2 单元）
@@ -207,7 +207,7 @@ def test_publish_rejects_broken_catalog_counts_and_missing_dict_preserving_exist
     del bad_book_unit["units"][0]
     (bdir / "books" / "ps-synth-1a.json").write_text(json.dumps(bad_book_unit), encoding="utf-8")
     with pytest.raises(ValueError, match="目录单元数"):
-        publish.main(build_dir=bdir, publish_dir=pdir, atlas_media=amedia, forge_media=absent)
+        publish.main(build_dir=bdir, publish_dir=pdir, atlas_media=amedia, forge_media=absent, controlled_plan={})
     assert (pdir / "manifest.json").read_text(encoding="utf-8") == before_manifest
 
 
@@ -355,3 +355,166 @@ def test_validate_publish_dir_checks_order_art_global_dict_qa_and_explicit_full_
     bsd_dir = tmp_path / "bsd-order"
     publish.main(book_ids=["sh-bsd-x1", "sh-bsd-x4"], publish_dir=bsd_dir, local_preview=False)
     assert publish.validate_publish_dir(bsd_dir, local_preview=False) == []
+
+
+def test_gate4_and_small4_controlled_book_publish_integrity(tmp_path, monkeypatch):
+    """回归（四审 gate4.py / small4.py）：单册受控教材无任何自动豁免；逐位置 req/core/词序、缺 normalized、骨架 QA、伪造无索引例外与 2 词截断均在双模式与 dry-run 强拦截且保留原好包。"""
+    import shutil
+    import pytest
+    from pathlib import Path
+    from tw import paths
+
+    if not (paths.BUILD_DIR / "catalog.json").is_file() or not (paths.OUT / "qa" / "report.json").is_file():
+        pytest.skip("需要本地真实 build / normalized / extract / qa 产物")
+
+    bid = "jh-bsd-7a"
+    bdir = tmp_path / "build"
+    (bdir / "books").mkdir(parents=True)
+    cat0 = json.loads((paths.BUILD_DIR / "catalog.json").read_text(encoding="utf-8"))
+    book0 = json.loads((paths.BUILD_DIR / "books" / f"{bid}.json").read_text(encoding="utf-8"))
+    dict0 = json.loads((paths.BUILD_DIR / "books" / f"{bid}.dict.json").read_text(encoding="utf-8"))
+    qa0 = json.loads((paths.OUT / "qa" / "report.json").read_text(encoding="utf-8"))
+
+    def _cat_meta(c):
+        return next(b for s in c["stages"] for e in s["editions"] for b in e["books"] if b["id"] == bid)
+
+    def _write_build(c, bk, dc):
+        (bdir / "catalog.json").write_text(json.dumps(c, ensure_ascii=False), encoding="utf-8")
+        (bdir / "books" / f"{bid}.json").write_text(json.dumps(bk, ensure_ascii=False), encoding="utf-8")
+        (bdir / "books" / f"{bid}.dict.json").write_text(json.dumps(dc, ensure_ascii=False), encoding="utf-8")
+
+    def _snap(root: Path):
+        return {str(p.relative_to(root)): publish.sha1(p) for p in root.rglob("*") if p.is_file()}
+
+    qa_dir = tmp_path / "qa"
+    qa_dir.mkdir()
+    qf = qa_dir / "report.json"
+    monkeypatch.setattr(publish.qa_mod, "QA_DIR", qa_dir)
+
+    for loc in (False, True):
+        pdir = tmp_path / f"pub-{loc}"
+        _write_build(cat0, book0, dict0)
+        qf.write_text(json.dumps(qa0, ensure_ascii=False), encoding="utf-8")
+        publish.main(book_ids=[bid], build_dir=bdir, publish_dir=pdir, local_preview=loc)
+        before = _snap(pdir)
+
+        # 1) 互换 you / bat 的 req（总 req 计数不变，但逐位置必学词错位）-> 拦截且原包不动
+        bk_req = json.loads(json.dumps(book0))
+        all_w = [w for u in bk_req["units"] for w in u["words"]]
+        w_true = next(w for w in all_w if w["req"])
+        w_false = next(w for w in all_w if not w["req"])
+        w_true["req"], w_false["req"] = False, True
+        _write_build(cat0, bk_req, dict0)
+        with pytest.raises(ValueError, match="必学标记 req"):
+            publish.main(book_ids=[bid], build_dir=bdir, publish_dir=pdir, local_preview=loc)
+        assert _snap(pdir) == before
+
+        # 2) 缺 normalized 且调换词序 -> 禁止静默跳过，拦截且原包不动
+        bk_ord = json.loads(json.dumps(book0))
+        bk_ord["units"][0]["words"][:2] = [bk_ord["units"][0]["words"][1], bk_ord["units"][0]["words"][0]]
+        _write_build(cat0, bk_ord, dict0)
+        with pytest.raises(ValueError, match="缺少已核实原书源文件"):
+            publish.main(
+                book_ids=[bid], build_dir=bdir, publish_dir=pdir, local_preview=loc,
+                normalized_dir=tmp_path / "missing-norm",
+            )
+        assert _snap(pdir) == before
+
+        # 3) 骨架 QA（仅保留 id/units/words/pass）-> 拦截且原包不动
+        _write_build(cat0, book0, dict0)
+        skel = [{"id": r["id"], "units": r["units"], "words": r["words"], "pass": True} for r in qa0]
+        qf.write_text(json.dumps(skel, ensure_ascii=False), encoding="utf-8")
+        with pytest.raises(ValueError, match="缺少合法整数指标"):
+            publish.main(book_ids=[bid], build_dir=bdir, publish_dir=pdir, local_preview=loc)
+        assert _snap(pdir) == before
+
+        # 4) 把真实有总表的 jh-bsd-7a 同步篡改 QA 与 catalog 为无总表例外（pass=False, index=0, coverage=None）-> 独立复算拦截
+        cat_fake = json.loads(json.dumps(cat0))
+        _cat_meta(cat_fake)["qa"] = False
+        qa_fake = json.loads(json.dumps(qa0))
+        e_fake = next(r for r in qa_fake if r["id"] == bid)
+        e_fake.update(pass_=False)
+        e_fake["pass"] = False
+        e_fake["index"] = 0
+        e_fake["coverage"] = None
+        _write_build(cat_fake, book0, dict0)
+        qf.write_text(json.dumps(qa_fake, ensure_ascii=False), encoding="utf-8")
+        with pytest.raises(ValueError, match="独立复算真值不一致"):
+            publish.main(book_ids=[bid], build_dir=bdir, publish_dir=pdir, local_preview=loc)
+        assert _snap(pdir) == before
+
+        # 5) small4：仅含单册的 build 目录把 jh-bsd-7a 截断成 2 词并同步改 dict 与 catalog 计数 -> 覆盖好包与新建空目录均强拦截
+        qf.write_text(json.dumps(qa0, ensure_ascii=False), encoding="utf-8")
+        cat_cut = {
+            "version": cat0["version"], "dictChunks": 1,
+            "stages": [{"code": "jh", "name": "初中", "editions": [{"code": "bsd", "name": "北师大版", "publisher": "北师大", "books": [
+                {**_cat_meta(cat0), "units": 1, "words": 2, "req": 2},
+            ]}]}],
+        }
+        bk_cut = json.loads(json.dumps(book0))
+        bk_cut["units"] = bk_cut["units"][:1]
+        bk_cut["units"][0]["words"] = bk_cut["units"][0]["words"][:2]
+        keep_ids = {w["id"] for w in bk_cut["units"][0]["words"]}
+        dc_cut = {k: dict0[k] for k in keep_ids}
+        _write_build(cat_cut, bk_cut, dc_cut)
+        with pytest.raises(ValueError, match="受控插图绑定不一致"):
+            publish.main(book_ids=[bid], build_dir=bdir, publish_dir=pdir, local_preview=loc)
+        assert _snap(pdir) == before
+        fresh_dir = tmp_path / f"fresh-cut-{loc}"
+        with pytest.raises(ValueError, match="受控插图绑定不一致"):
+            publish.main(book_ids=[bid], build_dir=bdir, publish_dir=fresh_dir, local_preview=loc)
+        assert not fresh_dir.exists()
+
+        # 6) 合法单册 QA 子集（good-subsetQA）必须正常通过
+        _write_build(cat0, book0, dict0)
+        e_good = next(r for r in qa0 if r["id"] == bid)
+        qf.write_text(json.dumps([e_good], ensure_ascii=False), encoding="utf-8")
+        publish.main(book_ids=[bid], build_dir=bdir, publish_dir=pdir, local_preview=loc)
+        assert _snap(pdir) == before
+
+        # 7) 常规模式 dry-run 同样拦截重算 manifest 后的 switchReq 与 2 词截断
+        if not loc:
+            qf.write_text(json.dumps(qa0, ensure_ascii=False), encoding="utf-8")
+            tamper = tmp_path / "tamper-rehash"
+            shutil.copytree(pdir, tamper)
+            monkeypatch.setattr(publish, "PUBLISH", tamper)
+            monkeypatch.setattr(publish, "UPLOADED", tmp_path / "uploaded-gate4.json")
+
+            def _rehash(root: Path):
+                files = sorted(p for p in root.rglob("*") if p.is_file() and p.name != "manifest.json")
+                mf = {str(p.relative_to(root)): {"size": p.stat().st_size, "sha1": publish.sha1(p)} for p in files}
+                (root / "manifest.json").write_text(json.dumps(mf, indent=0), encoding="utf-8")
+
+            # 7a) rehash switchReq
+            rf = tamper / "data" / "books" / f"{bid}.json"
+            f_obj = json.loads(rf.read_text(encoding="utf-8"))
+            ww = [w for u in f_obj["units"] for w in u["words"]]
+            a_w = next(w for w in ww if w["req"])
+            b_w = next(w for w in ww if not w["req"])
+            a_w["req"], b_w["req"] = False, True
+            rf.write_text(json.dumps(f_obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            _rehash(tamper)
+            with pytest.raises(RuntimeError, match="必学标记 req"):
+                publish.upload("sim-only", dry_run=True)
+
+            # 7b) rehash short（2 词截断）
+            f_obj["units"] = f_obj["units"][:1]
+            f_obj["units"][0]["words"] = f_obj["units"][0]["words"][:2]
+            rf.write_text(json.dumps(f_obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            cf = tamper / "data" / "catalog.json"
+            c_obj = json.loads(cf.read_text(encoding="utf-8"))
+            _cat_meta(c_obj).update(units=1, words=2, req=1)
+            cf.write_text(json.dumps(c_obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            _rehash(tamper)
+            with pytest.raises(RuntimeError, match="受控插图绑定不一致"):
+                publish.upload("sim-only", dry_run=True)
+
+    # 8) 三类实际核准的 8 册原书结构例外（sh-hj-b1 无总表、ps-jj-4b 回填、ps-pep1-1b OCR）单独合法发布通过并保留 qa=False
+    qf.write_text(json.dumps(qa0, ensure_ascii=False), encoding="utf-8")
+    for exc_bid in ("sh-hj-b1", "ps-jj-4b", "ps-pep1-1b"):
+        ed = tmp_path / f"exc-{exc_bid}"
+        publish.main(book_ids=[exc_bid], publish_dir=ed, local_preview=False)
+        assert publish.validate_publish_dir(ed, local_preview=False) == []
+        ecat = json.loads((ed / "data" / "catalog.json").read_text(encoding="utf-8"))
+        emeta = next(b for s in ecat["stages"] for e in s["editions"] for b in e["books"] if b["id"] == exc_bid)
+        assert emeta["qa"] is False
