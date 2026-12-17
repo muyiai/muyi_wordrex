@@ -69,4 +69,35 @@ describe('DataSource', () => {
     await Promise.all([ds.book('b'), ds.book('b'), ds.book('b')])
     expect(env.calls.filter((u) => u.endsWith('b.json'))).toHaveLength(1)
   })
+
+  it('LRU 逐出后的旧请求迟到失败时只删除同一 Promise，不误删新请求缓存', async () => {
+    let rejectSlow1!: (err: Error) => void
+    let slowCalls = 0
+    const slow1 = new Promise((_res, rej) => { rejectSlow1 = rej })
+    const store = new Map<string, unknown>()
+    const cache = { read: <T>(k: string) => store.get(k) as T | undefined, write: (k: string, v: unknown) => { store.set(k, v) } }
+    const fetcher = {
+      getJSON: async <T>(u: string): Promise<T> => {
+        if (u.endsWith('catalog.json')) return catalog('v1') as unknown as T
+        if (u.endsWith('other.json')) return { id: 'other' } as unknown as T
+        if (u.endsWith('slow.json')) {
+          slowCalls += 1
+          if (slowCalls === 1) return slow1 as Promise<T>
+          return { id: 'slow', seq: slowCalls } as unknown as T
+        }
+        throw new Error('404')
+      },
+    }
+    const ds = new DataSource(BASE, fetcher, cache, 1)
+    const p1 = ds.book('slow')
+    p1.catch(() => {})
+    await ds.book('other') // 逐出 slow1
+    const p2 = ds.book('slow') // 写入 slow2
+    rejectSlow1(new Error('timeout'))
+    await Promise.allSettled([p1])
+    await expect(p2).resolves.toEqual({ id: 'slow', seq: 2 })
+    // 第三次访问命中 slow2 内存缓存，不再触发第 3 次网络请求
+    await expect(ds.book('slow')).resolves.toEqual({ id: 'slow', seq: 2 })
+    expect(slowCalls).toBe(2)
+  })
 })

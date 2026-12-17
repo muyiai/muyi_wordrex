@@ -3,6 +3,7 @@
 <view wx:elif="{{state === 'error'}}" class="state">
   <view>数据加载失败</view>
   <view class="muted error-msg">{{error}}</view>
+  <button class="btn" data-mode="error" data-error-token="{{errorToken}}" bindtap="retry">重试</button>
   <button class="btn-plain" bindtap="goHome">返回</button>
 </view>
 
@@ -26,17 +27,25 @@
   <view class="row top">
     <view class="muted">{{kindTitle}}<text wx:if="{{retry}}">（再练一次）</text></view>
     <view class="top-right">
-      <view class="fav-chip {{saved ? 'on' : ''}}" bindtap="toggleBookmark">{{saved ? '★ 已收藏' : '☆ 收藏'}}</view>
+      <view class="fav-chip {{saved ? 'on' : ''}}" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" bindtap="toggleBookmark">{{saved ? '★ 已收藏' : '☆ 收藏'}}</view>
       <view class="muted">{{index + 1}} / {{total}}</view>
     </view>
   </view>
 
   <view wx:if="{{audioNotice}}" class="audio-notice muted">{{audioNotice}}</view>
 
+  <view wx:if="{{saveError}}" class="save-error">
+    <view class="save-error-msg">{{saveError}}</view>
+    <view class="row save-error-actions">
+      <button wx:if="{{saveErrorKind === 'retryable'}}" class="btn" size="mini" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" data-error-token="{{errorToken}}" bindtap="retrySave">重试保存</button>
+      <button class="btn-plain" size="mini" data-mode="save" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" data-error-token="{{errorToken}}" bindtap="retry">{{saveErrorKind === 'conflict' ? '加载最新进度' : '重新加载'}}</button>
+    </view>
+  </view>
+
   <!-- 新词：先认识 -->
   <view wx:if="{{kind === 'intro'}}" class="card">
     <view class="hw">{{hw}}</view>
-    <view wx:if="{{ipa || hasAudio}}" class="ipa-line {{hasAudio ? 'playable' : ''}} {{playingAudio ? 'playing' : ''}}" bindtap="play">
+    <view wx:if="{{ipa || hasAudio}}" class="ipa-line {{hasAudio ? 'playable' : ''}} {{playingAudio ? 'playing' : ''}}" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" bindtap="play">
       <text wx:if="{{ipa}}" class="ipa">{{ipa}}</text><text wx:if="{{hasAudio}}"> 🔊</text>
     </view>
     <view class="meaning">{{meaning}}</view>
@@ -52,7 +61,7 @@
   <!-- 选义：看英文选中文 -->
   <view wx:elif="{{kind === 'meaning'}}" class="card prompt">
     <view class="hw">{{hw}}</view>
-    <view wx:if="{{ipa || hasAudio}}" class="ipa-line {{hasAudio ? 'playable' : ''}} {{playingAudio ? 'playing' : ''}}" bindtap="play">
+    <view wx:if="{{ipa || hasAudio}}" class="ipa-line {{hasAudio ? 'playable' : ''}} {{playingAudio ? 'playing' : ''}}" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" bindtap="play">
       <text wx:if="{{ipa}}" class="ipa">{{ipa}}</text><text wx:if="{{hasAudio}}"> 🔊</text>
     </view>
   </view>
@@ -63,41 +72,42 @@
     <view class="muted">{{example.zh}}</view>
   </view>
 
-  <!-- 听音选词 -->
-  <view wx:elif="{{kind === 'listen'}}" class="card prompt listen {{playingAudio ? 'playing' : ''}}" bindtap="play">
+  <!-- 听音选词：未实际触发 onPlay 前提示等待/重播并提供手动切换文字题入口 -->
+  <view wx:elif="{{kind === 'listen'}}" class="card prompt listen {{playingAudio ? 'playing' : ''}}" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" bindtap="play">
     <view class="speaker">🔊</view>
-    <view class="muted">{{playingAudio ? '正在播放…' : '点击再听一遍'}}</view>
+    <view class="muted">{{!hasAudio && !listenHeard ? '发音暂不可用，请重试切换文字题' : (!listenHeard && !answered ? (playingAudio ? '音频加载中，播后显示选项（点此重播）' : '点击播放发音（播后显示选项）') : (playingAudio ? '正在播放…' : (hasAudio ? '点击再听一遍' : '发音暂不可用')))}}</view>
+    <button wx:if="{{!answered && !listenHeard && hasAudio && !saveError}}" class="btn-plain" size="mini" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" catchtap="switchListenToText">听不到，切换文字题</button>
   </view>
 
-  <!-- 拼写：作答前不显示插画，避免提前泄露答案 -->
+  <!-- 拼写：作答前不显示插画，题面使用防泄题中文主释义 -->
   <view wx:elif="{{kind === 'spell'}}" class="card prompt">
-    <view class="meaning">{{meaning}}</view>
+    <view class="meaning">{{promptMeaning}}</view>
     <view wx:if="{{cloze.before || cloze.after}}" class="muted">{{cloze.before}}_____{{cloze.after}}</view>
-    <input class="spell-input" value="{{typed}}" bindinput="onType" bindconfirm="submitSpelling" disabled="{{answered}}"
+    <input class="spell-input" value="{{typed}}" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" bindinput="onType" bindconfirm="submitSpelling" disabled="{{answered}}"
            placeholder="输入英文" auto-focus confirm-type="done" />
     <view wx:if="{{!answered}}" class="row spell-actions">
-      <button class="btn-plain" size="mini" bindtap="giveHint">提示一个字母</button>
-      <button class="btn" size="mini" bindtap="submitSpelling">确定</button>
+      <button class="btn-plain" size="mini" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" bindtap="giveHint">提示一个字母</button>
+      <button class="btn" size="mini" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" bindtap="submitSpelling">确定</button>
     </view>
     <view wx:else class="answer">正确拼写：<text class="hw-inline">{{hw}}</text></view>
   </view>
 
-  <!-- 选项 -->
-  <view wx:if="{{options.length}}" class="options">
-    <view wx:for="{{options}}" wx:key="id" class="option {{item.state}}" data-id="{{item.id}}" bindtap="choose">{{item.label}}</view>
+  <!-- 选项：听音题未实际开播或降级保存失败时隐藏选项，避免无声盲选 -->
+  <view wx:if="{{options.length && !(kind === 'listen' && !answered && (!listenHeard || saveError))}}" class="options">
+    <view wx:for="{{options}}" wx:for-index="optIdx" wx:key="id" class="option {{item.state}}" data-id="{{item.id}}" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" bindtap="choose">{{item.label}}</view>
   </view>
 
   <!-- 作答后：揭晓释义并按需展示插画 -->
   <view wx:if="{{answered && kind !== 'intro'}}" class="feedback {{correct ? 'ok' : 'bad'}}">
     <view class="feedback-head">
       <view>{{correct ? '答对了' : '记一下：'}}<text class="hw-inline">{{hw}}</text> {{meaning}}</view>
-      <view wx:if="{{hasAudio}}" class="feedback-speaker {{playingAudio ? 'playing' : ''}}" bindtap="play">🔊</view>
+      <view wx:if="{{hasAudio}}" class="feedback-speaker {{playingAudio ? 'playing' : ''}}" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" bindtap="play">🔊</view>
     </view>
     <view wx:if="{{imageSlots.length && !imageFailed}}" class="pic-wrap reveal-pic">
       <image wx:for="{{imageSlots}}" wx:key="token" class="pic" src="{{item.src}}" data-token="{{item.token}}" data-src="{{item.src}}" mode="aspectFit" binderror="onImageError" />
     </view>
   </view>
 
-  <button wx:if="{{kind === 'intro'}}" class="btn next" bindtap="next">认识了，下一个</button>
-  <button wx:elif="{{answered}}" class="btn next" bindtap="next">继续</button>
+  <button wx:if="{{kind === 'intro'}}" class="btn next" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" bindtap="next">认识了，下一个</button>
+  <button wx:elif="{{answered}}" class="btn next" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" bindtap="next">继续</button>
 </view>

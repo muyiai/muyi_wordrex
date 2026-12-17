@@ -2,8 +2,8 @@
 // 流程和评分改编自词光 word-atlas 的 src/store/session.ts（MIT）。纯函数：输入旧进度，返回新进度。
 import { Book, BookDict, StageCode } from './types'
 import { Grade, isMastered, Rating, review } from './srs'
-import { bumpDay, dayKey, Progress, QuizKind, Session, Step } from './progress'
-import { examplesFor, phonetics, primaryAudioUrl, shortMeaning, wordImageUrl } from './text'
+import { bumpDay, dayKey, inheritProgressRev, Progress, QuizKind, Session, Step } from './progress'
+import { displayHeadword, examplesForWord, lexicalEntryFor, phonetics, primaryAudioUrl, quizMeaning, shortMeaning, wordImageUrl } from './text'
 
 /** 一本书里参与学习的词（只取要求掌握的），带出题需要的信息。 */
 export interface StudyWord {
@@ -11,6 +11,7 @@ export interface StudyWord {
   hw: string
   ipa: string
   meaning: string
+  quizMeaning?: string // 作答前选义选项与拼写题面用，剔除英文别名/展开等防泄题线索
   pos: string
   unit: number
   order: number
@@ -48,18 +49,47 @@ export function shuffle<T>(xs: T[], seed: number): T[] {
 
 /* ---------- 学习用的词 ---------- */
 
-const PLACEHOLDER = /\b(sb|sth|one's|oneself)\b|\.\.\.|…/i
+const PLACEHOLDER = /\b(sb|sth|one's|oneself)\b|\.\.\.|…|\//i
+const WORD_CHAR_RE = /[A-Za-z0-9'’-]/
 
-/** 在例句里找到这个词并挖空：允许词干相同的屈折变化（runs、looking），不认不规则变化（took）。短语要整段出现。 */
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/** 在例句里精确匹配整词/整短语并挖空：
+ * - 严格按单词边界匹配精确词头（大小写不敏感，保留连字符、撇号与多词空格）；
+ * - 杜绝前缀近似误挖（cola 绝不挖 cold、they 绝不挖 The、plate 绝不挖 placed）；
+ * - 杜绝形态不符、多候选与题干残留答案（整句必须恰好出现 1 次精确词项，否则返回 undefined 降级到其他可靠题型）。 */
 export function clozeOf(hw: string, sentence: string): { before: string; after: string } | undefined {
-  if (PLACEHOLDER.test(hw)) return undefined
-  const words = hw.toLowerCase().match(/[a-z']+/g)
-  if (!words || !words.length) return undefined
-  const stem = (w: string) => w.slice(0, Math.max(3, w.length - 2)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const pattern = words.map((w) => (w.length <= 3 ? `${w}\\w{0,3}` : `${stem(w)}\\w*`)).join("[\\s-]+")
-  const m = new RegExp(`\\b${pattern}\\b`, 'i').exec(sentence)
-  if (!m) return undefined
-  return { before: sentence.slice(0, m.index), after: sentence.slice(m.index + m[0].length) }
+  const cleanedHw = hw.trim()
+  if (!cleanedHw || PLACEHOLDER.test(cleanedHw)) return undefined
+  if (!/[A-Za-z0-9]/.test(cleanedHw)) return undefined
+
+  const normHw = cleanedHw.replace(/[’‘]/g, "'")
+  const normSent = sentence.replace(/[’‘]/g, "'")
+  const tokens = normHw.split(/\s+/).filter(Boolean)
+  if (!tokens.length) return undefined
+
+  const pattern = tokens.map(escapeRegex).join('\\s+')
+  const re = new RegExp(pattern, 'gi')
+  const matches: { index: number; length: number }[] = []
+  let m: RegExpExecArray | null
+  while ((m = re.exec(normSent)) !== null) {
+    const start = m.index
+    const end = start + m[0].length
+    const prevCh = start > 0 ? normSent[start - 1] : ''
+    const nextCh = end < normSent.length ? normSent[end] : ''
+    const leftOk = !prevCh || !WORD_CHAR_RE.test(prevCh)
+    const rightOk = !nextCh || !WORD_CHAR_RE.test(nextCh)
+    if (leftOk && rightOk) {
+      matches.push({ index: start, length: m[0].length })
+      if (matches.length > 1) return undefined
+    }
+    if (m[0].length === 0) re.lastIndex += 1
+  }
+  if (matches.length !== 1) return undefined
+  const hit = matches[0]
+  return { before: sentence.slice(0, hit.index), after: sentence.slice(hit.index + hit.length) }
 }
 
 function makeStudyWord(
@@ -71,31 +101,47 @@ function makeStudyWord(
   mediaBase: string,
 ): StudyWord {
   const entry = dict[w.id]
-  const example = entry ? examplesFor(entry, stage)[0] : undefined
+  const lex = lexicalEntryFor(w, entry)
+  const exs = examplesForWord(w, lex, stage).matched
+  const hw = displayHeadword(w.hw)
+  const example = exs.find((ex) => !!clozeOf(hw, ex.en)) || exs[0]
   return {
     id: w.id,
-    hw: w.hw,
+    hw,
     ipa: phonetics(w, entry).uk,
     meaning: shortMeaning(w, entry),
-    pos: (w.senses[0] && w.senses[0].pos) || (entry && entry.senses[0] ? entry.senses[0].pos : ''),
+    quizMeaning: quizMeaning(w, entry),
+    pos: (w.senses[0] && w.senses[0].pos) || (lex && lex.senses[0] ? lex.senses[0].pos : ''),
     unit,
     order,
-    isPhrase: /\s/.test(w.hw.trim()),
+    isPhrase: /\s/.test(hw.trim()),
     example,
-    cloze: example ? clozeOf(w.hw, example.en) : undefined,
+    cloze: example ? clozeOf(hw, example.en) : undefined,
     image: wordImageUrl(mediaBase, w),
-    audio: primaryAudioUrl(mediaBase, entry).url,
+    audio: primaryAudioUrl(mediaBase, entry, w).url,
   }
 }
 
-export function studyWords(book: Book, dict: BookDict, mediaBase: string): StudyWord[] {
+/** 一本书里参与学习的词（只取要求掌握的），按 wordId 去重；若用户明确选择某个单元练习，则该单元里出现的词使用本单元的实际图义、音标与读音，不改学习 ID 与默认跨单元去重规则。 */
+export function studyWords(book: Book, dict: BookDict, mediaBase: string, preferredUnit?: number): StudyWord[] {
+  const validPreferred = preferredUnit !== undefined
+    && Number.isInteger(preferredUnit)
+    && preferredUnit >= 0
+    && preferredUnit < book.units.length
+    ? preferredUnit
+    : undefined
   const out: StudyWord[] = []
-  const seen = new Set<string>()
+  const indexById = new Map<string, number>()
   book.units.forEach((unit, u) => {
     for (const w of unit.words) {
-      if (!w.req || seen.has(w.id)) continue
-      seen.add(w.id)
-      out.push(makeStudyWord(w, dict, book.stage as StageCode, u, out.length, mediaBase))
+      if (!w.req) continue
+      const existing = indexById.get(w.id)
+      if (existing === undefined) {
+        indexById.set(w.id, out.length)
+        out.push(makeStudyWord(w, dict, book.stage as StageCode, u, out.length, mediaBase))
+      } else if (validPreferred !== undefined && u === validPreferred) {
+        out[existing] = makeStudyWord(w, dict, book.stage as StageCode, u, existing, mediaBase)
+      }
     }
   })
   return out
@@ -156,15 +202,18 @@ function available(w: StudyWord, s: StudySettings): Record<QuizKind, boolean> {
   }
 }
 
+function quizPrefs(w: StudyWord, p: Progress, salt: number): QuizKind[] {
+  const c = p.cards[w.id]
+  const roll = hashSeed(w.id + salt) % 100
+  if (!c || c.s < 2) return roll < 45 ? ['cloze', 'meaning', 'listen'] : roll < 85 ? ['meaning', 'cloze', 'listen'] : ['listen', 'meaning', 'cloze']
+  if (c.s >= 4 || roll < 35) return roll < 75 ? ['spell', 'cloze', 'listen', 'meaning'] : ['cloze', 'listen', 'meaning', 'spell']
+  return roll < 50 ? ['listen', 'cloze', 'meaning'] : ['cloze', 'meaning', 'listen']
+}
+
 /** 新词、记得不牢的多出选义和例句填空；记得较牢的多出拼写和听音。没有对应素材的题型自动跳过。 */
 export function quizKind(w: StudyWord, p: Progress, s: StudySettings, salt: number): QuizKind {
   const can = available(w, s)
-  const c = p.cards[w.id]
-  const roll = hashSeed(w.id + salt) % 100
-  let prefs: QuizKind[]
-  if (!c || c.s < 2) prefs = roll < 45 ? ['cloze', 'meaning', 'listen'] : roll < 85 ? ['meaning', 'cloze', 'listen'] : ['listen', 'meaning', 'cloze']
-  else if (c.s >= 4 || roll < 35) prefs = roll < 75 ? ['spell', 'cloze', 'listen', 'meaning'] : ['cloze', 'listen', 'meaning', 'spell']
-  else prefs = roll < 50 ? ['listen', 'cloze', 'meaning'] : ['cloze', 'meaning', 'listen']
+  const prefs = quizPrefs(w, p, salt)
   return prefs.find((k) => can[k]) || (['meaning', 'cloze', 'spell', 'listen'] as QuizKind[]).find((k) => can[k]) || 'meaning'
 }
 
@@ -213,6 +262,7 @@ const HOMOPHONE_GROUPS: readonly (readonly string[])[] = [
   ['p.m.', 'p.m', 'pm'],
   ['color', 'colour'],
   ['mom', 'mum'],
+  ['aah', 'ah', 'are'],
 ]
 
 const HOMOPHONE_INDEX = (() => {
@@ -226,14 +276,20 @@ const HOMOPHONE_INDEX = (() => {
 const normPronKey = (ipa: string) =>
   ipa
     .split(/[,;]/)[0]
+    .replace(/\(r\)/gi, '')
     .replace(/[/ˈˌː:\s().-]/g, '')
     .replace(/ɡ/g, 'g')
     .toLowerCase()
 
+const normSpokenHw = (hw: string) => hw.trim().toLowerCase().replace(/[-\s]+/g, ' ')
+
 function soundsIdentical(a: StudyWord, b: StudyWord): boolean {
   if (a.audio && b.audio && a.audio === b.audio) return true
-  const ga = HOMOPHONE_INDEX.get(a.hw.trim().toLowerCase())
-  if (ga !== undefined && ga === HOMOPHONE_INDEX.get(b.hw.trim().toLowerCase())) return true
+  const ha = a.hw.trim().toLowerCase()
+  const hb = b.hw.trim().toLowerCase()
+  if (ha && hb && normSpokenHw(ha) === normSpokenHw(hb)) return true
+  const ga = HOMOPHONE_INDEX.get(ha)
+  if (ga !== undefined && ga === HOMOPHONE_INDEX.get(hb)) return true
   const ia = normPronKey(a.ipa)
   const ib = normPronKey(b.ipa)
   if (ia && ib && ia === ib) return true
@@ -244,12 +300,15 @@ function soundsIdentical(a: StudyWord, b: StudyWord): boolean {
  * （书里短语不够时也用单词，免得只剩正确答案一个选项）；听音题排除同音词与同音频项。 */
 export function distractors(words: StudyWord[], target: StudyWord, kind: QuizKind, seed: number): string[] {
   const scored: [number, StudyWord][] = []
-  const tCore = coreZh(target.meaning)
+  const meaningOf = (w: StudyWord) => w.quizMeaning || w.meaning
+  const tMeaning = meaningOf(target)
+  const tCore = coreZh(tMeaning)
   for (const w of words) {
     if (w.id === target.id || w.hw.toLowerCase() === target.hw.toLowerCase()) continue
     let score = hashSeed(w.id + seed) % 100
     if (kind === 'meaning') {
-      if (!w.meaning || (tCore && w.meaning.includes(tCore))) continue
+      const wMeaning = meaningOf(w)
+      if (!wMeaning || (tCore && wMeaning.includes(tCore))) continue
       if (w.pos && w.pos === target.pos) score += 60
       if (Math.abs(w.order - target.order) < 60) score += 40
     } else {
@@ -261,16 +320,42 @@ export function distractors(words: StudyWord[], target: StudyWord, kind: QuizKin
     scored.push([score, w])
   }
   scored.sort((a, b) => b[0] - a[0])
-  const keys = new Set<string>([kind === 'meaning' ? target.meaning : target.hw.toLowerCase()])
+  const keys = new Set<string>([kind === 'meaning' ? tMeaning : target.hw.toLowerCase()])
   const picks: string[] = []
   for (const [, w] of scored) {
-    const key = kind === 'meaning' ? w.meaning : w.hw.toLowerCase()
+    const key = kind === 'meaning' ? meaningOf(w) : w.hw.toLowerCase()
     if (keys.has(key)) continue
     keys.add(key)
     picks.push(w.id)
     if (picks.length === 3) break
   }
   return shuffle([target.id, ...picks], seed)
+}
+
+function minListenOptions(words: StudyWord[]): number {
+  return Math.min(4, Math.max(2, words.length))
+}
+
+function makeQuizStep(
+  words: StudyWord[],
+  w: StudyWord,
+  p: Progress,
+  s: StudySettings,
+  salt: number,
+): Step {
+  const can = available(w, s)
+  const order = [...quizPrefs(w, p, salt), ...(['meaning', 'cloze', 'spell', 'listen'] as QuizKind[])]
+  const tried = new Set<QuizKind>()
+  for (const kind of order) {
+    if (tried.has(kind) || !can[kind]) continue
+    tried.add(kind)
+    if (kind === 'spell') return { id: w.id, kind, options: undefined }
+    const options = distractors(words, w, kind, salt)
+    // 听音题必须凑足无歧义干扰项（排除了同音/同音频词后仍不够则安全降级到可靠题型）
+    if (kind === 'listen' && words.length >= 2 && options.length < minListenOptions(words)) continue
+    return { id: w.id, kind, options }
+  }
+  return { id: w.id, kind: 'meaning', options: distractors(words, w, 'meaning', salt) }
 }
 
 function assembleSteps(
@@ -283,11 +368,7 @@ function assembleSteps(
   now: number,
 ): Step[] {
   const steps: Step[] = []
-  const quiz = (id: string, salt: number): Step => {
-    const w = byId.get(id) as StudyWord
-    const kind = quizKind(w, p, s, now + salt)
-    return { id, kind, options: kind === 'spell' ? undefined : distractors(words, w, kind, now + salt) }
-  }
+  const quiz = (id: string, salt: number): Step => makeQuizStep(words, byId.get(id) as StudyWord, p, s, now + salt)
   // 先复习（注意力最好的时候），再学新词：5 个一组，先认识，再打乱顺序回忆
   reviewIds.forEach((id, i) => steps.push(quiz(id, i)))
   for (let g = 0; g < newIds.length; g += 5) {
@@ -303,9 +384,14 @@ export function buildSession(words: StudyWord[], bookId: string, p: Progress, s:
   const byId = new Map(words.map((w) => [w.id, w]))
   const plan = todayPlan(words, p, s, now)
   const reviewIds = plan.due.slice(0, 120)
-  const newIds = opts.reviewOnly ? [] : opts.unit !== undefined ? nextNew(words, p, Math.max(5, s.dailyNew), opts.unit) : plan.fresh
+  const unit = opts.unit !== undefined && Number.isInteger(opts.unit) && opts.unit >= 0 ? opts.unit : undefined
+  const newIds = opts.reviewOnly ? [] : unit !== undefined ? nextNew(words, p, Math.max(5, s.dailyNew), unit) : plan.fresh
   const steps = assembleSteps(words, byId, reviewIds, newIds, p, s, now)
-  return { id: `s${now}`, bookId, started: now, steps, index: 0, graded: {}, newIds, reviewIds }
+  const session: Session = { id: `s${now}`, bookId, started: now, steps, index: 0, graded: {}, newIds, reviewIds }
+  if (unit !== undefined && words.some((w) => w.unit === unit)) {
+    session.unit = unit
+  }
+  return session
 }
 
 /** 按指定词集合（例如收藏生词或其待复习子集）建一轮定向练习，干扰项仍从整本书词池里取。 */
@@ -361,16 +447,16 @@ export function answer(p: Progress, words: StudyWord[], step: Step, correct: boo
   now: number, retention = 0.9): Progress {
   const sess = p.session
   if (!sess || step.kind === 'intro') return p
-  let next: Progress = { ...p, session: { ...sess, pending: { correct, value } } }
+  let next: Progress = inheritProgressRev(p, { ...p, session: { ...sess, pending: { correct, value } } })
   const first = !Object.prototype.hasOwnProperty.call(sess.graded, step.id) && !step.retry
   if (first) {
     const prevCard = Object.prototype.hasOwnProperty.call(p.cards, step.id) ? p.cards[step.id] : undefined
-    next = {
+    next = inheritProgressRev(p, {
       ...next,
       cards: { ...next.cards, [step.id]: review(prevCard, grade, now, retention) },
       session: { ...(next.session as Session), graded: { ...sess.graded, [step.id]: grade } },
       mistakes: correct ? next.mistakes : [step.id, ...next.mistakes.filter((x) => x !== step.id)].slice(0, 300),
-    }
+    })
     next = bumpDay(next, { r: 1, c: correct ? 1 : 0, n: !prevCard && sess.newIds.includes(step.id) ? 1 : 0 }, dayKey(new Date(now)))
   }
   if (!correct) {
@@ -378,10 +464,15 @@ export function answer(p: Progress, words: StudyWord[], step: Step, correct: boo
     const retries = steps.filter((x) => x.id === step.id && x.kind !== 'intro' && x.retry).length
     const w = words.find((x) => x.id === step.id)
     if (retries < 2 && w) {
-      const kind: QuizKind = step.kind === 'meaning' ? (w.cloze ? 'cloze' : w.audio ? 'listen' : 'meaning') : 'meaning'
+      let kind: QuizKind = step.kind === 'meaning' ? (w.cloze ? 'cloze' : (w.audio && !w.hw.includes('/')) ? 'listen' : 'meaning') : 'meaning'
+      let options = distractors(words, w, kind, now)
+      if (kind === 'listen' && words.length >= 2 && options.length < minListenOptions(words)) {
+        kind = 'meaning'
+        options = distractors(words, w, kind, now)
+      }
       const at = Math.min(steps.length, sess.index + 4)
-      steps.splice(at, 0, { id: step.id, kind, retry: true, options: distractors(words, w, kind, now) })
-      next = { ...next, session: { ...(next.session as Session), steps } }
+      steps.splice(at, 0, { id: step.id, kind, retry: true, options })
+      next = inheritProgressRev(p, { ...next, session: { ...(next.session as Session), steps } })
     }
   }
   return next
@@ -393,7 +484,7 @@ export function advance(p: Progress, seconds: number, now: number): Progress {
   if (!s) return p
   const index = s.index + 1
   const next = bumpDay(p, { t: Math.max(0, Math.min(90, Math.round(seconds))) }, dayKey(new Date(now)))
-  return { ...next, session: { ...s, index, pending: undefined, finished: index >= s.steps.length ? now : undefined } }
+  return inheritProgressRev(p, { ...next, session: { ...s, index, pending: undefined, finished: index >= s.steps.length ? now : undefined } })
 }
 
 export function sessionStats(s: Session) {
@@ -420,7 +511,7 @@ export function repairUnavailableListenStep(
   if (sess.pending) {
     if (forceFallback || !w.cloze) return p
     steps[sess.index] = { ...step, kind: 'cloze' }
-    return { ...p, session: { ...sess, steps } }
+    return inheritProgressRev(p, { ...p, session: { ...sess, steps } })
   }
   const can = available(w, s)
   const fallback: QuizKind = can.cloze ? 'cloze' : can.meaning ? 'meaning' : can.spell ? 'spell' : 'meaning'
@@ -429,7 +520,50 @@ export function repairUnavailableListenStep(
     kind: fallback,
     options: fallback === 'spell' ? undefined : distractors(words, w, fallback, sess.started + sess.index),
   }
-  return { ...p, session: { ...sess, steps } }
+  return inheritProgressRev(p, { ...p, session: { ...sess, steps } })
+}
+
+/** 恢复历史持久化会话或例句屏蔽后，若当前未作答 cloze 步骤已失去有效挖空题干，无缝切换为安全可作答的题型（保留索引、统计、pending 与调度）。 */
+export function repairUnavailableClozeStep(
+  p: Progress,
+  words: StudyWord[],
+  s: StudySettings,
+  audioKnownBroken = false,
+): Progress {
+  const sess = p.session
+  if (!sess || sess.index >= sess.steps.length) return p
+  if (sess.pending) return p
+  const step = sess.steps[sess.index]
+  if (step.kind !== 'cloze') return p
+  const w = words.find((x) => x.id === step.id)
+  if (!w || w.cloze) return p
+  const salt = sess.started + sess.index
+  const can = available(w, s)
+  let fallback: QuizKind = 'meaning'
+  let options: string[] | undefined
+  if (can.meaning) {
+    fallback = 'meaning'
+    options = distractors(words, w, 'meaning', salt)
+  } else if (can.listen && !audioKnownBroken) {
+    const listenOpts = distractors(words, w, 'listen', salt)
+    if (words.length < 2 || listenOpts.length >= minListenOptions(words)) {
+      fallback = 'listen'
+      options = listenOpts
+    } else if (can.spell) {
+      fallback = 'spell'
+    } else {
+      fallback = 'meaning'
+      options = distractors(words, w, 'meaning', salt)
+    }
+  } else if (can.spell) {
+    fallback = 'spell'
+  } else {
+    fallback = 'meaning'
+    options = distractors(words, w, 'meaning', salt)
+  }
+  const steps = [...sess.steps]
+  steps[sess.index] = { ...step, kind: fallback, options }
+  return inheritProgressRev(p, { ...p, session: { ...sess, steps } })
 }
 
 export const masteredCount = (p: Progress, ids?: string[]) =>

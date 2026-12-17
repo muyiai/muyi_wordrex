@@ -2,10 +2,11 @@ import { MEDIA_BASE } from '../../config'
 import { createAudioPlayer } from '../../lib/audio'
 import { source } from '../../lib/source'
 import { getSettings, updateSettings } from '../../lib/store'
-import { phonetics, primaryAudioUrl, shortMeaning } from '../../lib/text'
+import { displayHeadword, phonetics, primaryAudioUrl, shortMeaning } from '../../lib/text'
 import { loadBookmarks, toggleSavedWord } from '../../lib/vocab-store'
 
 const player = createAudioPlayer()
+let loadSeq = 0
 
 interface WordRow {
   id: string
@@ -59,23 +60,26 @@ Page({
   },
 
   onUnload() {
+    loadSeq += 1
     player.stop()
   },
 
   async load() {
+    const seq = ++loadSeq
     player.stop()
     this.setData({ state: 'loading', playingAudio: '' })
     try {
       const [book, dict] = await Promise.all([source.book(this.data.bookId), source.bookDict(this.data.bookId)])
+      if (seq !== loadSeq) return
       const unit = book.units[this.data.unitIndex]
       const savedSet = new Set(loadBookmarks())
       wx.setNavigationBarTitle({ title: unit.name })
       const all = unit.words.map((w, index) => ({
         id: w.id,
         index,
-        hw: w.hw,
+        hw: displayHeadword(w.hw),
         ipa: phonetics(w, dict[w.id]).uk,
-        audio: primaryAudioUrl(MEDIA_BASE, dict[w.id]).url,
+        audio: primaryAudioUrl(MEDIA_BASE, dict[w.id], w).url,
         meaning: shortMeaning(w, dict[w.id]),
         req: w.req,
         core: !!w.core,
@@ -85,6 +89,7 @@ Page({
       this.setData({ state: 'ready', unitName: unit.name, all })
       this.applyFilter()
     } catch (err) {
+      if (seq !== loadSeq) return
       this.setData({ state: 'error', error: (err as Error).message })
     }
   },
@@ -117,8 +122,8 @@ Page({
   toggleBookmark(e: WechatMiniprogram.TouchEvent) {
     const id = e.currentTarget.dataset.id as string
     if (!id) return
-    const { bookmarks } = toggleSavedWord(id)
-    this.syncSaved(bookmarks)
+    const res = toggleSavedWord(id)
+    if (res.ok) this.syncSaved(res.bookmarks)
   },
 
   playAudio(e: WechatMiniprogram.TouchEvent) {

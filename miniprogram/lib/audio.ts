@@ -6,6 +6,7 @@
 
 export interface AudioCallbacks {
   onState?: (playingSrc: string) => void
+  onStarted?: (playingSrc: string) => void
   onError?: (src: string, err?: unknown) => void
   timeoutMs?: number
 }
@@ -87,6 +88,7 @@ export class AudioPlayer {
       if (myToken !== this.token) return
       this.clearTimer()
       this.activeSrc = clean
+      callbacks.onStarted?.(clean)
       callbacks.onState?.(clean)
     })
     ctx.onEnded?.(() => {

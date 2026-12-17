@@ -195,7 +195,7 @@ def test_distributable_and_local_preview_are_physically_isolated_and_upload_guar
     # Also plant a rogue wr-local-*.mp3 inside atlas_media to prove distributable mode ignores it
     (amedia / "audio/uk" / f"{LOCAL_AUDIO_PREFIX}rogue.mp3").write_bytes(_DECODABLE_MP3)
 
-    # 1) Default distributable publish
+    # 1) Default distributable publish (synthetic mini fixture injects controlled_plan={})
     dist_manifest = publish.main(
         ["jh-pep-7a", "sh-wy-b1"],
         build_dir=bdir,
@@ -204,6 +204,7 @@ def test_distributable_and_local_preview_are_physically_isolated_and_upload_guar
         forge_media=tmp_path / "no-forge",
         local_preview=False,
         local_audio=laudio,
+        controlled_plan={},
     )
     assert not (dist_dir / pronunciation.LOCAL_PREVIEW_MARKER).exists()
     assert not any(is_local_only_audio(k) for k in dist_manifest)
@@ -235,6 +236,7 @@ def test_distributable_and_local_preview_are_physically_isolated_and_upload_guar
         forge_media=tmp_path / "no-forge",
         local_preview=True,
         local_audio=laudio,
+        controlled_plan={},
     )
     assert (prev_dir / pronunciation.LOCAL_PREVIEW_MARKER).is_file()
     assert any(is_local_only_audio(k) for k in prev_manifest)
@@ -265,6 +267,7 @@ def test_distributable_and_local_preview_are_physically_isolated_and_upload_guar
         forge_media=tmp_path / "no-forge",
         local_preview=False,
         local_audio=laudio,
+        controlled_plan={},
     )
     assert dist_manifest_2 == dist_manifest
 
@@ -353,6 +356,7 @@ def test_mixed_full_default_publish_strips_global_dict_local_refs_and_upload_rej
         atlas_media=amedia,
         forge_media=tmp_path / "no-forge",
         local_preview=False,
+        controlled_plan={},
     )
 
     # 书词典与全局分块均不得残留任何 wr-local-* aid（包括 m=0）
@@ -414,7 +418,7 @@ def test_subset_republish_from_legacy_release_applies_heteronym_exclusions_to_pr
             (amedia / folder / f"{aid}.mp3").write_bytes(_DECODABLE_MP3)
 
     # 先发全量，再模拟旧版发布产物（excuse / graduate / million 仍带旧的 m=14 与对应 uk/us mp3）
-    publish.main(build_dir=bdir, publish_dir=pub_dir, atlas_media=amedia, forge_media=tmp_path / "no-forge")
+    publish.main(build_dir=bdir, publish_dir=pub_dir, atlas_media=amedia, forge_media=tmp_path / "no-forge", controlled_plan={})
     orig_jh_book = (pub_dir / "data/books/jh-pep-7a.json").read_text(encoding="utf-8")
     orig_sh_book = (pub_dir / "data/books/sh-wy-b1.json").read_text(encoding="utf-8")
 
@@ -435,6 +439,7 @@ def test_subset_republish_from_legacy_release_applies_heteronym_exclusions_to_pr
         publish_dir=pub_dir,
         atlas_media=amedia,
         forge_media=tmp_path / "no-forge",
+        controlled_plan={},
     )
 
     # 保留册正文、ID、插图完全不变；错词性/复数错音 word bits (2|4) 已清除，仅保留合法例句音 (m=8)
@@ -581,7 +586,7 @@ def test_preview_subset_republish_preserves_corrected_recordings_even_without_ex
     full_manifest = publish.main(
         ["ps-pep-3a", "jh-pep-7a", "sh-wy-b1"],
         build_dir=bdir, publish_dir=prev_dir, atlas_media=amedia, forge_media=tmp_path / "no-forge",
-        local_preview=True, local_audio=laudio,
+        local_preview=True, local_audio=laudio, controlled_plan={},
     )
     orig_jh_book = (prev_dir / "data/books/jh-pep-7a.json").read_text(encoding="utf-8")
     orig_sh_book = (prev_dir / "data/books/sh-wy-b1.json").read_text(encoding="utf-8")
@@ -590,7 +595,7 @@ def test_preview_subset_republish_preserves_corrected_recordings_even_without_ex
     sub1 = publish.main(
         ["ps-pep-3a"],
         build_dir=bdir, publish_dir=prev_dir, atlas_media=amedia, forge_media=tmp_path / "no-forge",
-        local_preview=True, local_audio=laudio,
+        local_preview=True, local_audio=laudio, controlled_plan={},
     )
     assert sub1 == full_manifest
     jh_d = json.loads((prev_dir / "data/books/jh-pep-7a.dict.json").read_text(encoding="utf-8"))
@@ -610,7 +615,7 @@ def test_preview_subset_republish_preserves_corrected_recordings_even_without_ex
         sub_next = publish.main(
             subset,
             build_dir=bdir, publish_dir=prev_dir, atlas_media=amedia, forge_media=tmp_path / "no-forge",
-            local_preview=True, local_audio=empty_local,
+            local_preview=True, local_audio=empty_local, controlled_plan={},
         )
         jh_d2 = json.loads((prev_dir / "data/books/jh-pep-7a.dict.json").read_text(encoding="utf-8"))
         sh_d2 = json.loads((prev_dir / "data/books/sh-wy-b1.dict.json").read_text(encoding="utf-8"))
@@ -622,7 +627,7 @@ def test_preview_subset_republish_preserves_corrected_recordings_even_without_ex
     publish.main(
         ["ps-pep-3a"],
         build_dir=bdir, publish_dir=prev_dir, atlas_media=amedia, forge_media=tmp_path / "no-forge",
-        local_preview=False, local_audio=laudio,
+        local_preview=False, local_audio=laudio, controlled_plan={},
     )
     assert pronunciation.validate_distributable_dir(prev_dir) == []
 
@@ -653,7 +658,7 @@ def test_old_preview_subset_migrates_eight_reviewed_items_and_safe_fallback_with
     publish.main(
         ["ps-pep-3a", "jh-pep-7a", "sh-wy-b1"],
         build_dir=bdir, publish_dir=clean_prev, atlas_media=amedia, forge_media=tmp_path / "no-forge",
-        local_preview=True, local_audio=laudio,
+        local_preview=True, local_audio=laudio, controlled_plan={},
     )
 
     # 构造 6f30f15 形态旧预览目录：7 词用旧提示词 aid，million 用旧 Atlas aid=million m=14
@@ -699,7 +704,7 @@ def test_old_preview_subset_migrates_eight_reviewed_items_and_safe_fallback_with
     publish.main(
         ["ps-pep-3a"],
         build_dir=bdir, publish_dir=old_prev, atlas_media=amedia, forge_media=tmp_path / "no-forge",
-        local_preview=True, local_audio=laudio,
+        local_preview=True, local_audio=laudio, controlled_plan={},
     )
     for bid, wids in (
         ("jh-pep-7a", ("excuse", "nba", "mrs", "gina", "mom")),
@@ -715,7 +720,7 @@ def test_old_preview_subset_migrates_eight_reviewed_items_and_safe_fallback_with
     publish.main(
         ["ps-pep-3a"],
         build_dir=bdir, publish_dir=old_prev_nocache, atlas_media=amedia, forge_media=tmp_path / "no-forge",
-        local_preview=True, local_audio=tmp_path / "missing-cache",
+        local_preview=True, local_audio=tmp_path / "missing-cache", controlled_plan={},
     )
     jh_nc = json.loads((old_prev_nocache / "data/books/jh-pep-7a.dict.json").read_text(encoding="utf-8"))
     sh_nc = json.loads((old_prev_nocache / "data/books/sh-wy-b1.dict.json").read_text(encoding="utf-8"))
@@ -735,3 +740,422 @@ def test_sh_wy_b2_am_rule_never_falls_back_to_verb_am():
     entry = {"id": "am", "w": "am", "kind": "word", "senses": [{"pos": "", "zh": "午前，上午"}], "src": "ecdict"}
     assert pronunciation.resolve_local_prompts("sh-wy-b2", "am", entry, ["am"]) is None
     assert pronunciation.resolve_local_prompts("jh-pep-7a", "am", entry, ["am"]) == ("am", "am")
+
+
+def test_ear_audited_abbreviations_and_unit_heteronyms():
+    """实听纠音回归：缩写尾点保留（U.S.A./C.B.A.）、MR/FIFA/mm/read/close/use 及同册跨单元异读（record/survey/increase）。"""
+    assert pronunciation.auto_say_prompts("USA") == ("U.S.A.", "U.S.A.")
+    assert pronunciation.auto_say_prompts("CBA") == ("C.B.A.", "C.B.A.")
+    assert pronunciation.auto_say_prompts("FIFA") == ("feefa", "feefa")
+    assert pronunciation.auto_say_prompts("MR") == ("M R", "M R")
+    assert pronunciation.auto_say_prompts("Mr.") == ("Mister", "Mister")
+
+    rules = pronunciation.load_rules()
+    # 默认 Word Atlas read 为 /red/：现在式 read 排除词光并用 reed，过去式 ps-pep-6b 直用词光 /red/
+    r_read_pres = pronunciation.rule_for_entry("ps-pep-5a", "read", ["read"], rules)
+    assert r_read_pres is not None and r_read_pres.action == "exclude_atlas_word"
+    assert (r_read_pres.local_uk_prompt, r_read_pres.local_us_prompt) == ("reed", "reed")
+    assert pronunciation.rule_for_entry("ps-pep-6b", "read", ["read"], rules) is None
+
+    # 同册跨单元异读（book#Unit Name）
+    assert pronunciation.rule_for_unit_word("jh-yl-9a", "Unit 4", "record", "record", rules) is None
+    r_rec_v = pronunciation.rule_for_unit_word("jh-yl-9a", "Unit 6", "record", "record", rules)
+    assert r_rec_v is not None and (r_rec_v.local_uk_prompt, r_rec_v.local_us_prompt) == ("record", "record")
+
+    assert pronunciation.rule_for_unit_word("jh-hj-9a", "Unit 5", "survey", "survey", rules) is None
+    r_srv_v = pronunciation.rule_for_unit_word("jh-hj-9a", "Unit 7", "survey", "survey", rules)
+    assert r_srv_v is not None and (r_srv_v.local_uk_prompt, r_srv_v.local_us_prompt) == ("sur-vay", "sur-vay")
+
+    assert pronunciation.rule_for_unit_word("jh-yl-9b", "Unit 4", "increase", "increase", rules) is None
+    r_inc_v = pronunciation.rule_for_unit_word("jh-yl-9b", "Unit 2", "increase", "increase", rules)
+    assert r_inc_v is not None and (r_inc_v.local_uk_prompt, r_inc_v.local_us_prompt) == ("increase", "increase")
+
+    # 第二组实听分义正反例：buffet/advocate/separate/suspect/export/extract/defect/abuse/refuse
+    assert pronunciation.rule_for_entry("sh-pep-x1", "buffet", ["buffet"], rules).local_uk_prompt == "buffit"
+    assert pronunciation.rule_for_entry("sh-yl-x1", "buffet", ["buffet"], rules) is None
+    assert pronunciation.rule_for_entry("sh-pep-x1", "advocate", ["advocate"], rules).local_uk_prompt == "advo-kate"
+    assert pronunciation.rule_for_entry("sh-bsd-b2", "advocate", ["advocate"], rules) is None
+    assert pronunciation.rule_for_entry("jh-pep-9", "separate", ["separate"], rules).local_uk_prompt == "separate"
+    assert pronunciation.rule_for_entry("jh-yl-8b", "separate", ["separate"], rules) is None
+    assert pronunciation.rule_for_entry("jh-yl-9a", "suspect", ["suspect"], rules) is None
+    assert pronunciation.rule_for_entry("sh-pep-x2", "suspect", ["suspect"], rules).local_uk_prompt == "suspect"
+    assert pronunciation.rule_for_entry("sh-hj-b3", "export", ["export"], rules).local_uk_prompt == "ex-port"
+    assert pronunciation.rule_for_entry("sh-pep-x1", "extract", ["extract"], rules).local_uk_prompt == "ex-tract"
+    r_def = pronunciation.rule_for_entry("sh-wy-x3", "defect", ["defect"], rules)
+    assert r_def is not None and r_def.action == "exclude_atlas_word"
+    assert (r_def.local_uk_prompt, r_def.local_us_prompt) == ("dih-fect", "dih-fect")
+    assert pronunciation.rule_for_entry("sh-pep-x3", "abuse", ["abuse"], rules).local_uk_prompt == "abyooss"
+    assert pronunciation.rule_for_entry("sh-yl-x2", "abuse", ["abuse"], rules) is None
+    assert pronunciation.rule_for_entry("jh-pep-8a", "refuse", ["refuse"], rules) is None
+
+    # 第三组实听纠音：月份缩写、单位缩写与 jh-bsd-7b graduate 名词优先
+    assert pronunciation.auto_say_prompts("Jun.") == ("June", "June")
+    assert pronunciation.auto_say_prompts("Jul.") == ("July", "July")
+    assert pronunciation.rule_for_entry("ps-jj-4b", "jun", ["Jun."], rules).atlas_aid == "june"
+    assert pronunciation.rule_for_entry("ps-jj-4b", "jul", ["Jul."], rules).atlas_aid == "july"
+    r_sec = pronunciation.rule_for_entry("jh-yl-8a", "sec", ["sec"], rules)
+    assert r_sec is not None and r_sec.action == "exclude_atlas_word"
+    assert (r_sec.local_uk_prompt, r_sec.local_us_prompt) == ("sec", "sec")
+    assert pronunciation.rule_for_entry("jh-bsd-9", "cm", ["cm"], rules).atlas_aid == "centimetre"
+    r_grad_n = pronunciation.rule_for_entry("jh-bsd-7b", "graduate", ["graduate"], rules)
+    assert r_grad_n is not None and r_grad_n.action == "exclude_atlas_word"
+    assert (r_grad_n.local_uk_prompt, r_grad_n.local_us_prompt) == ("gradjewit", "gradjuut")
+    assert pronunciation.rule_for_entry("sh-wy-b1", "graduate", ["graduate"], rules).local_uk_prompt == "gradjooate"
+
+    # 第四组实听短语纠音（仅本地补读，不动常规包与原三册）：lead/row/tear/close/desert/content/snowman
+    phrase_checks = [
+        ("jh-bsd-8b", "lead_to", "lead to", "leed to"),
+        ("jh-hj-7b", "lead_(sb.)_to", "lead (sb.) to", "leed somebody to"),
+        ("jh-yl-9a", "take_the_lead", "take the lead", "take the leed"),
+        ("sh-hj-x2", "have_a_row_with", "have a row with", "have a rauw with"),
+        ("sh-bsd-x4", "tear-stained", "tear-stained", "tier stained"),
+        ("sh-pep-x1", "wear_and_tear", "wear and tear", "wear and tare"),
+        ("sh-yl-x1", "tear_apart", "tear apart", "tare apart"),
+        ("sh-yl-x4", "tear_down", "tear down", "tare down"),
+        ("jh-wy-8a", "close_down", "close down", "cloze down"),
+        ("jh-bsd-9", "the_gobi_desert", "the Gobi Desert", "the Gobi dezzert"),
+        ("sh-wy-b2", "to_one's_heart's_content", "to one's heart's content", "to one's heart's cun-tent"),
+        ("ps-pep-5b", "snowman", "snowman", "snow man"),
+        ("ps-pep-5b", "make_a_snowman", "make a snowman", "make a snow man"),
+        ("jh-hj-7a", "make_snowmen", "make snowmen", "make snow men"),
+        ("ps-wy1-1b", "miaow", "miaow", "meow"),
+        ("jh-yl-7b", "miaow", "miaow", "meow"),
+        ("sh-hj-b3", "chang'e-4", "Chang'e-4", "Chang uh Four"),
+        ("jh-wy-7a", "ac_milan", "AC Milan", "A C Milan"),
+        ("sh-pep-b3", "the_ob-gyn_department", "the OB-GYN department", "the O B G Y N department"),
+        ("sh-bsd-b1", "graduate_from", "graduate from", "gradjooate from"),
+        ("jh-pep-9", "separate_from", "separate from", "sepuh-rate from"),
+    ]
+    for bid, wid, hw, prompt in phrase_checks:
+        r = pronunciation.rule_for_entry(bid, wid, [hw], rules)
+        assert r is not None and r.action == "local_prompt"
+        assert (r.local_uk_prompt, r.local_us_prompt) == (prompt, prompt)
+    # 独立英美提示项：record player 与动词首义 contrast
+    r_rp = pronunciation.rule_for_entry("jh-bsd-8b", "record_player", ["record player"], rules)
+    assert r_rp is not None and r_rp.action == "local_prompt"
+    assert (r_rp.local_uk_prompt, r_rp.local_us_prompt) == ("record player", "reckord player")
+    for bid in ("sh-hj-b2", "sh-yl-x3"):
+        r_con = pronunciation.rule_for_entry(bid, "contrast", ["contrast"], rules)
+        assert r_con is not None and r_con.action == "local_prompt"
+        assert (r_con.local_uk_prompt, r_con.local_us_prompt) == ("cun-trahst", "cun-trast")
+    # used / used to / be used to / get used to / be/get used to 全部 12 处均读 /juːst/（仅个人本机补读）
+    used_checks = [
+        ("jh-bsd-9", "used", "used", "yoost"),
+        ("jh-bsd-8b", "used_to", "used to", "yoost to"),
+        ("jh-hj-7b", "used_to", "used to", "yoost to"),
+        ("jh-pep-8b", "used_to", "used to", "yoost to"),
+        ("jh-wy-9b", "used_to", "used to", "yoost to"),
+        ("jh-yl-8b", "used_to", "used to", "yoost to"),
+        ("sh-bsd-x1", "used_to", "used to", "yoost to"),
+        ("jh-pep-8b", "be_used_to", "be used to", "be yoost to"),
+        ("jh-bsd-9", "get_used_to", "get used to", "get yoost to"),
+        ("jh-hj-9b", "get_used_to", "get used to", "get yoost to"),
+        ("jh-pep-9", "get_used_to", "get used to", "get yoost to"),
+        ("jh-yl-8b", "be/get_used_to", "be/get used to", "be yoost to || get yoost to"),
+    ]
+    for bid, wid, hw, prompt in used_checks:
+        r_u = pronunciation.rule_for_entry(bid, wid, [hw], rules)
+        assert r_u is not None and r_u.action == "local_prompt"
+        assert (r_u.local_uk_prompt, r_u.local_us_prompt) == (prompt, prompt)
+    # 实听动名词对照：sh-yl-b3 protest（动词）、sh-hj-b3 import（ihm-port）、四册动词 decrease（decrease/dih-crease）、三处“嘘”（shhh）
+    r_protest = pronunciation.rule_for_entry("sh-yl-b3", "protest", ["protest"], rules)
+    assert r_protest is not None and r_protest.action == "exclude_atlas_word"
+    assert (r_protest.local_uk_prompt, r_protest.local_us_prompt) == ("protest", "protest")
+    assert pronunciation.rule_for_entry("sh-bsd-b2", "protest", ["protest"], rules) is None
+    assert pronunciation.rule_for_entry("sh-pep-b2", "protest", ["protest"], rules) is None
+
+    r_import = pronunciation.rule_for_entry("sh-hj-b3", "import", ["import"], rules)
+    assert r_import is not None and r_import.action == "local_prompt"
+    assert (r_import.local_uk_prompt, r_import.local_us_prompt) == ("ihm-port", "ihm-port")
+    assert pronunciation.rule_for_entry("sh-yl-b3", "import", ["import"], rules) is None
+    assert pronunciation.rule_for_entry("sh-pep-b3", "import", ["import"], rules) is None
+
+    for bid in ("sh-yl-x2", "sh-wy-x2", "sh-hj-b1", "sh-hj-x3"):
+        r_dec = pronunciation.rule_for_entry(bid, "decrease", ["decrease"], rules)
+        assert r_dec is not None and r_dec.action == "exclude_atlas_word"
+        assert (r_dec.local_uk_prompt, r_dec.local_us_prompt) == ("decrease", "dih-crease")
+    assert pronunciation.rule_for_entry("sh-bsd-x1", "decrease", ["decrease"], rules) is None
+    assert pronunciation.rule_for_entry("sh-pep-x2", "decrease", ["decrease"], rules) is None
+
+    for bid, wid in (("ps-yl-3b", "shh"), ("ps-wy1-6a", "sh"), ("jh-wy-8a", "ssh")):
+        r_sh = pronunciation.rule_for_entry(bid, wid, [wid], rules)
+        assert r_sh is not None and r_sh.action == "local_prompt"
+        assert (r_sh.local_uk_prompt, r_sh.local_us_prompt) == ("shhh", "shhh")
+
+    for bid, wid, hw, uk_p, us_p in (
+        ("ps-pep-5b", "reading_a_book", "reading a book", "reeding a book", "reading a book"),
+        ("jh-pep-7b", "enjoy_reading", "enjoy reading", "enjoy reeding", "enjoy reading"),
+        ("jh-yl-7a", "reading_room", "reading room", "reeding room", "reading room"),
+    ):
+        r_rd = pronunciation.rule_for_entry(bid, wid, [hw], rules)
+        assert r_rd is not None and r_rd.action == "local_prompt"
+        assert (r_rd.local_uk_prompt, r_rd.local_us_prompt) == (uk_p, us_p)
+    assert pronunciation.rule_for_entry("jh-yl-7a", "reading", ["reading"], rules) is None
+    r_dna = pronunciation.rule_for_entry("jh-bsd-9", "dna", ["DNA"], rules)
+    assert r_dna is not None and r_dna.action == "local_prompt"
+    assert (r_dna.local_uk_prompt, r_dna.local_us_prompt) == ("D.N.A.", "D.N.A.")
+    for bid, wid, uk_p, us_p in (
+        ("jh-pep-9", "clerk", "clerk", "clerk"),
+        ("jh-pep-7a", "tomato", "tomato", "tomato"),
+        ("sh-pep-x3", "vase", "varz", "vase"),
+        ("sh-wy-b1", "schedule", "schedule", "schedule"),
+    ):
+        r_acc = pronunciation.rule_for_entry(bid, wid, [wid], rules)
+        assert r_acc is not None and r_acc.action == "local_prompt"
+        assert (r_acc.local_uk_prompt, r_acc.local_us_prompt) == (uk_p, us_p)
+    for bid, wid, hw, prompt in (
+        ("ps-wy-6b", "taikonaut", "taikonaut", "tie konaut"),
+        ("ps-wy1-6b", "taikonaut", "taikonaut", "tie konaut"),
+        ("jh-pep-8b", "the_yangtze_river", "the Yangtze River", "the Yang tsee River"),
+        ("ps-pep1-6a", "the_yangtze_river", "the Yangtze River", "the Yang tsee River"),
+        ("sh-pep-b2", "yangtze_river_dolphin", "Yangtze River Dolphin", "Yang tsee River Dolphin"),
+        ("jh-bsd-9", "reuse", "reuse", "ree-yooz"),
+        ("ps-yl-6a", "tangyuan", "tangyuan", "tang yuan"),
+        ("ps-yl-5b", "jiaozi", "jiaozi", "jow dzuh"),
+        ("jh-hj-7a", "'d_like_to", "'d like to", "would like to"),
+        ("jh-wy-7b", "queen_elizabeth_i", "Queen Elizabeth I", "Queen Elizabeth the First"),
+        ("jh-wy-9a", "vostok_i", "Vostok I", "Vostok One"),
+        ("jh-wy-8b", "hergé", "Hergé", "air j'ai"),
+        ("jh-wy-9a", "niépce", "Niépce", "nee eps"),
+        ("sh-pep-b3", "buñol", "Buñol", "boo noll"),
+        ("sh-wy-x4", "i_ching", "I Ching", "Ee Ching"),
+        ("sh-bsd-x1", "associate_with", "associate with", "associ-ate with"),
+    ):
+        r_fin = pronunciation.rule_for_entry(bid, wid, [hw], rules)
+        assert r_fin is not None and r_fin.action == "local_prompt"
+        assert (r_fin.local_uk_prompt, r_fin.local_us_prompt) == (prompt, prompt)
+
+    # 40 处专名/地名/机构实听本机提示（含大小写敏感如 Three gorges Dam、Ee lon Musk 与英美分轨）
+    for bid, wid, hw, uk_p, us_p in (
+        ("jh-pep-8a", "weld_quay", "Weld Quay", "Weld Quay", "Weld Key"),
+        ("jh-pep-8a", "huangguoshu_waterfall", "Huangguoshu Waterfall", "Hwang gwo shoo Waterfall", "Hwang gwo shoo Waterfall"),
+        ("sh-pep-b3", "huangguoshu_waterfall", "Huangguoshu Waterfall", "Hwang gwo shoo Waterfall", "Hwang gwo shoo Waterfall"),
+        ("jh-pep-8a", "tara", "Tara", "Tar uh", "Tara"),
+        ("jh-pep-9", "cali", "Cali", "Karly", "Kah lee"),
+        ("jh-wy-8a", "mina", "Mina", "Meena", "Mina"),
+        ("jh-wy-8a", "dinah", "Dinah", "Dinah", "Dye na"),
+        ("jh-wy-8a", "mumbai", "Mumbai", "Mumbai", "Mum bye"),
+        ("sh-hj-b3", "mumbai", "Mumbai", "Mumbai", "Mum bye"),
+        ("jh-wy-9a", "three_gorges_dam", "Three Gorges Dam", "Three Gorges Dam", "Three gorges Dam"),
+        ("jh-wy-9a", "ludwig_guttmann", "Ludwig Guttmann", "Loodvig Gutman", "Ludvig Gutman"),
+        ("sh-pep-b1", "neuschwanstein_castle", "Neuschwanstein Castle", "Noy shvahn shtine Castle", "Neuschwanstein Castle"),
+        ("sh-pep-b2", "saint_basil's_cathedral", "Saint Basil's Cathedral", "Saint Basil's Cathedral", "Saint Bazzles Cathedral"),
+        ("sh-pep-b2", "lux_aurumque", "Lux Aurumque", "Lux Aurumque", "Lucks awe rumk"),
+        ("sh-hj-b1", "the_renaissance", "the Renaissance", "the ruh nay suns", "the Renaissance"),
+        ("sh-pep-x3", "the_renaissance", "the Renaissance", "the ruh nay suns", "the Renaissance"),
+        ("sh-pep-x1", "elon_musk", "Elon Musk", "Elon Musk", "Ee lon Musk"),
+        ("sh-pep-x2", "the_jet_propulsion_laboratory", "the Jet Propulsion Laboratory", "the Jet Propulsion Laboratry", "the Jet Propulsion Laboratory"),
+        ("sh-yl-x2", "william_bernbach", "William Bernbach", "William Burn bark", "William Burn baak"),
+        ("jh-pep-8b", "qomolangma", "Qomolangma", "Cho muh loong muh", "Cho muh loong muh"),
+        ("sh-hj-b2", "qomolangma", "Qomolangma", "Cho muh loong muh", "Cho muh loong muh"),
+        # 无印刷音标专名补听 20 处代表项（Donald Duck / Kesz Valdez / 渤海 / 杭州 / 冼星海 / 邹韬奋等）
+        ("jh-pep-8b", "donald_duck", "Donald Duck", "Donald Duck", "Donuld Duck"),
+        ("jh-pep-8b", "hangzhou_national_tea_museum", "Hangzhou National Tea Museum", "Hong Joe National Tea Museum", "Hangzhou National Tea Museum"),
+        ("jh-wy-8a", "bohai_sea", "Bohai Sea", "Bo high Sea", "Bo high Sea"),
+        ("sh-hj-x2", "kesz_valdez", "Kesz Valdez", "Kess Val dess", "Kess Val dess"),
+        ("sh-pep-b3", "the_wenhai_scholarship", "the Wenhai Scholarship", "the Wen high Scholarship", "the Wen high Scholarship"),
+        ("sh-yl-x1", "xian_xinghai", "Xian Xinghai", "She en shinghigh", "She en shinghigh"),
+        ("sh-pep-b3", "soyuz", "Soyuz 11", "Saw yooz eleven", "Saw yooz eleven"),
+        ("jh-hj-8a", "t'ai_chi", "t'ai chi", "tai chi", "tai chi"),
+        ("jh-bsd-9", "macau", "Macau", "Macao", "Macao"),
+        ("sh-pep-x2", "heimlich_manoeuvre", "Heimlich manoeuvre", "Hyme lick manoeuvre", "Hyme lick manoeuvre"),
+        ("sh-pep-x3", "giotto_di_bondone", "Giotto di Bondone", "Jotto di bon don eh", "Jotto di bon don eh"),
+        ("sh-wy-x4", "sinologist", "Sinologist", "Sigh nologist", "Sigh nologist"),
+        ("sh-pep-x2", "kazak", "Kazak", "Kuh Zack", "Kuh Zack"),
+        ("sh-hj-b2", "pili_village", "Pili village", "Pee lee village", "Pee lee village"),
+        ("sh-hj-b3", "zhongshan_suit", "Zhongshan suit", "Jong shahn suit", "Zhongshan suit"),
+        ("jh-wy-9a", "sports_school_of_putuo_district_of_shanghai", "Sports School of Putuo District of Shanghai", "Sports School of Poo twah District of Shanghai", "Sports School of Poo twah District of Shanghai"),
+        ("sh-hj-x2", "les_demoiselles_d'avignon", "Les Demoiselles d'Avignon", "Lay dem wah zell davin yon", "Les Demoiselles d'Avignon"),
+        ("sh-hj-x2", "favoured", "favoured", "favored", "favored"),
+        ("sh-bsd-b3", "contented", "contented", "cun-tented", "cun-tented"),
+        ("jh-bsd-8b", "parlour", "parlour", "parlor", "parlour"),
+        ("sh-wy-x1", "in_favour_of", "in favour of", "in favor of", "in favor of"),
+        ("jh-yl-9a", "local_colour", "local colour", "local colour", "local color"),
+        ("ps-yl-3a", "what_colour", "What colour ...?", "What colour?", "What color?"),
+        ("sh-yl-x2", "zou_taofen", "Zou Taofen", "Dzoe Tao fun", "Dzoe Tao fun"),
+    ):
+        r_voice = pronunciation.rule_for_entry(bid, wid, [hw], rules)
+        assert r_voice is not None and r_voice.action == "local_prompt"
+        assert (r_voice.local_uk_prompt, r_voice.local_us_prompt) == (uk_p, us_p)
+
+    # 负例：in the lead / close to / 名词册 contrast / 正常罗马数字专名保持不受影响
+    assert pronunciation.rule_for_entry("sh-wy-b1", "in_the_lead", ["in the lead"], rules) is None
+    assert pronunciation.rule_for_entry("jh-pep-8a", "close_to", ["close to"], rules) is None
+    assert pronunciation.rule_for_entry("sh-pep-b2", "contrast", ["contrast"], rules) is None
+    assert pronunciation.rule_for_entry("sh-wy-x1", "contrast", ["contrast"], rules) is None
+    assert pronunciation.rule_for_entry("sh-bsd-x3", "iv_needle", ["IV needle"], rules) is None
+    assert pronunciation.rule_for_entry("sh-hj-b2", "world_war_ii", ["World War II"], rules) is None
+    assert pronunciation.rule_for_entry("sh-hj-x1", "richard_iii", ["Richard III"], rules) is None
+
+
+def test_auto_say_prompts_sb_sth_and_multi_slash_phrases():
+    """回归：sb.'s / sb./sth. / sb/sth 绝不残留字母 sb/sth，N 路斜线短语全部扩为完整短语。"""
+    cases = {
+        "take sb.'s place": "take somebody's place",
+        "take sb.'s temperature": "take somebody's temperature",
+        "keep sb./sth. away": "keep somebody away||keep something away",
+        "remind sb of sb/sth": "remind somebody of somebody||remind somebody of something",
+        "absorbed in sth/sb": "absorbed in something||absorbed in somebody",
+        "at the mercy of sb/sth": "at the mercy of somebody||at the mercy of something",
+        "weigh on sb/sth": "weigh on somebody||weigh on something",
+        "keep pace with sb/sth": "keep pace with somebody||keep pace with something",
+        "in good / bad shape": "in good shape||in bad shape",
+        "scare sb / sth away": "scare somebody away||scare something away",
+        "set sb / sth apart": "set somebody apart||set something apart",
+        "good/bad-tempered": "good-tempered||bad-tempered",
+        "here is/are ...": "here is||here are",
+        "have breakfast/lunch/dinner": "have breakfast||have lunch||have dinner",
+        "in the morning/afternoon/evening": "in the morning||in the afternoon||in the evening",
+        "by train/bus/ship/bike": "by train||by bus||by ship||by bike",
+    }
+    for hw, expected in cases.items():
+        got = pronunciation.auto_say_prompts(hw)
+        assert got == (expected, expected), f"{hw!r} -> {got!r} != {expected!r}"
+
+
+def test_local_voice_variant26_rules_and_shared_aids():
+    """回归：39 个词头 / 50 处本机补音提示全部落库，且 memorise、dynasty 与既有 sh-wy-b1 共用相同 AID。"""
+    rules = pronunciation.load_rules()
+    expected = [
+        ("jh-bsd-8a", "pyjama", "pyjama", "pajama", "pajama"),
+        ("jh-bsd-8b", "landmine", "landmine", "land mine", "land mine"),
+        ("jh-bsd-8b", "teenage", "teenage", "teen age", "teen age"),
+        ("jh-pep-8b", "the_ming_dynasty", "the Ming Dynasty", "the Ming dinnasty", "the Ming Dynasty"),
+        ("jh-pep-9", "saint", "saint", "saynt", "saint"),
+        ("jh-pep-9", "teenage", "teenage", "teen age", "teen age"),
+        ("jh-wy-9a", "sui_and_tang_dynasties", "Sui and Tang Dynasties", "Sui and Tang dinnasties", "Sui and Tang Dynasties"),
+        ("jh-yl-7b", "dynasty", "dynasty", "dinnasty", "dynasty"),
+        ("jh-yl-9a", "teenage", "teenage", "teen age", "teen age"),
+        ("sh-bsd-b1", "hotpot", "hotpot", "hot pot", "hot pot"),
+        ("sh-bsd-b2", "digitise", "digitise", "digitise", "digitize"),
+        ("sh-bsd-b2", "overuse", "overuse", "over-yooz", "over-yooz"),
+        ("sh-bsd-b3", "sculptor", "sculptor", "sculptor", "skulpt er"),
+        ("sh-bsd-b3", "yoghurt", "yoghurt", "yogurt", "yogurt"),
+        ("sh-bsd-b3", "memorise", "memorise", "memorise", "memorize"),
+        ("sh-bsd-x1", "unrecyclable", "unrecyclable", "un-recyclable", "unrecyclable"),
+        ("sh-bsd-x1", "scenic", "scenic", "scenic", "see nick"),
+        ("sh-bsd-x2", "energise", "energise", "energise", "energize"),
+        ("sh-bsd-x2", "incorporate", "incorporate", "incorporate", "incorpor-ate"),
+        ("sh-hj-b1", "the_tang_dynasty", "the Tang Dynasty", "the Tang dinnasty", "the Tang Dynasty"),
+        ("sh-hj-b1", "yoghurt", "yoghurt", "yogurt", "yogurt"),
+        ("sh-hj-x1", "ringtone", "ringtone", "ringtone", "ring tone"),
+        ("sh-hj-x2", "sculptor", "sculptor", "sculptor", "skulpt er"),
+        ("sh-hj-x3", "cybercrime", "cybercrime", "sighber crime", "sighber crime"),
+        ("sh-pep-b1", "teenage", "teenage", "teen age", "teen age"),
+        ("sh-pep-b1", "dynasty", "dynasty", "dinnasty", "dynasty"),
+        ("sh-pep-b2", "troll", "troll", "trol", "troll"),
+        ("sh-pep-b2", "cyberbully", "cyberbully", "sighber bully", "cyberbully"),
+        ("sh-pep-b3", "commercialise", "commercialise", "commercialise", "commercialize"),
+        ("sh-pep-b3", "nachos", "nachos", "natch owes", "natch owes"),
+        ("sh-pep-b3", "spacewalk", "spacewalk", "space walk", "space walk"),
+        ("sh-pep-x1", "nanobot", "nanobot", "nano bot", "nano bot"),
+        ("sh-pep-x3", "sculptor", "sculptor", "sculptor", "skulpt er"),
+        ("sh-pep-x3", "methane", "methane", "mee thane", "methane"),
+        ("sh-pep-x3", "cinquain", "cinquain", "sing cane", "sing cane"),
+        ("sh-pep-x4", "categorise", "categorise", "categorise", "categorize"),
+        ("sh-wy-b2", "yoghurt", "yoghurt", "yogurt", "yogurt"),
+        ("sh-wy-b2", "poutine", "poutine", "poo tin", "poutine"),
+        ("sh-wy-b3", "sculptor", "sculptor", "sculptor", "skulpt er"),
+        ("sh-wy-x1", "cybercrime", "cybercrime", "sighber crime", "sighber crime"),
+        ("sh-wy-x2", "primeval", "primeval", "prime evil", "primeval"),
+        ("sh-wy-x2", "detox", "detox", "detox", "dee tox"),
+        ("sh-wy-x2", "emphasise", "emphasise", "emphasise", "emphasize"),
+        ("sh-wy-x2", "vertebrate", "vertebrate", "vertebrit", "vertebrate"),
+        ("sh-wy-x4", "megadrought", "megadrought", "mega drought", "mega drought"),
+        ("sh-wy-x4", "barreleye", "barreleye", "barrel eye", "barrel eye"),
+        ("sh-yl-b3", "webcam", "webcam", "web cam", "webcam"),
+        ("sh-yl-x1", "dynasty", "dynasty", "dinnasty", "dynasty"),
+        ("sh-yl-x1", "finale", "finale", "finale", "fih nah lee"),
+        ("sh-yl-x1", "unforgiving", "unforgiving", "un-forgiving", "un-forgiving"),
+    ]
+    assert len(expected) == 50
+    for bid, wid, hw, uk_p, us_p in expected:
+        r = pronunciation.rule_for_entry(bid, wid, [hw], rules)
+        assert r is not None and r.action == "local_prompt", f"missing rule: {bid}/{wid}"
+        assert (r.local_uk_prompt, r.local_us_prompt) == (uk_p, us_p)
+
+    # memorise 与 dynasty 与既有 sh-wy-b1 产生完全一致的共享 AID
+    r_mem_old = pronunciation.rule_for_entry("sh-wy-b1", "memorise", ["memorise"], rules)
+    r_mem_new = pronunciation.rule_for_entry("sh-bsd-b3", "memorise", ["memorise"], rules)
+    assert r_mem_old and r_mem_new
+    assert pronunciation.local_aid_for("memorise", r_mem_old.local_uk_prompt, r_mem_old.local_us_prompt) == (
+        pronunciation.local_aid_for("memorise", r_mem_new.local_uk_prompt, r_mem_new.local_us_prompt)
+    )
+    r_dyn_old = pronunciation.rule_for_entry("sh-wy-b1", "dynasty", ["dynasty"], rules)
+    assert r_dyn_old
+    base_dyn_aid = pronunciation.local_aid_for("dynasty", r_dyn_old.local_uk_prompt, r_dyn_old.local_us_prompt)
+    for bid in ("jh-yl-7b", "sh-pep-b1", "sh-yl-x1"):
+        r_dyn = pronunciation.rule_for_entry(bid, "dynasty", ["dynasty"], rules)
+        assert r_dyn
+        assert pronunciation.local_aid_for("dynasty", r_dyn.local_uk_prompt, r_dyn.local_us_prompt) == base_dyn_aid
+
+
+def test_local_voice_phrase26_and_paper_phrases26_audio_stability():
+    """回归：6 处短语本机提示全部落库，bring good luck to ... 去掉单点噪声，其余 9 处两改三点保持原 AID 不变。"""
+    rules = pronunciation.load_rules()
+    phrase_cases = [
+        ("jh-pep-8a", "have_to_do_with", "have to do with", "have to do with", "have too do with"),
+        ("sh-hj-b1", "peanut_butter", "peanut butter", "peanut butter", "peanut buhtter"),
+        ("sh-hj-b3", "neon_light", "neon light", "knee on light", "neon light"),
+        ("sh-pep-b3", "in_tears", "in tears", "in tiers", "in tiers"),
+        ("sh-pep-x4", "conflict_with", "conflict with", "cun-flict with", "cun-flict with"),
+        ("sh-pep-x4", "the_haka", "the haka", "the haaka", "the haka"),
+    ]
+    for bid, wid, hw, uk_p, us_p in phrase_cases:
+        r = pronunciation.rule_for_entry(bid, wid, [hw], rules)
+        assert r is not None and r.action == "local_prompt"
+        assert (r.local_uk_prompt, r.local_us_prompt) == (uk_p, us_p)
+
+    # bring good luck to ... 双轨均只读 bring good luck to（无末尾单点）
+    assert pronunciation.auto_say_prompts("bring good luck to ...") == ("bring good luck to", "bring good luck to")
+    assert pronunciation.auto_say_prompts("in one's opinion") == ("in one's opinion", "in one's opinion")
+
+    # 9 处扫描双点还原三点：自动朗读提示词完全一致，避免改变已正确短语音
+    for old_hw, new_hw in (
+        ("talk to..", "talk to ..."),
+        ("be good with..", "be good with ..."),
+        ("either ... or..", "either ... or ..."),
+        ("listen to..", "listen to ..."),
+        ("shout at..", "shout at ..."),
+        ("shout to..", "shout to ..."),
+        ("on the one hand ... on the other hand..", "on the one hand ... on the other hand ..."),
+        ("at the heart of..", "at the heart of ..."),
+        ("be based on..", "be based on ..."),
+    ):
+        assert pronunciation.auto_say_prompts(old_hw) == pronunciation.auto_say_prompts(new_hw)
+
+    # billion 9 处单数位置全部走 exclude_atlas_word（与 million 相同：常规包不播错音 billions，本机按单数 billion 合成）
+    for bid in ("jh-bsd-8b", "jh-wy-8a", "jh-yl-9b", "sh-bsd-x1", "sh-hj-b2", "sh-hj-x1", "sh-pep-b1", "sh-wy-b3", "sh-yl-b3"):
+        r_b = pronunciation.rule_for_entry(bid, "billion", ["billion"], rules)
+        assert r_b is not None and r_b.action == "exclude_atlas_word"
+        assert (r_b.local_uk_prompt, r_b.local_us_prompt) == ("billion", "billion")
+
+    # dove（sh-wy-x3 鸽子 /dʌv/）排除词光动词过去式 /dəʊv/，本机按 duv/duv 合成
+    r_dove = pronunciation.rule_for_entry("sh-wy-x3", "dove", ["dove"], rules)
+    assert r_dove is not None and r_dove.action == "exclude_atlas_word"
+    assert (r_dove.local_uk_prompt, r_dove.local_us_prompt) == ("duv", "duv")
+
+    # gramme（sh-pep-x4 英语克）别名映射至 Atlas gram（不复用 gram 例句音）
+    r_gramme = pronunciation.rule_for_entry("sh-pep-x4", "gramme", ["gramme"], rules)
+    assert r_gramme is not None and r_gramme.action == "atlas_alias" and r_gramme.atlas_aid == "gram"
+
+    # guarantee（5 册）词光英音误读 darrantee，常规排除错词音保留例句，本机双轨用 guarantee
+    for bid in ("sh-bsd-x3", "sh-hj-x1", "sh-pep-x3", "sh-wy-x1", "sh-yl-x1"):
+        r_g = pronunciation.rule_for_entry(bid, "guarantee", ["guarantee"], rules)
+        assert r_g is not None and r_g.action == "exclude_atlas_word"
+        assert (r_g.local_uk_prompt, r_g.local_us_prompt) == ("guarantee", "guarantee")
+
+    # premier（3 册）、pyramid（4 册）、zipper（1 册）常规排除词光错轨保留例句，本机双轨用原拼写
+    for bid, wid in (
+        ("sh-bsd-x4", "premier"),
+        ("sh-pep-x4", "premier"),
+        ("sh-yl-x4", "premier"),
+        ("jh-hj-8a", "pyramid"),
+        ("sh-pep-b2", "pyramid"),
+        ("sh-wy-x4", "pyramid"),
+        ("sh-yl-x3", "pyramid"),
+        ("jh-pep-9", "zipper"),
+    ):
+        r_x = pronunciation.rule_for_entry(bid, wid, [wid], rules)
+        assert r_x is not None and r_x.action == "exclude_atlas_word"
+        assert (r_x.local_uk_prompt, r_x.local_us_prompt) == (wid, wid)

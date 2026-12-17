@@ -3,7 +3,7 @@ import { createAudioPlayer } from '../../lib/audio'
 import { loadProgress } from '../../lib/progress-store'
 import { source } from '../../lib/source'
 import {
-  collocations, examplesFor, ImageSlot, isCurrentImageError, mediaUrl, phonetics, sensesText, tagNames, wordImageUrl,
+  displayHeadword, ImageSlot, isCurrentImageError, lexicalEntryFor, mediaUrl, phonetics, tagNames, textbookMeaning, wordDetailView, wordImageUrl,
 } from '../../lib/text'
 import { Example, Sense } from '../../lib/types'
 import { hasBookmark, STATUS_LABELS, wordStatus, WordStatus } from '../../lib/vocab'
@@ -38,13 +38,21 @@ Page({
     imageFailed: false,
     tags: [] as string[],
     textbook: '', // 课本释义
-    senses: [] as Sense[], // 词典义项
+    senses: [] as Sense[], // 本词词典义项
+    sensesLabel: '词典释义',
+    relatedWord: '', // 关联词形（仅当 lemma 与词头不同且非假关联时非空）
+    relatedSenses: [] as Sense[], // 关联词（原形）词典义项
     examples: [] as Example[],
+    otherExamples: [] as Example[], // 词典其他词义例句（与本单元词性/重音不同，清晰区分且不播原例句音）
+    otherExamplesLabel: '词典其他词义例句（非本单元词义）',
     cols: [] as { en: string; zh: string }[],
+    colsLabel: '常用搭配',
     fam: '', // 词族、近义、反义：一行文字
     syn: '',
     ant: '',
+    relLabel: '',
     tip: '',
+    tipLabel: '',
     lemma: '',
   },
 
@@ -91,36 +99,47 @@ Page({
       const unit = book.units[this.data.unitIndex]
       const word = unit.words[this.data.index]
       const entry = dict[word.id]
+      const lex = lexicalEntryFor(word, entry)
       const { uk, us } = phonetics(word, entry)
       const image = wordImageUrl(MEDIA_BASE, word)
       const imageToken = this.data.imageToken + 1
-      wx.setNavigationBarTitle({ title: word.hw })
+      const hw = displayHeadword(word.hw)
+      const detail = wordDetailView(word, entry, book.stage)
+      wx.setNavigationBarTitle({ title: hw })
       this.setData({
         state: 'ready',
         count: unit.words.length,
         wordId: word.id,
-        hw: word.hw,
+        hw,
         uk,
         us,
-        ukAudio: mediaUrl(MEDIA_BASE, 'uk', entry),
-        usAudio: mediaUrl(MEDIA_BASE, 'us', entry),
-        exAudio: mediaUrl(MEDIA_BASE, 'ex', entry),
+        ukAudio: mediaUrl(MEDIA_BASE, 'uk', entry, word),
+        usAudio: mediaUrl(MEDIA_BASE, 'us', entry, word),
+        exAudio: detail.matchedExAudio ? mediaUrl(MEDIA_BASE, 'ex', lex, word) : '',
         playingAudio: '',
         audioError: '',
         image,
         imageToken,
         imageSlots: image ? [{ token: imageToken, src: image }] : [],
         imageFailed: false,
-        tags: tagNames(entry),
-        textbook: sensesText(word.senses),
-        senses: entry ? entry.senses : [],
-        examples: entry ? examplesFor(entry, book.stage) : [],
-        cols: entry ? collocations(entry) : [],
-        fam: (entry?.fam || []).join('；'),
-        syn: (entry?.syn || []).join('；'),
-        ant: (entry?.ant || []).join('；'),
-        tip: entry?.tip || '',
-        lemma: entry?.lemma || '',
+        tags: tagNames(lex),
+        textbook: textbookMeaning(word),
+        senses: detail.senses,
+        sensesLabel: detail.sensesLabel,
+        relatedWord: detail.relatedWord,
+        relatedSenses: detail.relatedSenses,
+        examples: detail.examples,
+        otherExamples: detail.otherExamples,
+        otherExamplesLabel: detail.otherExamplesLabel,
+        cols: detail.cols,
+        colsLabel: detail.colsLabel,
+        fam: detail.fam,
+        syn: detail.syn,
+        ant: detail.ant,
+        relLabel: detail.relLabel,
+        tip: detail.tip,
+        tipLabel: detail.tipLabel,
+        lemma: detail.relatedWord,
       })
       this.refreshMeta(word.id)
     } catch (err) {
@@ -138,8 +157,8 @@ Page({
 
   toggleBookmark() {
     if (!this.data.wordId) return
-    const { saved } = toggleSavedWord(this.data.wordId)
-    this.setData({ saved })
+    const res = toggleSavedWord(this.data.wordId)
+    if (res.ok) this.setData({ saved: res.saved })
   },
 
   play(e: WechatMiniprogram.TouchEvent) {

@@ -22,12 +22,14 @@ MAX_EXTRA = 0.05
 def check_book(extracted, normalized):
     words = [w for u in normalized["units"] for w in u["words"]]
     unit_ids = {w["id"] for w in words}
+    # 词头经纸面勘误修正空格/拼写后（如 icecream -> ice cream），w["raw"] 记录原值，不误报为总表漏词
+    unit_raw_ids = {entry_id(w["raw"], extracted.get("ocr")) for w in words if w.get("raw")}
     # 总表本来就不收专名、人名、缩写，这些「多出来」是正常的，不列
     plain_ids = {w["id"] for w in words if w["kind"] in ("word", "phrase") and not w.get("fromIndex")}
     index_ids = {entry_id(e["hw"], e.get("ocr")) for e in extracted.get("index", [])}
     if extracted.get("ocr"):  # OCR 常丢词组里的空格（in the faceof），比较时只看字母
         squash = lambda ids: {re.sub(r"[\W_]+", "", i) for i in ids}
-        unit_ids, plain_ids, index_ids = squash(unit_ids), squash(plain_ids), squash(index_ids)
+        unit_ids, unit_raw_ids, plain_ids, index_ids = squash(unit_ids), squash(unit_raw_ids), squash(plain_ids), squash(index_ids)
     if len(index_ids) < len(words) * 0.15:
         index_ids = set()  # 太短的「总表」不是词汇表（沪教高中书后是 12 个语法术语）
     result = {
@@ -35,7 +37,7 @@ def check_book(extracted, normalized):
         "units": len(normalized["units"]),
         "words": len(words),
         "index": len(index_ids),
-        "missing": sorted(index_ids - unit_ids),  # 总表有、按单元表没有
+        "missing": sorted(index_ids - unit_ids - unit_raw_ids),  # 总表有、按单元表没有
         "extra": sorted(plain_ids - index_ids),  # 按单元表有、总表没有
         "filled": sum(1 for w in words if w.get("fromIndex")),
         "repaired": [f"{w['raw']} -> {w['hw']}" for w in words if "raw" in w],
@@ -84,8 +86,15 @@ def main(ids=None):
         extracted = json.loads((EXTRACT_DIR / f.name).read_text(encoding="utf-8"))
         results.append(check_book(extracted, normalized))
     QA_DIR.mkdir(parents=True, exist_ok=True)
-    (QA_DIR / "report.md").write_text(render(results), encoding="utf-8")
-    (QA_DIR / "report.json").write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
+    merged = results
+    report_json = QA_DIR / "report.json"
+    if ids and report_json.is_file():
+        by_id = {r["id"]: r for r in json.loads(report_json.read_text(encoding="utf-8"))}
+        for r in results:
+            by_id[r["id"]] = r
+        merged = [by_id[k] for k in sorted(by_id)]
+    (QA_DIR / "report.md").write_text(render(merged), encoding="utf-8")
+    report_json.write_text(json.dumps(merged, ensure_ascii=False, indent=1), encoding="utf-8")
     for r in results:
         cov = f"{r['coverage']:.1%}" if r["coverage"] is not None else "无总表"
         print(f"qa: {r['id']} 覆盖率 {cov} 缺 {len(r['missing'])} 多 {len(r['extra'])} {'通过' if r['pass'] else '待查'}")

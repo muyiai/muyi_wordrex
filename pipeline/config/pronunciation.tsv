@@ -44,5 +44,421 @@ sh-wy-b1	dynasty	dynasty	local_prompt		dinnasty	dynasty	英音用 dinnasty 贴�
 sh-wy-b1	excerpt	excerpt	local_prompt		eksurpt	excerpt	英音用 eksurpt 去掉错读末尾 s，美音保持原状
 sh-pep-b1	graduate	graduate	exclude_atlas_word		gradjooate	gradjooate	课本音标 /ˈgrædʒueɪt/，避免套用词光名词读音，本地试用按实听核音读作 gradjooate
 sh-pep-b1	million	million	exclude_atlas_word		million	million	词光原版双音均误读为复数 millions；可分发版不启错音仅保留例句，本地试用按单数 million 合成
-sh-wy-b2	content	content	exclude_atlas_word				课本为满意 /kənˈtent/，词光录音为内容 /ˈkɒntent/
+sh-wy-b2	content	content	exclude_atlas_word		cun-tent	cun-tent	课本为满意 /kənˈtent/，词光录音为内容 /ˈkɒntent/；实听本地用 cun-tent 合成
 sh-wy-b2	am	am	atlas_alias	a-m			课本为午前 /ˌeɪˈem/，与词光 a-m 一致
+jh-bsd-8b	million	million	exclude_atlas_word		million	million	词光原版双音均误读为复数 millions；可分发版不启错音仅保留例句，本地试用按单数 million 合成
+jh-pep-8b	million	million	exclude_atlas_word		million	million	词光原版双音均误读为复数 millions；可分发版不启错音仅保留例句，本地试用按单数 million 合成
+jh-wy-8a	million	million	exclude_atlas_word		million	million	词光原版双音均误读为复数 millions；可分发版不启错音仅保留例句，本地试用按单数 million 合成
+jh-yl-7b	million	million	exclude_atlas_word		million	million	词光原版双音均误读为复数 millions；可分发版不启错音仅保留例句，本地试用按单数 million 合成
+ps-wy-6a	million	million	exclude_atlas_word		million	million	词光原版双音均误读为复数 millions；可分发版不启错音仅保留例句，本地试用按单数 million 合成
+sh-bsd-b2	million	million	exclude_atlas_word		million	million	词光原版双音均误读为复数 millions；可分发版不启错音仅保留例句，本地试用按单数 million 合成
+sh-bsd-x1	million	million	exclude_atlas_word		million	million	词光原版双音均误读为复数 millions；可分发版不启错音仅保留例句，本地试用按单数 million 合成
+sh-bsd-x4	million	million	exclude_atlas_word		million	million	词光原版双音均误读为复数 millions；可分发版不启错音仅保留例句，本地试用按单数 million 合成
+sh-hj-b1	million	million	exclude_atlas_word		million	million	词光原版双音均误读为复数 millions；可分发版不启错音仅保留例句，本地试用按单数 million 合成
+sh-hj-x1	million	million	exclude_atlas_word		million	million	词光原版双音均误读为复数 millions；可分发版不启错音仅保留例句，本地试用按单数 million 合成
+sh-yl-b3	million	million	exclude_atlas_word		million	million	词光原版双音均误读为复数 millions；可分发版不启错音仅保留例句，本地试用按单数 million 合成
+ps-wy1-4b	am	am	atlas_alias	a-m			课本为上午，与词光 a-m 一致
+ps-wy1-4b	pm	pm	atlas_alias	p-m			课本为下午，与词光 p-m 一致
+sh-bsd-b1	am	am	atlas_alias	a-m			北师大高中必修一 am 指午前，与词光 a-m 一致
+sh-bsd-b3	pm	pm	atlas_alias	p-m			课本为 n. 下午，与词光 p-m 一致
+ps-bsd-6a	am	am/is	local_prompt		am||is	am||is	北师大六上并列词头 am/is，按两词顺读并区分于 A.M.
+ps-bsd-6a	have	have/has	exclude_atlas_word		have||has	have||has	北师大六上并列词头 have/has，本地试用按两词顺读
+jh-bsd-7b	us_abbr	US	exclude_atlas_word		U S	U S	课本为美国，独立 wordId 按字母拼读
+jh-hj-7a	us_abbr	US	exclude_atlas_word		U S	U S	课本音标 /ˌju ˈes/ 美国，独立 wordId 按字母拼读
+jh-wy-7b	us_abbr	US	exclude_atlas_word		U S	U S	课本音标 /juːes/ 美国，独立 wordId 按字母拼读
+ps-bsd-4b	us_abbr	US	exclude_atlas_word		U S	U S	课本为美国，独立 wordId 按字母拼读
+ps-jj1-4b	us_abbr	U.S.	exclude_atlas_word		U S	U S	课本为美国，独立 wordId 按字母拼读
+ps-yl-5a	us_abbr	US	exclude_atlas_word		U S	U S	课本为美国，与同册代词 us (/ʌs/) 独立 wordId 与读音
+jh-wy-7a	us	us	local_prompt		us	us	课本为代词（宾格）我们 /ʌs/，不按美国拼读
+jh-pep-9	graduate	graduate	exclude_atlas_word		gradjooate	gradjooate	课本教动词 /grædʒueɪt/，避免套用词光名词读音
+jh-yl-9a	graduate	graduate	exclude_atlas_word		gradjooate	gradjooate	课本教动词 /ˈɡrædʒueɪt/，避免套用词光名词读音
+sh-hj-b2	graduate	graduate	exclude_atlas_word		gradjooate	gradjooate	课本教动词 /ˈɡrædʒueɪt/，避免套用词光名词读音
+sh-yl-b1	graduate	graduate	exclude_atlas_word		gradjooate	gradjooate	课本教动词 /ˈɡrædʒueɪt/，避免套用词光名词读音
+sh-bsd-b1	graduate	graduate	exclude_atlas_word		gradjooate	gradjooate	课本教毕业（动词），避免套用词光名词读音
+jh-yl-8b	excuse	excuse	exclude_atlas_word		excuze	excuze	课本教动词 /ɪkˈskjuz/ 原谅，词光录音为名词 /ɪkˈskjuːs/
+ps-jj-4a	excuse	excuse	exclude_atlas_word		excuze	excuze	课本教原谅（动词），避免套用词光名词读音
+ps-jj-5b	excuse	excuse	exclude_atlas_word		excuze	excuze	课本教劳驾/原谅（动词），避免套用词光名词读音
+ps-jj-6b	excuse	excuse	exclude_atlas_word		excuze	excuze	课本教原谅（动词），避免套用词光名词读音
+ps-jj1-4a	excuse	excuse	exclude_atlas_word		excuze	excuze	课本教原谅（动词），避免套用词光名词读音
+jh-bsd-7b	excuse	excuse	exclude_atlas_word		excuze	excuze	课本先教动词原谅，实听词光为名词 /s/，本地读作 excuze
+jh-wy-7b	excuse	excuse	exclude_atlas_word		excuze	excuze	课本教动词 /ɪkˈskjuːz/ 原谅，实听词光为名词 /s/，本地读作 excuze
+jh-bsd-7a	close	close	exclude_atlas_word		cloze	cloze	实听词光 close 为形容词 /kləʊs/，课本教动词关闭，常规包防错读、本地读作 cloze
+jh-wy-7a	close	close	exclude_atlas_word		cloze	cloze	实听词光 close 为形容词 /kləʊs/，课本教动词 /kləʊz/，常规包防错读、本地读作 cloze
+ps-bsd-5b	close	close	exclude_atlas_word		cloze	cloze	实听词光 close 为形容词 /kləʊs/，课本教动词关门，本地读作 cloze
+ps-hj-3a	close	close	exclude_atlas_word		cloze	cloze	实听词光 close 为形容词 /kləʊs/，课本教动词关上，本地读作 cloze
+ps-jj-3a	close	close	exclude_atlas_word		cloze	cloze	实听词光 close 为形容词 /kləʊs/，课本教动词关闭，本地读作 cloze
+ps-jj-6b	close	close	exclude_atlas_word		cloze	cloze	实听词光 close 为形容词 /kləʊs/，课本教动词关闭，本地读作 cloze
+ps-jj1-2b	close	close	exclude_atlas_word		cloze	cloze	实听词光 close 为形容词 /kləʊs/，课本教动词关上，本地读作 cloze
+ps-jj1-6a	close	close	exclude_atlas_word		cloze	cloze	实听词光 close 为形容词 /kləʊs/，课本教动词合上关闭，本地读作 cloze
+ps-wy-6a	close	close	exclude_atlas_word		cloze	cloze	实听词光 close 为形容词 /kləʊs/，课本教动词关门关闭，本地读作 cloze
+ps-wy1-6b	close	close	exclude_atlas_word		cloze	cloze	实听词光 close 为形容词 /kləʊs/，课本教动词合上关闭，本地读作 cloze
+ps-yl-3b	close	close	exclude_atlas_word		cloze	cloze	实听词光 close 为形容词 /kləʊs/，课本教动词关上合上，本地读作 cloze
+jh-bsd-7a	use	use	exclude_atlas_word		use	use	实听词光 use 为名词 /juːs/，课本教动词使用，常规包防错读、本地 macOS say 原词实听为动词 /juːz/
+jh-pep-7b	use	use	exclude_atlas_word		use	use	实听词光 use 为名词 /juːs/，课本教动词使用，本地读作动词 /juːz/
+jh-wy-7a	use	use	exclude_atlas_word		use	use	实听词光 use 为名词 /juːs/，课本教动词 /juːz/，本地读作动词 /juːz/
+ps-hj-5a	use	use	exclude_atlas_word		use	use	实听词光 use 为名词 /juːs/，课本教动词使用，本地读作动词 /juːz/
+ps-jj-3b	use	use	exclude_atlas_word		use	use	实听词光 use 为名词 /juːs/，课本教动词使用，本地读作动词 /juːz/
+ps-jj-4a	use	use	exclude_atlas_word		use	use	实听词光 use 为名词 /juːs/，课本教动词使用，本地读作动词 /juːz/
+ps-jj-5b	use	use	exclude_atlas_word		use	use	实听词光 use 为名词 /juːs/，课本教动词使用，本地读作动词 /juːz/
+ps-jj1-5a	use	use	exclude_atlas_word		use	use	实听词光 use 为名词 /juːs/，课本教动词使用，本地读作动词 /juːz/
+ps-pep-6a	use	use	exclude_atlas_word		use	use	实听词光 use 为名词 /juːs/，课本教动词 /juːz/，本地读作动词 /juːz/
+ps-pep1-4a	use	use	exclude_atlas_word		use	use	实听词光 use 为名词 /juːs/，课本教动词使用，本地读作动词 /juːz/
+ps-wy-5a	use	use	exclude_atlas_word		use	use	实听词光 use 为名词 /juːs/，课本教动词使用，本地读作动词 /juːz/
+ps-wy1-3a	use	use	exclude_atlas_word		use	use	实听词光 use 为名词 /juːs/，课本教动词使用，本地读作动词 /juːz/
+ps-yl-6a	use	use	exclude_atlas_word		use	use	实听词光 use 为名词 /juːs/，课本教动词使用，本地读作动词 /juːz/
+jh-hj-8b	record	record	exclude_atlas_word		record	record	课本教动词 /rɪˈkɔd/ 录制，实听 Daniel/Samantha 直接读 record 为动词重音
+jh-wy-9a	record	record	exclude_atlas_word		record	record	课本教动词 /rɪˈkɔːd/，实听 Daniel/Samantha 直接读 record 为动词重音
+jh-yl-8a	record	record	exclude_atlas_word		record	record	课本教动词 /rɪˈkɔd/ 记录，实听 Daniel/Samantha 直接读 record 为动词重音
+jh-yl-9a#Unit 6	record	record	exclude_atlas_word		record	record	同册跨单元异读：Unit 4 record n. 沿用词光 /ˈrekɔːd/，Unit 6 record vt. 实听直接用 record 读动词重音
+jh-wy-9a	present	present	exclude_atlas_word		prih-zent	prih-zent	课本教动词 /prɪˈzent/ 授予，实听用 prih-zent
+jh-yl-9a	present	present	exclude_atlas_word		prih-zent	prih-zent	课本教动词 /prɪˈzent/ 颁发，实听用 prih-zent
+jh-bsd-9	present	present	exclude_atlas_word		prih-zent	prih-zent	课本教动词颁发授予，实听用 prih-zent
+ps-jj1-6a	present	present	exclude_atlas_word		prih-zent	prih-zent	课本教动词上演，实听用 prih-zent
+jh-hj-9a#Unit 7	survey	survey	exclude_atlas_word		sur-vay	sur-vay	同册跨单元异读：Unit 5 survey n. 沿用词光 /ˈsɜːveɪ/，Unit 7 survey v. 实听用 sur-vay
+jh-bsd-8b	increase	increase	exclude_atlas_word		increase	increase	实听词光 increase 首重偏名词，课本教动词增长，本地直接读原词动词重音
+jh-hj-9b	increase	increase	exclude_atlas_word		increase	increase	实听词光 increase 首重偏名词，课本教动词 /ɪnˈkriːs/，本地直接读原词动词重音
+jh-pep-9	increase	increase	exclude_atlas_word		increase	increase	实听词光 increase 首重偏名词，课本教动词 /ɪnˈkriːs/，本地直接读原词动词重音
+jh-yl-9b#Unit 2	increase	increase	exclude_atlas_word		increase	increase	同册跨单元异读：实听词光首重偏名词由 Unit 4 increase n. 沿用，Unit 2 increase vt. 实听用原词读动词重音
+sh-hj-b1	permit	permit	exclude_atlas_word		per-mit	per-mit	实听词光 permit 首重偏名词，课本教动词 /pəˈmɪt/，实听用 per-mit
+sh-pep-b3	permit	permit	exclude_atlas_word		per-mit	per-mit	实听词光 permit 首重偏名词，课本教动词 /pəˈmɪt/，实听用 per-mit
+sh-wy-b3	permit	permit	exclude_atlas_word		per-mit	per-mit	实听词光 permit 首重偏名词，课本教动词 /pəˈmɪt/，实听用 per-mit
+sh-yl-b3	permit	permit	exclude_atlas_word		per-mit	per-mit	实听词光 permit 首重偏名词，课本先教动词 /pəˈmɪt/，实听用 per-mit
+jh-bsd-8b	produce	produce	exclude_atlas_word		produce	produce	实听词光 produce 首重偏名词，课本教动词生产，实听直接用原词读动词重音
+jh-hj-7b	produce	produce	exclude_atlas_word		produce	produce	实听词光 produce 首重偏名词，课本教动词 /prəˈdjuːs/，实听直接用原词读动词重音
+jh-pep-9	produce	produce	exclude_atlas_word		produce	produce	实听词光 produce 首重偏名词，课本教动词 /prəˈdjuːs/，实听直接用原词读动词重音
+jh-wy-8a	produce	produce	exclude_atlas_word		produce	produce	实听词光 produce 首重偏名词，课本教动词 /prəˈdjuːs/，实听直接用原词读动词重音
+jh-yl-8b	produce	produce	exclude_atlas_word		produce	produce	实听词光 produce 首重偏名词，课本教动词 /prəˈdjuːs/，实听直接用原词读动词重音
+sh-yl-x2	decrease	decrease	exclude_atlas_word		decrease	dih-crease	课本首义动词 /dɪˈkriːs/，实听词光双音为名词首重 DEE-crease，常规禁错音、本机读动词
+sh-wy-x2	decrease	decrease	exclude_atlas_word		decrease	dih-crease	课本首义动词 /dɪˈkriːs/，实听词光双音为名词首重 DEE-crease，常规禁错音、本机读动词
+sh-hj-b1	decrease	decrease	exclude_atlas_word		decrease	dih-crease	课本首义动词 /dɪˈkriːs/，实听词光双音为名词首重 DEE-crease，常规禁错音、本机读动词
+sh-hj-x3	decrease	decrease	exclude_atlas_word		decrease	dih-crease	课本 p97 动词 /dɪˈkriːs/，实听词光双音为名词首重 DEE-crease，常规禁错音、本机读动词
+sh-pep-x2	suspect	suspect	exclude_atlas_word		suspect	suspect	实听词光 suspect 首重偏名词，课本先教动词 /səˈspekt/，本地直接用 suspect 读动词重音
+sh-wy-x1	suspect	suspect	exclude_atlas_word		suspect	suspect	实听词光 suspect 首重偏名词，课本教动词 /səˈspekt/，本地直接用 suspect 读动词重音
+sh-yl-x4	suspect	suspect	exclude_atlas_word		suspect	suspect	实听词光 suspect 首重偏名词，课本先教动词 /səˈspekt/，本地直接用 suspect 读动词重音
+sh-hj-b3	export	export	exclude_atlas_word		ex-port	ex-port	课本教名词 /ˈekspɔːt/，避免套用词光动词 /ɪkˈspɔːt/，实听 ex-port 无多余 ks
+sh-pep-b3	export	export	exclude_atlas_word		ex-port	ex-port	课本教名词 /ˈekspɔːt/，避免套用词光动词 /ɪkˈspɔːt/，实听 ex-port 无多余 ks
+sh-yl-b3	export	export	exclude_atlas_word		ex-port	ex-port	课本教名词 /ˈekspɔːt/，避免套用词光动词 /ɪkˈspɔːt/，实听 ex-port 无多余 ks
+sh-pep-x1	extract	extract	exclude_atlas_word		ex-tract	ex-tract	课本教名词 /ˈekstrækt/，避免套用词光动词 /ɪkˈstrækt/，实听 ex-tract 无多余 ks
+sh-yl-b3	extract	extract	exclude_atlas_word		ex-tract	ex-tract	课本教名词 /ˈekstrækt/，避免套用词光动词 /ɪkˈstrækt/，实听 ex-tract 无多余 ks
+sh-pep-x1	buffet	buffet	exclude_atlas_word		buffit	buffit	课本先教动词 /ˈbʌfɪt/ 连续猛击，词光为自助餐，常规包降级、本地读 buffit
+sh-pep-x1	advocate	advocate	exclude_atlas_word		advo-kate	advo-kate	课本先教动词 /ˈædvəkeɪt/，词光两轨均为名词，常规包降级、本地读 advo-kate
+sh-yl-x1	advocate	advocate	exclude_atlas_word		advo-kate	advo-kate	课本先教动词 /ˈædvəkeɪt/，词光两轨均为名词，常规包降级、本地读 advo-kate
+jh-pep-9	separate	separate	exclude_atlas_word		separate	separate	课本先教形容词 /ˈsepərət/，动词留词光，本地读 separate (/ət/)
+sh-pep-x3	abuse	abuse	exclude_atlas_word		abyooss	abyooss	课本先教名词 /əˈbjuːs/，动词 /z/ 留词光，本地读 abyooss
+sh-wy-x4	abuse	abuse	exclude_atlas_word		abyooss	abyooss	课本教名词 /əˈbjuːs/，动词 /z/ 留词光，本地读 abyooss
+sh-hj-b3	protest	protest	exclude_atlas_word		protest	protest	课本教动词 /prəˈtest/ 反对抗议，避免套用词光名词 /ˈprəʊtest/
+sh-yl-b3	protest	protest	exclude_atlas_word		protest	protest	课本 p110 左末首义动词 vi. /prəˈtest/ 反对抗议，避免套用词光名词 /ˈprəʊtest/
+sh-hj-b3	import	import	local_prompt		ihm-port	ihm-port	课本教动词 /ɪmˈpɔːt/，两嗓原词首音节重读，本机用 ihm-port 读出动词重音（避免 im-port 误读 I'm port）
+sh-pep-b2	conduct	conduct	exclude_atlas_word		konduct	konduct	课本教名词 /ˈkɒndʌkt/，避免套用词光动词 /kənˈdʌkt/
+sh-pep-x4	contract	contract	exclude_atlas_word		kuntract	kuntract	课本教动词 /kənˈtrækt/，避免套用词光名词 /ˈkɒntrækt/
+sh-yl-x2	contract	contract	exclude_atlas_word		kuntract	kuntract	课本教动词 /kənˈtrækt/，避免套用词光名词 /ˈkɒntrækt/
+sh-wy-b2	transfer	transfer	exclude_atlas_word		trannsfer	trannsfer	课本教名词 /ˈtrænsfɜː/ 转乘，避免套用词光动词 /trænsˈfɜː/
+sh-wy-x3	defect	defect	exclude_atlas_word		dih-fect	dih-fect	原书标 /dɪˈfekt/，实听 Daniel/Samantha 默认 defect 读 /ˈdiːfekt/，双轨改 dih-fect 对齐教材重音，常规降级
+sh-yl-b2	transport	transport	exclude_atlas_word		trannsport	trannsport	课本教动词 /trænˈspɔːt/，避免套用词光名词 /ˈtrænspɔːt/
+jh-hj-9a	lead	lead	exclude_atlas_word		led	led	课本教名词 /led/ 铅，避免套用词光动词 /liːd/
+jh-bsd-7a	read	read	exclude_atlas_word		reed	reed	实听词光 read 两轨均为过去式 /red/，课本教现在式读/朗读，常规包防错读、本地读 reed (/riːd/)
+jh-pep-7b	read	read	exclude_atlas_word		reed	reed	实听词光 read 为 /red/，课本教现在式读/阅读，本地读 reed (/riːd/)
+jh-wy-7a	read	read	exclude_atlas_word		reed	reed	实听词光 read 为 /red/，课本教 /riːd/ 阅读，本地读 reed
+jh-yl-8b	read	read	exclude_atlas_word		reed	reed	实听词光 read 为 /red/，课本教名词 /riːd/ 读物，本地读 reed
+ps-bsd-3b	read	read	exclude_atlas_word		reed	reed	实听词光 read 为 /red/，课本教现在式阅读，本地读 reed
+ps-bsd-6b	read	read	exclude_atlas_word		reed	reed	实听词光 read 为 /red/，原书 read (read) 首读原形 /riːd/，本地读 reed
+ps-hj-3b	read	read	exclude_atlas_word		reed	reed	实听词光 read 为 /red/，课本教现在式阅读，本地读 reed
+ps-jj-3b	read	read	exclude_atlas_word		reed	reed	实听词光 read 为 /red/，课本教现在式读/阅读，本地读 reed
+ps-jj-4a	read	read	exclude_atlas_word		reed	reed	实听词光 read 为 /red/，课本教现在式读/阅读，本地读 reed
+ps-jj1-1a	read	read	exclude_atlas_word		reed	reed	实听词光 read 为 /red/，课本教现在式读/阅读，本地读 reed
+ps-jj1-3b	read	read	exclude_atlas_word		reed	reed	实听词光 read 为 /red/，课本教现在式读，本地读 reed
+ps-pep-5a	read	read	exclude_atlas_word		reed	reed	实听词光 read 为 /red/，课本教 /riːd/ 看/读，本地读 reed
+ps-wy-4a	read	read	exclude_atlas_word		reed	reed	实听词光 read 为 /red/，课本教现在式读/阅读，本地读 reed
+ps-wy1-2a	read	read	exclude_atlas_word		reed	reed	实听词光 read 为 /red/，课本教现在式阅读，本地读 reed
+ps-yl-5a	read	read	exclude_atlas_word		reed	reed	实听词光 read 为 /red/，课本教现在式读/阅读，本地读 reed
+jh-wy-7b	bow	bow	exclude_atlas_word		bough	bough	课本教动词 /baʊ/ 鞠躬弯腰，避免套用词光名词 /bəʊ/
+jh-pep-9	bow	bow	exclude_atlas_word		bough	bough	课本教动词 /baʊ/ 鞠躬，避免套用词光名词 /bəʊ/
+jh-bsd-9	bow	bow	exclude_atlas_word		bough	bough	课本教动词鞠躬，避免套用词光名词 /bəʊ/
+sh-pep-x1	bow	bow	exclude_atlas_word		bough	bough	课本教动词 /baʊ/ 鞠躬，避免套用词光名词 /bəʊ/
+sh-wy-x3	bow	bow	exclude_atlas_word		bough	bough	课本教动词 /baʊ/ 鞠躬，避免套用词光名词 /bəʊ/
+jh-yl-9a	live	live	exclude_atlas_word		lyve	lyve	课本教副词 /laɪv/ 现场直播，避免套用词光动词 /lɪv/
+sh-hj-b2	tear	tear	exclude_atlas_word		tier	tier	课本教名词 /tɪə(r)/ 眼泪，避免套用词光动词 /teə/
+sh-pep-b3	tear	tear	exclude_atlas_word		tier	tier	课本教名词 /tɪə(r)/ 眼泪，避免套用词光动词 /teə/
+sh-wy-b3	tear	tear	exclude_atlas_word		tier	tier	课本教名词 /tɪə/ 眼泪，避免套用词光动词 /teə/
+sh-yl-b2	tear	tear	exclude_atlas_word		tier	tier	课本教名词 /tɪə(r)/ 眼泪，避免套用词光动词 /teə/
+sh-bsd-b1	tear	tear	exclude_atlas_word		tier	tier	课本教名词眼泪，避免套用词光动词 /teə/
+sh-yl-x1	polish	Polish	exclude_atlas_word		Pohlish	Pohlish	课本教波兰的 /ˈpəʊlɪʃ/，避免套用词光动词 /ˈpɒlɪʃ/
+sh-yl-x1	wind	wind	exclude_atlas_word		wined	wined	课本教动词 /waɪnd/ 蜿蜒缠绕，避免套用词光名词 /wɪnd/
+jh-wy-7a	it_abbr	IT	exclude_atlas_word		I T	I T	课本教信息技术 /ˌaɪ ˈtiː/，与同册代词 it /ɪt/ 独立 wordId 与读音
+jh-yl-9b	it_abbr	IT	exclude_atlas_word		I T	I T	课本教信息技术，与普通代词 it /ɪt/ 独立 wordId 与读音
+sh-wy-x4	vol	vol	atlas_alias	volume			外研高中选必四 UNIT 5 实印 vol /ˈvɒljuːm/ 表 volume（卷，册），直接复用词光 volume 录音
+ps-wy1-2a	mm	mm	local_prompt		umm	umm	外研一年级起点二上 M2 拟声词“嗯，唔”，实听用 umm（mmm 会被拼读 M M M）
+ps-wy-3b	mm	mm	local_prompt		umm	umm	外研三年级起点三下 M4 拟声词“呣”，实听用 umm（mmm 会被拼读 M M M）
+jh-wy-8b	mm	mm	local_prompt		umm	umm	外研初中八下 M1 拟声词“呣”，实听用 umm（mmm 会被拼读 M M M）
+sh-bsd-b2	mr	MR	local_prompt		M R	M R	北师高中必修二 U4 混合现实 MR，读作字母 M R（避免英音误读 Mister）
+sh-hj-x3	richard_iii	Richard III	local_prompt		Richard the Third	Richard the Third	沪教高中选必三 U4 作品名 Richard III（查理三世）读作 Richard the Third
+jh-yl-8a	further_farther	further farther	local_prompt		further || farther	further || farther	译林初中八上 U2 并列词头 further/farther，英美朗读间留停顿
+jh-yl-8a	furthest_farthest	furthest farthest	local_prompt		furthest || farthest	furthest || farthest	译林初中八上 U2 并列词头 furthest/farthest，英美朗读间留停顿
+ps-wy-4a	no	No.	exclude_atlas_word		number	number	课本教编号缩略词 No.（第……号），避免套用否定词 no
+ps-jj-4b	jun	Jun.	atlas_alias	june			课本为六月缩写，走词光 june 英美原音
+ps-jj-4b	jul	Jul.	atlas_alias	july			课本为七月缩写，走词光 july 英美原音（避免 say 误读 jool）
+jh-yl-8a	sec	sec	exclude_atlas_word		sec	sec	译林八上 p126 原书明注 sec. /sek/ abbr. (= second) 秒；常规包不启 second 避免音标冲突，本机以无点 sec 读出 /sek/
+jh-bsd-9	cm	cm	atlas_alias	centimetre			课本义厘米，走词光 centimetre 英美原音（英 centimetre / 美 centimeter）
+jh-pep-8b	cm	cm	atlas_alias	centimetre			课本义厘米，走词光 centimetre 英美原音（英 centimetre / 美 centimeter）
+sh-pep-b3	cm	cm	atlas_alias	centimetre			课本义厘米，走词光 centimetre 英美原音（英 centimetre / 美 centimeter）
+jh-bsd-7b	graduate	graduate	exclude_atlas_word		gradjewit	gradjuut	Unit 5 课本名义优先（n. 毕业生；毕业），词光美音为动词读音；可分发版不启错音，本地试用按实听核音读作名词
+jh-bsd-8b	lead_to	lead to	local_prompt		leed to	leed to	实听短语 lead to 误读 led，本机补读 leed to
+jh-hj-9b	lead_to	lead to	local_prompt		leed to	leed to	实听短语 lead to 误读 led，本机补读 leed to
+jh-yl-8a	lead_to	lead to	local_prompt		leed to	leed to	实听短语 lead to 误读 led，本机补读 leed to
+sh-pep-b2	lead_to	lead to	local_prompt		leed to	leed to	实听短语 lead to 误读 led，本机补读 leed to
+jh-hj-7b	lead_(sb.)_to	lead (sb.) to	local_prompt		leed somebody to	leed somebody to	实听短语 lead (sb.) to 误读 led，本机补读 leed somebody to
+jh-yl-9a	take_the_lead	take the lead	local_prompt		take the leed	take the leed	实听美音误读 led，本机补读 take the leed（原 in the lead 不动）
+sh-hj-x2	have_a_row_with	have a row with	local_prompt		have a rauw with	have a rauw with	课本义吵架 /raʊ/，本机补读 have a rauw with（普通 row / in a row 不动）
+sh-bsd-x4	tear-stained	tear-stained	local_prompt		tier stained	tier stained	课本义泪痕 /tɪə/，本机补读 tier stained
+sh-pep-x1	wear_and_tear	wear and tear	local_prompt		wear and tare	wear and tare	课本义磨损 /teə/，本机补读 wear and tare
+sh-yl-x3	wear_and_tear	wear and tear	local_prompt		wear and tare	wear and tare	课本义磨损 /teə/，本机补读 wear and tare
+sh-yl-x1	tear_apart	tear apart	local_prompt		tare apart	tare apart	课本义撕裂 /teə/，本机补读 tare apart
+sh-yl-x4	tear_down	tear down	local_prompt		tare down	tare down	课本义拆除 /teə/，本机补读 tare down
+jh-wy-8a	close_down	close down	local_prompt		cloze down	cloze down	课本义关停 /z/，本机补读 cloze down（close to 不动）
+jh-bsd-9	the_gobi_desert	the Gobi Desert	local_prompt		the Gobi dezzert	the Gobi dezzert	实听英音误读 dessert，本机补读 the Gobi dezzert
+sh-wy-b2	to_one's_heart's_content	to one's heart's content	local_prompt		to one's heart's cun-tent	to one's heart's cun-tent	课本义尽情（后重读 /kənˈtent/），本机补读 to one's heart's cun-tent
+jh-pep-7b	snowman	snowman	local_prompt		snow man	snow man	实听双音似 snau-men，拆作 snow man 读准 /snəʊ/
+jh-yl-8a	snowman	snowman	local_prompt		snow man	snow man	实听双音似 snau-men，拆作 snow man 读准 /snəʊ/
+ps-jj-6a	snowman	snowman	local_prompt		snow man	snow man	实听双音似 snau-men，拆作 snow man 读准 /snəʊ/
+ps-jj1-6a	snowman	snowman	local_prompt		snow man	snow man	实听双音似 snau-men，拆作 snow man 读准 /snəʊ/
+ps-pep-5b	snowman	snowman	local_prompt		snow man	snow man	实听双音似 snau-men，拆作 snow man 读准 /snəʊ/
+ps-yl-4a	snowman	snowman	local_prompt		snow man	snow man	实听双音似 snau-men，拆作 snow man 读准 /snəʊ/
+ps-pep-5b	make_a_snowman	make a snowman	local_prompt		make a snow man	make a snow man	实听双音似 snau-men，拆作 make a snow man 读准 /snəʊ/
+ps-pep1-2b	make_a_snowman	make a snowman	local_prompt		make a snow man	make a snow man	实听双音似 snau-men，拆作 make a snow man 读准 /snəʊ/
+ps-pep1-3b	make_a_snowman	make a snowman	local_prompt		make a snow man	make a snow man	实听双音似 snau-men，拆作 make a snow man 读准 /snəʊ/
+jh-hj-7a	make_snowmen	make snowmen	local_prompt		make snow men	make snow men	实听双音似 snau-men，拆作 make snow men 读准 /snəʊ/
+ps-wy1-1b	miaow	miaow	local_prompt		meow	meow	实听 miaow 两轨似 maow/my-ow，本机改用 meow 读准 /miˈaʊ/
+jh-yl-7b	miaow	miaow	local_prompt		meow	meow	实听 miaow 两轨似 maow/my-ow，本机改用 meow 读准 /miˈaʊ/
+sh-hj-b3	chang'e-4	Chang'e-4	local_prompt		Chang uh Four	Chang uh Four	实听 Chang'e-4 误读 change four，本机改用 Chang uh Four 读出双音节嫦娥四号
+jh-wy-7a	ac_milan	AC Milan	local_prompt		A C Milan	A C Milan	实听英音把 A 读成冠词 /ə/，本机改用 A C Milan 逐字母读出 AC
+sh-pep-b3	the_ob-gyn_department	the OB-GYN department	local_prompt		the O B G Y N department	the O B G Y N department	实听英音把 OB-GYN 误读 O B gin，本机改用逐字母 the O B G Y N department
+sh-bsd-b1	graduate_from	graduate from	local_prompt		gradjooate from	gradjooate from	实听两轨均读名词尾，本机改用动词读音 gradjooate from
+jh-bsd-8b	record_player	record player	local_prompt		record player	reckord player	实听美音误读 record 动词重音，英音保持 record player、美音用 reckord player
+jh-pep-9	separate_from	separate from	local_prompt		sepuh-rate from	sepuh-rate from	课本义“分离；隔开”为动词短语，本机改用 sepuh-rate from（独立词 separate 保持形容词）
+sh-hj-b2	contrast	contrast	local_prompt		cun-trahst	cun-trast	课本首义动词 /kənˈtrɑːst/，本机英音 cun-trahst / 美音 cun-trast（常规包与其他名词册不变）
+sh-yl-x3	contrast	contrast	local_prompt		cun-trahst	cun-trast	课本首义动词 /kənˈtrɑːst/，本机英音 cun-trahst / 美音 cun-trast（常规包与其他名词册不变）
+jh-bsd-9	used	used	local_prompt		yoost	yoost	北师九全 Unit 1 p192 第一义 adj. 习惯于 /ˈjuːst/，本机双轨用 yoost（常规包不变）
+jh-bsd-8b	used_to	used to	local_prompt		yoost to	yoost to	短语 used to（过去常常）读 /juːst/，本机双轨用 yoost to（常规包不变）
+jh-hj-7b	used_to	used to	local_prompt		yoost to	yoost to	短语 used to（曾经）读 /juːst/，本机双轨用 yoost to（常规包不变）
+jh-pep-8b	used_to	used to	local_prompt		yoost to	yoost to	短语 used to（曾经；过去）读 /juːst/，本机双轨用 yoost to（常规包不变）
+jh-wy-9b	used_to	used to	local_prompt		yoost to	yoost to	短语 used to（过去）读 /juːst/，本机双轨用 yoost to（常规包不变）
+jh-yl-8b	used_to	used to	local_prompt		yoost to	yoost to	短语 used to（曾经）读 /juːst/，本机双轨用 yoost to（常规包不变）
+sh-bsd-x1	used_to	used to	local_prompt		yoost to	yoost to	短语 used to（过去经常，曾经）读 /juːst/，本机双轨用 yoost to（常规包不变）
+jh-pep-8b	be_used_to	be used to	local_prompt		be yoost to	be yoost to	短语 be used to（习惯于）读 /juːst/，本机双轨用 be yoost to（常规包不变）
+jh-bsd-9	get_used_to	get used to	local_prompt		get yoost to	get yoost to	短语 get used to（习惯于）读 /juːst/，本机双轨用 get yoost to（常规包不变）
+jh-hj-9b	get_used_to	get used to	local_prompt		get yoost to	get yoost to	短语 get used to（习惯于；适应）读 /juːst/，本机双轨用 get yoost to（常规包不变）
+jh-pep-9	get_used_to	get used to	local_prompt		get yoost to	get yoost to	短语 get used to（习惯于）读 /juːst/，本机双轨用 get yoost to（常规包不变）
+jh-yl-8b	be/get_used_to	be/get used to	local_prompt		be yoost to || get yoost to	be yoost to || get yoost to	斜线短语 be/get used to（习惯于）两个分支均读 /juːst/，本机双轨用 be yoost to || get yoost to（常规包不变）
+ps-yl-3b	shh	shh	local_prompt		shhh	shhh	原书示意安静的“嘘” /ʃ/，避免英音拼读 S H H，两轨均用 shhh 读出 /ʃ/
+ps-wy1-6a	sh	sh	local_prompt		shhh	shhh	原书示意安静的“嘘” /ʃ/，避免美音拼读 S H，两轨均用 shhh 读出 /ʃ/
+jh-wy-8a	ssh	ssh	local_prompt		shhh	shhh	原书示意安静的“嘘” /ʃ/，避免双音拼读 S S H，两轨均用 shhh 读出 /ʃ/
+ps-pep-5b	reading_a_book	reading a book	local_prompt		reeding a book	reading a book	实听 Daniel 英音把 reading 误读成地名 /ˈredɪŋ/，英音改用 reeding a book、美音保持 reading a book
+jh-pep-7b	enjoy_reading	enjoy reading	local_prompt		enjoy reeding	enjoy reading	实听 Daniel 英音把 reading 误读成地名 /ˈredɪŋ/，英音改用 enjoy reeding、美音保持 enjoy reading
+jh-yl-7a	reading_room	reading room	local_prompt		reeding room	reading room	实听 Daniel 英音把 reading 误读成地名 /ˈredɪŋ/，英音改用 reeding room、美音保持 reading room
+jh-bsd-9	dna	DNA	local_prompt		D.N.A.	D.N.A.	实听 D N A 末尾 A 弱读为 /ə/，改用 D.N.A. 完整读出 /diː en eɪ/
+jh-pep-9	clerk	clerk	local_prompt		clerk	clerk	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-jj1-5a	clerk	clerk	local_prompt		clerk	clerk	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-bsd-x3	clerk	clerk	local_prompt		clerk	clerk	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-hj-x2	clerk	clerk	local_prompt		clerk	clerk	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-pep-b3	clerk	clerk	local_prompt		clerk	clerk	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-yl-x4	clerk	clerk	local_prompt		clerk	clerk	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+jh-bsd-7b	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+jh-pep-7a	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+jh-wy-7a	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-hj-4a	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-jj-4a	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-jj1-4a	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-pep-4b	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-pep1-3a	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-wy-4a	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-wy1-2a	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-yl-5b	tomato	tomato	local_prompt		tomato	tomato	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-hj-6b	vase	vase	local_prompt		varz	vase	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-bsd-x2	vase	vase	local_prompt		varz	vase	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-hj-x3	vase	vase	local_prompt		varz	vase	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-pep-x3	vase	vase	local_prompt		varz	vase	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-wy-b3	vase	vase	local_prompt		varz	vase	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-yl-x3	vase	vase	local_prompt		varz	vase	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+jh-hj-9b	schedule	schedule	local_prompt		schedule	schedule	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-pep-5a	schedule	schedule	local_prompt		schedule	schedule	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-bsd-b1	schedule	schedule	local_prompt		schedule	schedule	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-hj-b1	schedule	schedule	local_prompt		schedule	schedule	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-pep-b1	schedule	schedule	local_prompt		schedule	schedule	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-wy-b1	schedule	schedule	local_prompt		schedule	schedule	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+sh-yl-b1	schedule	schedule	local_prompt		schedule	schedule	本机口音对齐课本英美音标（常规包保留词光双音与例音）
+ps-wy-6b	taikonaut	taikonaut	local_prompt		tie konaut	tie konaut	实听原合成误读 Take a not，两轨用 tie konaut 对齐 /taɪkənɔːt/
+ps-wy1-6b	taikonaut	taikonaut	local_prompt		tie konaut	tie konaut	实听原合成误读 Take a not，两轨用 tie konaut 对齐 /taɪkənɔːt/
+jh-pep-8b	the_yangtze_river	the Yangtze River	local_prompt		the Yang tsee River	the Yang tsee River	实听原合成缺末音节，两轨用 the Yang tsee River
+ps-pep1-6a	the_yangtze_river	the Yangtze River	local_prompt		the Yang tsee River	the Yang tsee River	实听原合成缺末音节，两轨用 the Yang tsee River
+sh-pep-b2	yangtze_river_dolphin	Yangtze River Dolphin	local_prompt		Yang tsee River Dolphin	Yang tsee River Dolphin	实听原合成缺末音节，两轨用 Yang tsee River Dolphin
+jh-bsd-9	reuse	reuse	local_prompt		ree-yooz	ree-yooz	五册均为动词 /riːˈjuːz/，实听两轨用 ree-yooz 对齐动词浊尾 /z/
+jh-wy-9a	reuse	reuse	local_prompt		ree-yooz	ree-yooz	五册均为动词 /riːˈjuːz/，实听两轨用 ree-yooz 对齐动词浊尾 /z/
+jh-yl-8b	reuse	reuse	local_prompt		ree-yooz	ree-yooz	五册均为动词 /riːˈjuːz/，实听两轨用 ree-yooz 对齐动词浊尾 /z/
+ps-hj-6b	reuse	reuse	local_prompt		ree-yooz	ree-yooz	五册均为动词 /riːˈjuːz/，实听两轨用 ree-yooz 对齐动词浊尾 /z/
+ps-yl-6a	reuse	reuse	local_prompt		ree-yooz	ree-yooz	五册均为动词 /riːˈjuːz/，实听两轨用 ree-yooz 对齐动词浊尾 /z/
+ps-yl-6a	tangyuan	tangyuan	local_prompt		tang yuan	tang yuan	实听原合成读 tang-goo-an，按拼音分词提示 tang yuan
+ps-yl-5b	jiaozi	jiaozi	local_prompt		jow dzuh	jow dzuh	实听原合成读 Jai-oh-zee，两轨提示 jow dzuh 接近拼音
+jh-hj-7a	'd_like_to	'd like to	local_prompt		would like to	would like to	实听 'd like to 双嗓把 'd 读成字母 D，本机展开 would like to，保留原词头与常规包不变
+jh-wy-7b	queen_elizabeth_i	Queen Elizabeth I	local_prompt		Queen Elizabeth the First	Queen Elizabeth the First	实听 Queen Elizabeth I 英音将罗马数字 I 读成 eye，双轨改 Queen Elizabeth the First，保留原词头与常规包不变
+jh-wy-9a	vostok_i	Vostok I	local_prompt		Vostok One	Vostok One	实听 Vostok I 双轨读成 eye，按课本东方一号双轨改 Vostok One，保留原词头与常规包不变
+jh-wy-8b	hergé	Hergé	local_prompt		air j'ai	air j'ai	实听 Hergé 双轨误读 her-gay，对照教材 /ˈeəʒeɪ/ 双轨改 air j'ai，保留原词头与常规包不变
+jh-wy-9a	niépce	Niépce	local_prompt		nee eps	nee eps	实听 Niépce 误读 napes，双轨改 nee eps，保留原词头与常规包不变
+sh-pep-b3	buñol	Buñol	local_prompt		boo noll	boo noll	实听 Buñol 原读 Bunnel，对照课本 /ˌbuːˈnɒl/ 双轨改 boo noll，保留原词头与常规包不变
+sh-wy-x4	i_ching	I Ching	local_prompt		Ee Ching	Ee Ching	实听 I Ching 英音将 I 读成 eye，双轨改 Ee Ching，保留原词头与常规包不变
+sh-bsd-x1	associate_with	associate with	local_prompt		associ-ate with	associ-ate with	实听 associate with 双轨误读名词尾音，双轨改 associ-ate with 对齐动词短语，保留原词头与常规包不变
+jh-pep-8a	weld_quay	Weld Quay	local_prompt		Weld Quay	Weld Key	教材 /kiː/，美音误读 kway
+jh-pep-8a	huangguoshu_waterfall	Huangguoshu Waterfall	local_prompt		Hwang gwo shoo Waterfall	Hwang gwo shoo Waterfall	黄果树，减轻拼音连读误读
+sh-pep-b3	huangguoshu_waterfall	Huangguoshu Waterfall	local_prompt		Hwang gwo shoo Waterfall	Hwang gwo shoo Waterfall	黄果树，减轻拼音连读误读
+jh-pep-8a	tara	Tara	local_prompt		Tar uh	Tara	课本标英音 /tɑːrə/
+jh-pep-9	cali	Cali	local_prompt		Karly	Kah lee	/kɑːli/
+jh-wy-8a	mina	Mina	local_prompt		Meena	Mina	/miːnə/
+jh-wy-8a	dinah	Dinah	local_prompt		Dinah	Dye na	/daɪnə/
+jh-wy-8a	mumbai	Mumbai	local_prompt		Mumbai	Mum bye	美音尾音 /aɪ/
+sh-hj-b3	mumbai	Mumbai	local_prompt		Mumbai	Mum bye	美音尾音 /aɪ/
+jh-wy-8a	diwang_tower	Diwang Tower	local_prompt		Dee wong Tower	Dee wong Tower	地王，修复第二音节
+jh-wy-8b	joseph_barbera	Joseph Barbera	local_prompt		Joseph bar bayra	Joseph bar bayra	课本 /bɑːˈbeɪrə/
+jh-wy-8b	antigua	Antigua	local_prompt		Anteega	Anteega	教材 /ænˈtiːgə/
+jh-wy-8b	tenerife	Tenerife	local_prompt		Ten er riff	Ten er riff	教材 /ˌtenəˈrɪf/
+sh-hj-b3	tenerife	Tenerife	local_prompt		Ten er riff	Ten er riff	教材 /ˌtenəˈrɪf/
+jh-wy-8b	mount_qomolangma	Mount Qomolangma	local_prompt		Mount Cho muh loong muh	Mount Cho muh loong muh	/ˌtʃəʊməˈlʊŋmə/
+jh-wy-9a	dorando_pietri	Dorando Pietri	local_prompt		Dorando Pee etry	Dorando Pee etry	课本 /pɪˈetri/
+jh-wy-9a	john_logie_baird	John Logie Baird	local_prompt		John Low ghee Baird	John Low ghee Baird	/ˈləʊgi/
+jh-wy-9a	norman_bethune	Norman Bethune	local_prompt		Norman Beth Yoon	Norman Beth Yoon	/beˈθjuːn/
+jh-wy-9a	giza	Giza	local_prompt		Gheeza	Gheeza	/ˈgiːzə/
+jh-wy-9a	ludwig_guttmann	Ludwig Guttmann	local_prompt		Loodvig Gutman	Ludvig Gutman	/ˈlʊdvɪg//ˈgʌtmən/
+jh-wy-9a	three_gorges_dam	Three Gorges Dam	local_prompt		Three Gorges Dam	Three gorges Dam	教材 /gɔːdʒɪz/，美音首音非 /dʒ/
+jh-wy-9b	michael_eavis	Michael Eavis	local_prompt		Michael Eeviss	Michael Eeviss	/ˈiːvɪs/
+jh-wy-9b	mitra	Mitra	local_prompt		Mitra	Mittra	/ˈmɪtrə/
+sh-pep-b1	neuschwanstein_castle	Neuschwanstein Castle	local_prompt		Noy shvahn shtine Castle	Neuschwanstein Castle	英音 /nɔɪˈʃvɑːnʃtaɪn/
+sh-pep-b1	the_uros	the Uros	local_prompt		the Euros	the Euros	/ˈjuːrəʊz/
+sh-pep-b2	saint_basil's_cathedral	Saint Basil's Cathedral	local_prompt		Saint Basil's Cathedral	Saint Bazzles Cathedral	美音误读为字母 S
+sh-pep-b2	lux_aurumque	Lux Aurumque	local_prompt		Lux Aurumque	Lucks awe rumk	/lʌks ˈɔːrʌmk/
+sh-hj-b1	the_renaissance	the Renaissance	local_prompt		the ruh nay suns	the Renaissance	/rəˈneɪsns/
+sh-pep-x3	the_renaissance	the Renaissance	local_prompt		the ruh nay suns	the Renaissance	/rəˈneɪsns/
+sh-pep-b3	henry_norman_bethune	Henry Norman Bethune	local_prompt		Henry Norman Beth Yoon	Henry Norman Beth Yoon	/bəˈθjuːn/
+sh-pep-x1	elon_musk	Elon Musk	local_prompt		Elon Musk	Ee lon Musk	美音为 Ellen
+sh-pep-b3	soyuz	Soyuz 11	local_prompt		Saw yooz eleven	Saw yooz eleven	原书 p114 为 Soyuz /sɔːˈjʊz/ 11 “联盟11号”，保留 ID soyuz，双轨用 Saw yooz eleven
+sh-pep-x2	the_jet_propulsion_laboratory	the Jet Propulsion Laboratory	local_prompt		the Jet Propulsion Laboratry	the Jet Propulsion Laboratory	英音多读成 laboratories，按单数
+sh-pep-x1	rapa_river	Rapa River	local_prompt		Rah pah River	Rah pah River	/ˈrɑːpɑː/
+sh-pep-x2	aisha	Aisha	local_prompt		eye ee sha	eye ee sha	/aɪˈiːʃə/
+sh-pep-x3	masaccio	Masaccio	local_prompt		muh sah cho	muh sah cho	/məˈsɑːtʃəʊ/
+sh-pep-x3	perce_blackborow	Perce Blackborow	local_prompt		Purse Black borrow	Purse Black borrow	/ˈpɜːs ˈblækˌbɒrəʊ/
+sh-yl-x2	william_bernbach	William Bernbach	local_prompt		William Burn bark	William Burn baak	/ˌwɪljəm ˈbɜːnbɑːk/
+jh-pep-8b	qomolangma	Qomolangma	local_prompt		Cho muh loong muh	Cho muh loong muh	按同词音标
+sh-hj-b2	qomolangma	Qomolangma	local_prompt		Cho muh loong muh	Cho muh loong muh	按同词音标
+jh-bsd-8a	maikhao_beach	Maikhao Beach	local_prompt		My cow Beach	My cow Beach	旧音 make hay
+jh-pep-8b	junko_tabei	Junko Tabei	local_prompt		June koh Tah bay	June koh Tah bay	姓氏末音
+jh-pep-8b	donald_duck	Donald Duck	local_prompt		Donald Duck	Donuld Duck	美音重复起音
+jh-pep-8b	hangzhou_national_tea_museum	Hangzhou National Tea Museum	local_prompt		Hong Joe National Tea Museum	Hangzhou National Tea Museum	英音 Hang zhow
+jh-wy-8a	bohai_sea	Bohai Sea	local_prompt		Bo high Sea	Bo high Sea	海不读 hey
+jh-wy-8b	mount_tianzi	Mount Tianzi	local_prompt		Mount Tien dzuh	Mount Tien dzuh	天子山
+jh-wy-8b	beihai_park	Beihai Park	local_prompt		Bay high Park	Bay high Park	北海公园
+jh-wy-9a	daguerre	Daguerre	local_prompt		Dah gair	Daguerre	英音法语名
+jh-wy-9a	beijing_shichahai_sports_school	Beijing Shichahai Sports School	local_prompt		Beijing Shir cha high Sports School	Beijing Shir cha high Sports School	什刹海
+jh-wy-9a	xiangshan_park	Xiangshan Park	local_prompt		She ang shahn Park	She ang shahn Park	香山
+jh-wy-9b	lushan_national_park	Lushan National Park	local_prompt		Loo shahn National Park	Loo shahn National Park	庐山
+sh-hj-b1	the_daming_palace	the Daming Palace	local_prompt		the Dah Ming Palace	the Dah Ming Palace	大明宫
+sh-hj-b2	taxkorgan	Taxkorgan	local_prompt		Tash koor gahn	Tash koor gahn	塔什库尔干
+sh-hj-b2	mogao_caves	Mogao Caves	local_prompt		Moe gow Caves	Mogao Caves	莫高窟英音
+sh-hj-x2	kesz_valdez	Kesz Valdez	local_prompt		Kess Val dess	Kess Val dess	美音按字母念 K E S Z
+sh-hj-b2	inuit	Inuit	local_prompt		In you it	Inuit	英音漏中段
+sh-pep-b3	the_wenhai_scholarship	the Wenhai Scholarship	local_prompt		the Wen high Scholarship	the Wen high Scholarship	文海
+sh-wy-b3	goldbach's_conjecture	Goldbach's Conjecture	local_prompt		Gold baaks Conjecture	Gold baaks Conjecture	原音成 batches
+sh-yl-x1	xian_xinghai	Xian Xinghai	local_prompt		She en shinghigh	She en shinghigh	冼星海
+sh-yl-x2	zou_taofen	Zou Taofen	local_prompt		Dzoe Tao fun	Dzoe Tao fun	邹韬奋
+jh-hj-8a	t'ai_chi	t'ai chi	local_prompt		tai chi	tai chi	实听 t'ai chi 双轨误读 T A I，按 sh-pep-b3 tai chi 提示词对齐 /ˌtaɪ ˈtʃiː/，保留原词头与 ID
+jh-bsd-9	macau	Macau	local_prompt		Macao	Macao	实听 Macau 双轨误读 macaw，按 jh-pep-9 Macao 提示词对齐，保留原词头与 ID
+sh-pep-x2	heimlich_manoeuvre	Heimlich manoeuvre	local_prompt		Hyme lick manoeuvre	Hyme lick manoeuvre	课本 /ˈhaɪmlɪk/，误读 heem lich
+sh-pep-x3	giotto_di_bondone	Giotto di Bondone	local_prompt		Jotto di bon don eh	Jotto di bon don eh	课本 /ˈdʒɒtəʊ dɪ bɒnˈdɒne/，漏尾音
+sh-wy-x4	sinologist	Sinologist	local_prompt		Sigh nologist	Sigh nologist	课本 /saɪˈnɒlədʒɪst/
+sh-pep-x2	kazak	Kazak	local_prompt		Kuh Zack	Kuh Zack	课本 /kəˈzæk/
+sh-hj-b2	pili_village	Pili village	local_prompt		Pee lee village	Pee lee village	美音误读 pie lie
+sh-hj-b3	zhongshan_suit	Zhongshan suit	local_prompt		Jong shahn suit	Zhongshan suit	英音起首多读 z
+jh-wy-9a	sports_school_of_putuo_district_of_shanghai	Sports School of Putuo District of Shanghai	local_prompt		Sports School of Poo twah District of Shanghai	Sports School of Poo twah District of Shanghai	普陀，原两嗓均读 pyoo choo oh
+sh-hj-x2	les_demoiselles_d'avignon	Les Demoiselles d'Avignon	local_prompt		Lay dem wah zell davin yon	Les Demoiselles d'Avignon	英音 d'Avignon 结尾误读 non
+sh-hj-x2	favoured	favoured	local_prompt		favored	favored	实听 favoured 双嗓误读 /æ/，两轨改 favored 对齐 /ˈfeɪvəd/，保留原拼写与 ID
+sh-bsd-b3	contented	contented	local_prompt		cun-tented	cun-tented	实听 contented 误首重音，两轨改 cun-tented 对齐 /kənˈtentɪd/，保留原拼写与 ID
+jh-bsd-8b	parlour	parlour	local_prompt		parlor	parlour	实听英音错读三音节，英音改 parlor，美音留 parlour，保留原拼写与 ID
+sh-wy-x1	in_favour_of	in favour of	local_prompt		in favor of	in favor of	实听两嗓读作 /æ/，两轨改 in favor of，保留原拼写与 ID
+jh-yl-9a	local_colour	local colour	local_prompt		local colour	local color	实听美音误与 collar 同音，英音留 local colour，美音改 local color，保留原拼写与 ID
+ps-yl-3a	what_colour	What colour ...?	local_prompt		What colour?	What color?	实听美音误与 collar 同音，英音留 What colour?，美音改 What color?，保留原拼写与 ID
+jh-bsd-8a	pyjama	pyjama	local_prompt		pajama	pajama	原首音误读 pie
+jh-bsd-8b	landmine	landmine	local_prompt		land mine	land mine	后半段误读 mean
+jh-bsd-8b	teenage	teenage	local_prompt		teen age	teen age	原误读 /ɪdʒ/
+jh-pep-8b	the_ming_dynasty	the Ming Dynasty	local_prompt		the Ming dinnasty	the Ming Dynasty	朝代英音 /dɪ-/
+jh-pep-9	saint	saint	local_prompt		saynt	saint	英音单独朗读不弱化
+jh-pep-9	teenage	teenage	local_prompt		teen age	teen age	原误读 /ɪdʒ/
+jh-wy-9a	sui_and_tang_dynasties	Sui and Tang Dynasties	local_prompt		Sui and Tang dinnasties	Sui and Tang Dynasties	课本英音 /ˈdɪnəstɪz/
+jh-yl-7b	dynasty	dynasty	local_prompt		dinnasty	dynasty	课本英音 /ˈdɪnəsti/，与已修 sh-wy-b1 一致
+jh-yl-9a	teenage	teenage	local_prompt		teen age	teen age	原误读 /ɪdʒ/
+sh-bsd-b1	hotpot	hotpot	local_prompt		hot pot	hot pot	后半段误读 put
+sh-bsd-b2	digitise	digitise	local_prompt		digitise	digitize	美音误读尾音 -ees
+sh-bsd-b2	overuse	overuse	local_prompt		over-yooz	over-yooz	课本动词 /z/
+sh-bsd-b3	sculptor	sculptor	local_prompt		sculptor	skulpt er	美音错读为 sculpture
+sh-bsd-b3	yoghurt	yoghurt	local_prompt		yogurt	yogurt	原两音均误单音节
+sh-bsd-b3	memorise	memorise	local_prompt		memorise	memorize	美音误读成 memories，需与 sh-wy-b1 对齐
+sh-bsd-x1	unrecyclable	unrecyclable	local_prompt		un-recyclable	unrecyclable	原英音漏 /aɪ/
+sh-bsd-x1	scenic	scenic	local_prompt		scenic	see nick	美音首韵需 /iː/
+sh-bsd-x2	energise	energise	local_prompt		energise	energize	美音误读成 energies
+sh-bsd-x2	incorporate	incorporate	local_prompt		incorporate	incorpor-ate	作动词美音需读 /eɪt/
+sh-hj-b1	the_tang_dynasty	the Tang Dynasty	local_prompt		the Tang dinnasty	the Tang Dynasty	朝代英音 /dɪ-/
+sh-hj-b1	yoghurt	yoghurt	local_prompt		yogurt	yogurt	原两音均误单音节
+sh-hj-x1	ringtone	ringtone	local_prompt		ringtone	ring tone	原美音末韵 /ɑn/
+sh-hj-x2	sculptor	sculptor	local_prompt		sculptor	skulpt er	美音错读为 sculpture
+sh-hj-x3	cybercrime	cybercrime	local_prompt		sighber crime	sighber crime	英音首音误读 /sɪ/，美音末音误读 /krɪm/
+sh-pep-b1	teenage	teenage	local_prompt		teen age	teen age	原误读 /ɪdʒ/
+sh-pep-b1	dynasty	dynasty	local_prompt		dinnasty	dynasty	课本英音 /ˈdɪnəsti/，与已修 sh-wy-b1 一致
+sh-pep-b2	troll	troll	local_prompt		trol	troll	英音教材 /trɒl/ 美音 /troʊl/ 保留
+sh-pep-b2	cyberbully	cyberbully	local_prompt		sighber bully	cyberbully	英音首音误读 /sɪ/
+sh-pep-b3	commercialise	commercialise	local_prompt		commercialise	commercialize	美音误读尾音 -ees
+sh-pep-b3	nachos	nachos	local_prompt		natch owes	natch owes	原误念 nachus
+sh-pep-b3	spacewalk	spacewalk	local_prompt		space walk	space walk	两音合在一起识别错位
+sh-pep-x1	nanobot	nanobot	local_prompt		nano bot	nano bot	原末尾误读 but
+sh-pep-x3	sculptor	sculptor	local_prompt		sculptor	skulpt er	美音错读为 sculpture
+sh-pep-x3	methane	methane	local_prompt		mee thane	methane	英音课本 /miː/，美音保留 /mɛ/
+sh-pep-x3	cinquain	cinquain	local_prompt		sing cane	sing cane	课本 /sɪŋˈkeɪn/，原含 /w/
+sh-pep-x4	categorise	categorise	local_prompt		categorise	categorize	美音误读成 categories
+sh-wy-b2	yoghurt	yoghurt	local_prompt		yogurt	yogurt	原两音均误单音节
+sh-wy-b2	poutine	poutine	local_prompt		poo tin	poutine	英音对齐教材 /puːˈtɪn/
+sh-wy-b3	sculptor	sculptor	local_prompt		sculptor	skulpt er	美音错读为 sculpture
+sh-wy-x1	cybercrime	cybercrime	local_prompt		sighber crime	sighber crime	英音首音误读 /sɪ/，美音末音误读 /krɪm/
+sh-wy-x2	primeval	primeval	local_prompt		prime evil	primeval	英音起始应为 /praɪ/
+sh-wy-x2	detox	detox	local_prompt		detox	dee tox	美音首音误读 /dɛ/
+sh-wy-x2	emphasise	emphasise	local_prompt		emphasise	emphasize	美音误读尾音 -ees
+sh-wy-x2	vertebrate	vertebrate	local_prompt		vertebrit	vertebrate	英音末字母组合应弱读
+sh-wy-x4	megadrought	megadrought	local_prompt		mega drought	mega drought	后半段误读 draught
+sh-wy-x4	barreleye	barreleye	local_prompt		barrel eye	barrel eye	两轨末音误念 barely
+sh-yl-b3	webcam	webcam	local_prompt		web cam	webcam	英音末字母组合 /æm/
+sh-yl-x1	dynasty	dynasty	local_prompt		dinnasty	dynasty	课本英音 /ˈdɪnəsti/，与已修 sh-wy-b1 一致
+sh-yl-x1	finale	finale	local_prompt		finale	fih nah lee	末音节保留 /li/
+sh-yl-x1	unforgiving	unforgiving	local_prompt		un-forgiving	un-forgiving	原误读 /dʒaɪv/
+jh-pep-8a	have_to_do_with	have to do with	local_prompt		have to do with	have too do with	表示与……有关，和义务的 have to 区分。
+sh-hj-b1	peanut_butter	peanut butter	local_prompt		peanut butter	peanut buhtter	美音原有异常拉长和卡顿，改为正常连读。
+sh-hj-b3	neon_light	neon light	local_prompt		knee on light	neon light	英音要读清 neon 的两个元音。
+sh-pep-b3	in_tears	in tears	local_prompt		in tiers	in tiers	读眼泪的 tears，与本册 tear 单词一致，避免误读撕裂。
+sh-pep-x4	conflict_with	conflict with	local_prompt		cun-flict with	cun-flict with	动词搭配重音在第二个音节。
+sh-pep-x4	the_haka	the haka	local_prompt		the haaka	the haka	对照本册 /ˈhɑːkə/，英音由短元音改开口长音。
+jh-bsd-8b	billion	billion	exclude_atlas_word		billion	billion	词光原版双音均误读为复数 billions；可分发版不启错音仅保留例句，本地试用按单数 billion 合成
+jh-wy-8a	billion	billion	exclude_atlas_word		billion	billion	词光原版双音均误读为复数 billions；可分发版不启错音仅保留例句，本地试用按单数 billion 合成
+jh-yl-9b	billion	billion	exclude_atlas_word		billion	billion	词光原版双音均误读为复数 billions；可分发版不启错音仅保留例句，本地试用按单数 billion 合成
+sh-bsd-x1	billion	billion	exclude_atlas_word		billion	billion	词光原版双音均误读为复数 billions；可分发版不启错音仅保留例句，本地试用按单数 billion 合成
+sh-hj-b2	billion	billion	exclude_atlas_word		billion	billion	词光原版双音均误读为复数 billions；可分发版不启错音仅保留例句，本地试用按单数 billion 合成
+sh-hj-x1	billion	billion	exclude_atlas_word		billion	billion	词光原版双音均误读为复数 billions；可分发版不启错音仅保留例句，本地试用按单数 billion 合成
+sh-pep-b1	billion	billion	exclude_atlas_word		billion	billion	词光原版双音均误读为复数 billions；可分发版不启错音仅保留例句，本地试用按单数 billion 合成
+sh-wy-b3	billion	billion	exclude_atlas_word		billion	billion	词光原版双音均误读为复数 billions；可分发版不启错音仅保留例句，本地试用按单数 billion 合成
+sh-yl-b3	billion	billion	exclude_atlas_word		billion	billion	词光原版双音均误读为复数 billions；可分发版不启错音仅保留例句，本地试用按单数 billion 合成
+sh-wy-x3	dove	dove	exclude_atlas_word		duv	duv	教材为名词鸽子 /dʌv/，词光原音误读动词 dive 过去式 /dəʊv/；可分发版不启错音保留白鸽例句，本地试用按 duv 合成
+sh-pep-x4	gramme	gramme	atlas_alias	gram			教材英语克 /græm/，词光 gramme 原双轨为法语读音，词音别名映射至词光英语 gram（不复用 gram 例句音）
+sh-bsd-x3	guarantee	guarantee	exclude_atlas_word		guarantee	guarantee	词光英音首音节误读 darrantee，按成对音常规排除错词音保留例句，本机双轨用 guarantee
+sh-hj-x1	guarantee	guarantee	exclude_atlas_word		guarantee	guarantee	词光英音首音节误读 darrantee，按成对音常规排除错词音保留例句，本机双轨用 guarantee
+sh-pep-x3	guarantee	guarantee	exclude_atlas_word		guarantee	guarantee	词光英音首音节误读 darrantee，按成对音常规排除错词音保留例句，本机双轨用 guarantee
+sh-wy-x1	guarantee	guarantee	exclude_atlas_word		guarantee	guarantee	词光英音首音节误读 darrantee，按成对音常规排除错词音保留例句，本机双轨用 guarantee
+sh-yl-x1	guarantee	guarantee	exclude_atlas_word		guarantee	guarantee	词光英音首音节误读 darrantee，按成对音常规排除错词音保留例句，本机双轨用 guarantee
+sh-bsd-x4	premier	premier	exclude_atlas_word		premier	premier	词光英轨误读法语，按成对音常规排除错词音保留例句，本机双轨用 premier
+sh-pep-x4	premier	premier	exclude_atlas_word		premier	premier	词光英轨误读法语，按成对音常规排除错词音保留例句，本机双轨用 premier
+sh-yl-x4	premier	premier	exclude_atlas_word		premier	premier	词光英轨误读法语，按成对音常规排除错词音保留例句，本机双轨用 premier
+jh-hj-8a	pyramid	pyramid	exclude_atlas_word		pyramid	pyramid	词光英轨硬辅音误读 kiramid，按成对音常规排除错词音保留例句，本机双轨用 pyramid
+sh-pep-b2	pyramid	pyramid	exclude_atlas_word		pyramid	pyramid	词光英轨硬辅音误读 kiramid，按成对音常规排除错词音保留例句，本机双轨用 pyramid
+sh-wy-x4	pyramid	pyramid	exclude_atlas_word		pyramid	pyramid	词光英轨硬辅音误读 kiramid，按成对音常规排除错词音保留例句，本机双轨用 pyramid
+sh-yl-x3	pyramid	pyramid	exclude_atlas_word		pyramid	pyramid	词光英轨硬辅音误读 kiramid，按成对音常规排除错词音保留例句，本机双轨用 pyramid
+jh-pep-9	zipper	zipper	exclude_atlas_word		zipper	zipper	词光英轨误读 zicker，按成对音常规排除错词音保留例句，本机双轨用 zipper

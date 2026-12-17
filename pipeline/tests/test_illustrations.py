@@ -262,12 +262,13 @@ def test_subset_publish_preserves_unselected_book_catalog_metadata(tmp_path):
     build_dir = _build_fixture(tmp_path)
     media_dir = tmp_path / "media"
     pub_dir = tmp_path / "publish"
-    # 1) 初次全量发布 A(ps-pep-3a) 与 B(jh-pep-7a)
+    # 1) 初次全量发布 A(ps-pep-3a) 与 B(jh-pep-7a)（测试夹具显式注入空受控表，生产无自动豁免）
     publish.main(
         build_dir=build_dir,
         publish_dir=pub_dir,
         atlas_media=media_dir,
         forge_media=tmp_path / "no-forge",
+        controlled_plan={},
     )
     init_cat = json.loads((pub_dir / "data/catalog.json").read_text(encoding="utf-8"))
     init_b_book = json.loads((pub_dir / "data/books/jh-pep-7a.json").read_text(encoding="utf-8"))
@@ -300,7 +301,7 @@ def test_subset_publish_preserves_unselected_book_catalog_metadata(tmp_path):
     cat_v2["stages"][1]["editions"][0]["code"] = "wy"
     cat_v2["stages"][1]["editions"][0]["name"] = "外研版"
     cat_v2["stages"][1]["editions"][0]["books"][0].update(
-        {"title": "七年级上册·新版", "words": 99, "units": 9}
+        {"title": "七年级上册·新版", "words": 7, "units": 5, "req": 6}
     )
     (new_build / "catalog.json").write_text(json.dumps(cat_v2, ensure_ascii=False), encoding="utf-8")
 
@@ -311,6 +312,7 @@ def test_subset_publish_preserves_unselected_book_catalog_metadata(tmp_path):
         publish_dir=pub_dir,
         atlas_media=media_dir,
         forge_media=tmp_path / "no-forge",
+        controlled_plan={},
     )
     after_cat = json.loads((pub_dir / "data/catalog.json").read_text(encoding="utf-8"))
     after_a_book = json.loads((pub_dir / "data/books/ps-pep-3a.json").read_text(encoding="utf-8"))
@@ -342,6 +344,7 @@ def test_subset_publish_preserves_unselected_book_catalog_metadata(tmp_path):
         publish_dir=pub_dir,
         atlas_media=media_dir,
         forge_media=tmp_path / "no-forge",
+        controlled_plan={},
     )
     assert (pub_dir / "manifest.json").read_bytes() == m1
 
@@ -357,12 +360,13 @@ def test_subset_publish_preserves_unselected_book_catalog_metadata(tmp_path):
         publish_dir=pub_dir,
         atlas_media=media_dir,
         forge_media=tmp_path / "no-forge",
+        controlled_plan={},
     )
     rev_cat = json.loads((pub_dir / "data/catalog.json").read_text(encoding="utf-8"))
     assert [s["code"] for s in rev_cat["stages"]] == ["ps", "jh"]
     assert rev_cat["stages"][0]["editions"][0]["books"][0]["title"] == "三年级上册·新版"
     assert rev_cat["stages"][1]["editions"][0]["code"] == "wy"
-    assert rev_cat["stages"][1]["editions"][0]["books"][0]["words"] == 99
+    assert rev_cat["stages"][1]["editions"][0]["books"][0]["words"] == 7
 
 
 PS = "ps-pep-3a"
@@ -388,6 +392,7 @@ def offline_release(root, ids=None):
         publish_dir=root / "release",
         atlas_media=root / "vendor",
         forge_media=root / "forge",
+        controlled_plan={},
     )
 
 

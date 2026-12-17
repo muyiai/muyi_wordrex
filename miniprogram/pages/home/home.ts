@@ -14,6 +14,8 @@ import { loadBookmarks } from '../../lib/vocab-store'
 let loadedBook: Book | undefined
 let loadedDict: BookDict | undefined
 let words: StudyWord[] = []
+let loadSeq = 0
+let activePage: unknown = null
 
 interface UnitRow {
   name: string
@@ -35,28 +37,51 @@ Page({
   },
 
   onShow() {
+    activePage = this
     const { bookId } = getSettings()
     if (!bookId) {
+      loadSeq += 1
       loadedBook = undefined
       loadedDict = undefined
-      this.setData({ state: 'empty' })
+      words = []
+      this.setData({ state: 'empty', bookId: '' })
       return
     }
-    if (bookId !== this.data.bookId || this.data.state !== 'ready' || !loadedBook || !loadedDict) this.load(bookId)
-    else this.refreshToday() // 学完一轮或变更收藏回来，数字要更新
-    syncProgress(60000).then((changed) => changed && this.data.state === 'ready' && this.refreshToday())
+    if (
+      bookId !== this.data.bookId
+      || this.data.state !== 'ready'
+      || !loadedBook
+      || !loadedDict
+      || loadedBook.id !== bookId
+    ) {
+      this.load(bookId)
+    } else {
+      this.refreshToday() // 学完一轮或变更收藏回来，数字要更新
+    }
+    syncProgress(60000).then((changed) => changed && activePage === this && this.data.state === 'ready' && this.refreshToday())
+  },
+
+  onUnload() {
+    loadSeq += 1
+    if (activePage === this) activePage = null
   },
 
   async load(bookId: string) {
+    const seq = ++loadSeq
+    loadedBook = undefined
+    loadedDict = undefined
+    words = []
     this.setData({ state: 'loading', bookId })
     try {
       const [book, dict] = await Promise.all([source.book(bookId), source.bookDict(bookId)])
+      if (seq !== loadSeq || activePage !== this || getSettings().bookId !== bookId) return
       loadedBook = book
       loadedDict = dict
       words = studyWords(book, dict, MEDIA_BASE)
       const units = book.units.map((u) => ({ name: u.name, ...unitStats(u) }))
       this.setData({
         state: 'ready',
+        bookId,
         edition: book.editionName,
         volume: book.volume,
         total: units.reduce((n, u) => n + u.total, 0),
@@ -64,6 +89,7 @@ Page({
       })
       this.refreshToday()
     } catch (err) {
+      if (seq !== loadSeq || activePage !== this || getSettings().bookId !== bookId) return
       this.setData({ state: 'error', error: (err as Error).message })
     }
   },

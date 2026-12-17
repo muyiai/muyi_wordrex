@@ -77,6 +77,29 @@
   text-align: center;
 }
 
+.save-error {
+  margin: 0 0 20rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 16rpx;
+  background: #fff4ed;
+  border: 2rpx solid var(--warn);
+}
+
+.save-error-msg {
+  font-size: 26rpx;
+  color: var(--warn);
+  line-height: 1.5;
+  margin-bottom: 14rpx;
+}
+
+.save-error-actions {
+  justify-content: flex-end;
+}
+
+.save-error-actions button {
+  margin-left: 12rpx;
+}
+
 .feedback-head {
   display: flex;
   align-items: center;

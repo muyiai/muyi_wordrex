@@ -34,6 +34,25 @@ def main(argv):
     elif step == "illustrate":
         from tw import illustrations
         illustrations.main([x for x in ids if x != "--dry-run"], dry_run="--dry-run" in ids)
+    elif step == "import-art":
+        from tw import art_packs
+        scenes_p = None
+        bindings_p = None
+        allow_unused = "--allow-unused" in ids
+        i = 0
+        while i < len(ids):
+            if ids[i] == "--scenes" and i + 1 < len(ids):
+                scenes_p = Path(ids[i + 1])
+                i += 2
+            elif ids[i] == "--bindings" and i + 1 < len(ids):
+                bindings_p = Path(ids[i + 1])
+                i += 2
+            elif ids[i] == "--allow-unused":
+                i += 1
+            else:
+                raise ValueError(f"未知 import-art 参数: {ids[i]}")
+        res = art_packs.import_inbox(scenes_p, bindings_p, allow_unused=allow_unused)
+        print("import-art:", json.dumps(res, ensure_ascii=False))
     elif step == "pronounce":
         book_ids = [arg for arg in ids if not arg.startswith("--")]
         pronunciation.pronounce_local(
@@ -103,9 +122,17 @@ def main(argv):
             return 1
     elif step == "upload":
         if "--env" not in ids or ids.index("--env") + 1 >= len(ids):
-            print("用法：python run.py upload --env <云开发环境ID> [--dry-run]")
+            print("用法：python run.py upload --env <云开发环境ID> [--dry-run] [--full | --allow-subset]")
             return 1
-        publish.upload(ids[ids.index("--env") + 1], dry_run="--dry-run" in ids)
+        allow_subset = None
+        if "--full" in ids and "--allow-subset" in ids:
+            print("错误：--full 与 --allow-subset 不能同时指定")
+            return 1
+        if "--full" in ids:
+            allow_subset = False
+        elif "--allow-subset" in ids:
+            allow_subset = True
+        publish.upload(ids[ids.index("--env") + 1], dry_run="--dry-run" in ids, allow_subset=allow_subset)
     elif step == "all":  # 已下载的书从提取跑到打包
         extract.main(ids)
         normalize.main(ids)
