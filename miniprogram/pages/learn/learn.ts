@@ -20,6 +20,7 @@ let byId = new Map<string, StudyWord>()
 let progress: Progress
 let scopedMode = false
 let preservedSession: Session | null = null
+let sessionEstablished = false
 let lastQuery: Record<string, string | undefined> = {}
 let loadSeq = 0
 let activeSeq = 0
@@ -32,6 +33,7 @@ interface PendingSave {
   stepIndex: number
   wordId: string
   stepToken: number
+  errorToken: number
   nextProgress: Progress
   action: 'submit' | 'next' | 'degrade'
   correct?: boolean
@@ -49,6 +51,7 @@ interface LearnInstanceLike {
     kind: QuizKind | 'intro'
     answered: boolean
     stepToken: number
+    errorToken: number
     saveError: string
     saveErrorKind: '' | 'retryable' | 'conflict'
     options: Option[]
@@ -136,6 +139,7 @@ Page({
     index: 0,
     total: 0,
     stepToken: 0,
+    errorToken: 0,
     wordId: '',
     saved: false,
     kind: 'intro' as QuizKind | 'intro',
@@ -170,14 +174,18 @@ Page({
     activeSeq = seq
     ;(this as unknown as { __loadSeq?: number }).__loadSeq = seq
     lastQuery = { ...query }
+    sessionEstablished = false
     pendingSave = null
     player.stop()
     failedAudio = new Set<string>()
-    this.setData({ saveError: '', saveErrorKind: '' })
+    this.setData({ saveError: '', saveErrorKind: '', errorToken: this.data.errorToken + 1 })
     const settings = getSettings()
     const targetBookId = settings.bookId
     const isScoped = query.scope === 'bookmarks'
     const isStale = () => seq !== loadSeq || activeSeq !== seq || getSettings().bookId !== targetBookId
+    const failLoad = (message: string) => {
+      this.setData({ state: 'error', error: message, saveError: '', saveErrorKind: '', errorToken: this.data.errorToken + 1 })
+    }
     if (!targetBookId) {
       scopedMode = isScoped
       preservedSession = null
@@ -193,12 +201,12 @@ Page({
         const nextWords = allStudyWords(book, dict, MEDIA_BASE)
         const loaded = loadProgressResult()
         if (!loaded.ok) {
-          this.setData({ state: 'error', error: '本地学习进度读取失败，已保护原进度不被覆盖，请重试或返回' })
+          failLoad('本地学习进度读取失败，已保护原进度不被覆盖，请重试或返回')
           return
         }
         const bmLoaded = loadBookmarksResult()
         if (!bmLoaded.ok) {
-          this.setData({ state: 'error', error: '本地生词收藏读取失败，已保护原收藏不被覆盖，请重试或返回' })
+          failLoad('本地生词收藏读取失败，已保护原收藏不被覆盖，请重试或返回')
           return
         }
         scopedMode = true
@@ -213,7 +221,7 @@ Page({
         progress = inheritProgressRev(progress, { ...progress, session })
       } catch (err) {
         if (isStale()) return
-        this.setData({ state: 'error', error: (err as Error).message })
+        failLoad((err as Error).message)
         return
       }
       if (!(progress.session as Session).steps.length) {
@@ -224,6 +232,7 @@ Page({
         })
         return
       }
+      sessionEstablished = true
       this.show()
       return
     }
@@ -231,7 +240,7 @@ Page({
     const targetUnit = parseUnitQuery(query.unit)
     const preLoaded = loadProgressResult()
     if (!preLoaded.ok) {
-      this.setData({ state: 'error', error: '本地学习进度读取失败，已保护原进度不被覆盖，请重试或返回' })
+      failLoad('本地学习进度读取失败，已保护原进度不被覆盖，请重试或返回')
       return
     }
     const preSess = preLoaded.progress.session
@@ -244,12 +253,12 @@ Page({
       if (isStale()) return
     } catch (err) {
       if (isStale()) return
-      this.setData({ state: 'error', error: (err as Error).message })
+      failLoad((err as Error).message)
       return
     }
     const loaded = loadProgressResult()
     if (!loaded.ok) {
-      this.setData({ state: 'error', error: '本地学习进度读取失败，已保护原进度不被覆盖，请重试或返回' })
+      failLoad('本地学习进度读取失败，已保护原进度不被覆盖，请重试或返回')
       return
     }
     const s = loaded.progress.session
@@ -260,7 +269,7 @@ Page({
         if (isStale()) return
       } catch (err) {
         if (isStale()) return
-        this.setData({ state: 'error', error: (err as Error).message })
+        failLoad((err as Error).message)
         return
       }
     }
@@ -284,7 +293,7 @@ Page({
       const saved = persistProgressResult(nextProgress)
       if (!saved.ok) {
         const info = describeSaveFailure(saved.reason)
-        this.setData({ state: 'error', error: info.message })
+        failLoad(info.message)
         return
       }
       progress = nextProgress
@@ -297,21 +306,174 @@ Page({
       })
       return
     }
+    sessionEstablished = true
     this.show()
   },
 
-  retry() {
-    const mySeq = pageSeq(this)
-    if (mySeq !== undefined && activeSeq !== 0 && mySeq !== activeSeq) return
-    if (mySeq !== undefined && mySeq !== loadSeq) return
+  /** 会话内保存失败/冲突后的「重新加载」：从盘上最后一次确认提交的有效会话恢复，绝不拿 lastQuery 重建覆盖已落盘的 graded/pending/补练。 */
+  async reloadFromDisk() {
+    const seq = ++loadSeq
+    activeSeq = seq
+    ;(this as unknown as { __loadSeq?: number }).__loadSeq = seq
+    const wasScoped = scopedMode
+    const prevScopedSession = wasScoped && progress?.session ? { ...progress.session } : null
     pendingSave = null
-    this.setData({ state: 'loading', error: '', saveError: '', saveErrorKind: '' })
+    player.stop()
+    failedAudio = new Set<string>()
+    this.setData({ state: 'loading', error: '', saveError: '', saveErrorKind: '', errorToken: this.data.errorToken + 1 })
+    const settings = getSettings()
+    const targetBookId = settings.bookId
+    const isStale = () => seq !== loadSeq || activeSeq !== seq || getSettings().bookId !== targetBookId
+    const failReload = (message: string) => {
+      this.setData({ state: 'error', error: message, saveError: '', saveErrorKind: '', errorToken: this.data.errorToken + 1 })
+    }
+    if (!targetBookId) {
+      this.setData({ state: 'empty', emptyTitle: '还没有选教材', emptySub: '请先回到首页选择教材' })
+      return
+    }
+    if (wasScoped) {
+      const filter = parseVocabFilter(lastQuery.filter) || 'all'
+      try {
+        const [book, dict] = await Promise.all([source.book(targetBookId), source.bookDict(targetBookId)])
+        if (isStale()) return
+        const loaded = loadProgressResult()
+        if (!loaded.ok) {
+          failReload('本地学习进度读取失败，已保护原进度不被覆盖，请重试或返回')
+          return
+        }
+        const bmLoaded = loadBookmarksResult()
+        if (!bmLoaded.ok) {
+          failReload('本地生词收藏读取失败，已保护原收藏不被覆盖，请重试或返回')
+          return
+        }
+        const nextWords = allStudyWords(book, dict, MEDIA_BASE)
+        scopedMode = true
+        words = nextWords
+        byId = new Map(words.map((w) => [w.id, w]))
+        preservedSession = loaded.progress.session
+        const keepScoped = prevScopedSession
+          && prevScopedSession.bookId === targetBookId
+          && !prevScopedSession.finished
+          && prevScopedSession.index < prevScopedSession.steps.length
+        const nextSess = keepScoped
+          ? prevScopedSession
+          : buildWordSetSession(
+            words,
+            filterVocab(vocabSummary(book, dict, bmLoaded.bookmarks, loaded.progress, Date.now()).items, filter).map((item) => item.id),
+            targetBookId,
+            loaded.progress,
+            studySettings(settings),
+            Date.now(),
+          )
+        progress = inheritProgressRev(loaded.progress, { ...loaded.progress, session: nextSess })
+      } catch (err) {
+        if (isStale()) return
+        failReload((err as Error).message)
+        return
+      }
+      if (!(progress.session as Session).steps.length) {
+        this.setData({
+          state: 'empty',
+          emptyTitle: filter === 'due' ? '收藏生词都复习完了 🎉' : '没有可练习的收藏生词',
+          emptySub: filter === 'due' ? '当前教材没有到期的收藏生词' : '先去单元或单词页点「☆」收藏生词吧',
+        })
+        return
+      }
+      sessionEstablished = true
+      this.show()
+      return
+    }
+
+    const preLoaded = loadProgressResult()
+    if (!preLoaded.ok) {
+      failReload('本地学习进度读取失败，已保护原进度不被覆盖，请重试或返回')
+      return
+    }
+    const preSess = preLoaded.progress.session
+    if (!preSess || preSess.bookId !== targetBookId) {
+      // 盘上已不存在当前教材的已提交会话（例如用户在别处清空了进度），安全走正常建会话流程
+      return this.onLoad(lastQuery)
+    }
+    let nextWords: StudyWord[]
+    try {
+      nextWords = await loadStudyWords(targetBookId, preSess.unit)
+      if (isStale()) return
+    } catch (err) {
+      if (isStale()) return
+      failReload((err as Error).message)
+      return
+    }
+    const loaded = loadProgressResult()
+    if (!loaded.ok) {
+      failReload('本地学习进度读取失败，已保护原进度不被覆盖，请重试或返回')
+      return
+    }
+    const s = loaded.progress.session
+    if (!s || s.bookId !== targetBookId) {
+      return this.onLoad(lastQuery)
+    }
+    if (s.unit !== preSess.unit) {
+      try {
+        nextWords = await loadStudyWords(targetBookId, s.unit)
+        if (isStale()) return
+      } catch (err) {
+        if (isStale()) return
+        failReload((err as Error).message)
+        return
+      }
+    }
+    scopedMode = false
+    preservedSession = null
+    words = nextWords
+    byId = new Map(words.map((w) => [w.id, w]))
+    progress = loaded.progress
+    if (s.finished || s.index >= s.steps.length) {
+      this.setData({
+        state: 'done',
+        playingAudio: false,
+        audioNotice: '',
+        saveError: '',
+        saveErrorKind: '',
+        stats: sessionStats(s),
+      })
+      return
+    }
+    if (s.unit !== undefined && !words.some((w) => w.unit === s.unit)) {
+      const cleaned: Session = { ...s }
+      delete cleaned.unit
+      progress = inheritProgressRev(progress, { ...progress, session: cleaned })
+    }
+    sessionEstablished = true
+    this.show()
+  },
+
+  retry(e?: WechatMiniprogram.TouchEvent) {
+    if (!isCurrentInstance(this)) return
+    const inLoadError = this.data.state === 'error'
+    const inSaveError = this.data.state === 'step' && !!this.data.saveError
+    // 仅允许当前仍处于加载错误或保存异常态的活跃实例触发一次，阻断已恢复后的迟到/重复事件
+    if (!inLoadError && !inSaveError) return
+    const ds = e?.currentTarget?.dataset as Record<string, unknown> | undefined
+    if (ds) {
+      if (ds.mode === 'error' && !inLoadError) return
+      if (ds.mode === 'save' && !inSaveError) return
+      if (ds.errorToken !== undefined && ds.errorToken !== '' && Number(ds.errorToken) !== this.data.errorToken) return
+      if (inSaveError && !matchesEventStep(this as unknown as LearnInstanceLike, e)) return
+    }
+    pendingSave = null
+    if (inSaveError || sessionEstablished) {
+      return this.reloadFromDisk()
+    }
+    this.setData({ state: 'loading', error: '', saveError: '', saveErrorKind: '', errorToken: this.data.errorToken + 1 })
     return this.onLoad(lastQuery)
   },
 
   retrySave(e?: WechatMiniprogram.TouchEvent) {
     if (!isCurrentInstance(this)) return
+    if (this.data.state !== 'step' || !this.data.saveError) return
     if (!matchesEventStep(this as unknown as LearnInstanceLike, e)) return
+    const ds = e?.currentTarget?.dataset as Record<string, unknown> | undefined
+    if (ds && ds.errorToken !== undefined && ds.errorToken !== '' && Number(ds.errorToken) !== this.data.errorToken) return
     if (!pendingSave) return
     const mySeq = pageSeq(this)
     const pending = pendingSave
@@ -320,23 +482,29 @@ Page({
       || pending.stepIndex !== this.data.index
       || pending.wordId !== this.data.wordId
       || pending.stepToken !== this.data.stepToken
+      || pending.errorToken !== this.data.errorToken
     ) {
       return
     }
     const res = persistProgressResult(pending.nextProgress)
     if (!res.ok) {
       const info = describeSaveFailure(res.reason)
-      if (info.kind !== 'retryable') pendingSave = null
-      this.setData({ saveError: info.message, saveErrorKind: info.kind })
+      const nextErrToken = this.data.errorToken + 1
+      if (info.kind !== 'retryable') {
+        pendingSave = null
+      } else {
+        pendingSave = { ...pending, errorToken: nextErrToken }
+      }
+      this.setData({ saveError: info.message, saveErrorKind: info.kind, errorToken: nextErrToken })
       return
     }
     progress = pending.nextProgress
     pendingSave = null
-    this.setData({ saveError: '', saveErrorKind: '' })
+    this.setData({ saveError: '', saveErrorKind: '', errorToken: this.data.errorToken + 1 })
     if (pending.action === 'submit') {
       this.reveal(!!pending.correct, pending.value || '')
     } else if (pending.action === 'degrade') {
-      this.show(pending.notice || '发音暂不可用，已切换为文字题')
+      this.show(pending.notice || '发音暂不可用，已切换为文字题', true)
     } else {
       this.show()
     }
@@ -358,7 +526,7 @@ Page({
   },
 
   /** 显示当前这一步；作答后没点继续就退出的，回来时直接显示结果。 */
-  show(notice = '') {
+  show(notice = '', skipAutoPlay = false) {
     player.stop()
     const curSess = progress.session as Session
     const rawStep = curSess && curSess.index < curSess.steps.length ? curSess.steps[curSess.index] : undefined
@@ -371,7 +539,7 @@ Page({
       const saved = persistProgressResult(repaired)
       if (!saved.ok) {
         const info = describeSaveFailure(saved.reason)
-        this.setData({ state: 'error', error: info.message, saveError: '', saveErrorKind: '' })
+        this.setData({ state: 'error', error: info.message, saveError: '', saveErrorKind: '', errorToken: this.data.errorToken + 1 })
         return
       }
       if (!notice && repairedListen !== progress && audioKnownBroken) notice = '发音暂不可用，已切换为文字题'
@@ -397,7 +565,7 @@ Page({
       const saved = persistProgressResult(skipped)
       if (!saved.ok) {
         const info = describeSaveFailure(saved.reason)
-        this.setData({ state: 'error', error: info.message, saveError: '', saveErrorKind: '' })
+        this.setData({ state: 'error', error: info.message, saveError: '', saveErrorKind: '', errorToken: this.data.errorToken + 1 })
         return
       }
       progress = skipped
@@ -446,7 +614,7 @@ Page({
       correct: false,
     })
     if (s.pending) this.reveal(s.pending.correct, s.pending.value)
-    else if (step.kind === 'listen' || (step.kind === 'meaning' && usableAudio)) this.play()
+    else if (!skipAutoPlay && (step.kind === 'listen' || (step.kind === 'meaning' && usableAudio))) this.play()
   },
 
   onImageError(e?: WechatMiniprogram.CustomEvent) {
@@ -456,10 +624,73 @@ Page({
     this.setData({ imageFailed: true })
   },
 
-  toggleBookmark() {
-    if (!isCurrentInstance(this) || !this.data.wordId) return
-    const res = toggleSavedWord(this.data.wordId)
+  toggleBookmark(e?: WechatMiniprogram.TouchEvent) {
+    const inst = this as unknown as LearnInstanceLike
+    const active = currentActiveStep(inst)
+    if (!active) return
+    if (!matchesEventStep(inst, e)) return
+    const res = toggleSavedWord(active.step.id)
     if (res.ok) this.setData({ saved: res.saved })
+  },
+
+  degradeListenStep(notice = '发音暂不可用，已切换为文字题') {
+    const inst = this as unknown as LearnInstanceLike
+    const active = currentActiveStep(inst)
+    if (!active || active.step.kind !== 'listen') return false
+    if (this.data.answered || active.session.pending || pendingSave || this.data.saveError || this.data.listenHeard) return false
+    const mySeq = pageSeq(this) as number
+    player.stop()
+    const degraded = repairUnavailableListenStep(progress, words, studySettings(getSettings()), true)
+    if (degraded !== progress) {
+      const saved = persistProgressResult(degraded)
+      if (saved.ok) {
+        progress = degraded
+        pendingSave = null
+        this.setData({ saveError: '', saveErrorKind: '' })
+        this.show(notice, true)
+        return true
+      }
+      const info = describeSaveFailure(saved.reason)
+      const nextErrToken = this.data.errorToken + 1
+      pendingSave = info.kind === 'retryable'
+        ? {
+          seq: mySeq,
+          stepIndex: this.data.index,
+          wordId: this.data.wordId,
+          stepToken: this.data.stepToken,
+          errorToken: nextErrToken,
+          nextProgress: degraded,
+          action: 'degrade',
+          notice,
+        }
+        : null
+      this.setData({
+        playingAudio: false,
+        hasAudio: false,
+        options: [],
+        audioNotice: '发音暂不可用，无法切换到文字题',
+        saveError: info.message,
+        saveErrorKind: info.kind,
+        errorToken: nextErrToken,
+      })
+      return true
+    }
+    // 即使无法降级为其他题型，未播放过的听音题也不得继续暴露选项供盲选
+    this.setData({
+      playingAudio: false,
+      hasAudio: false,
+      options: [],
+      audioNotice: '发音暂不可用',
+    })
+    return true
+  },
+
+  switchListenToText(e?: WechatMiniprogram.TouchEvent) {
+    const inst = this as unknown as LearnInstanceLike
+    const active = currentActiveStep(inst)
+    if (!active || active.step.kind !== 'listen') return
+    if (!matchesEventStep(inst, e)) return
+    this.degradeListenStep('已切换为文字题')
   },
 
   play(e?: WechatMiniprogram.TouchEvent) {
@@ -498,46 +729,7 @@ Page({
         if (!cur || cur.index !== stepIndex || this.data.stepToken !== stepToken) return
         const curStep = cur.steps[stepIndex]
         if (curStep.kind === 'listen' && !this.data.answered && !cur.pending && !pendingSave && !this.data.listenHeard) {
-          const degraded = repairUnavailableListenStep(progress, words, studySettings(getSettings()), true)
-          if (degraded !== progress) {
-            const saved = persistProgressResult(degraded)
-            if (saved.ok) {
-              progress = degraded
-              pendingSave = null
-              this.setData({ saveError: '', saveErrorKind: '' })
-              this.show('发音暂不可用，已切换为文字题')
-              return
-            }
-            const info = describeSaveFailure(saved.reason)
-            pendingSave = info.kind === 'retryable'
-              ? {
-                seq: mySeq,
-                stepIndex: this.data.index,
-                wordId: this.data.wordId,
-                stepToken: this.data.stepToken,
-                nextProgress: degraded,
-                action: 'degrade',
-                notice: '发音暂不可用，已切换为文字题',
-              }
-              : null
-            this.setData({
-              playingAudio: false,
-              hasAudio: false,
-              options: [],
-              audioNotice: '发音暂不可用，无法切换到文字题',
-              saveError: info.message,
-              saveErrorKind: info.kind,
-            })
-            return
-          }
-          // 即使无法降级为其他题型，未播放过的听音题也不得继续暴露选项供盲选
-          this.setData({
-            playingAudio: false,
-            hasAudio: false,
-            options: [],
-            audioNotice: '发音暂不可用',
-          })
-          return
+          if (this.degradeListenStep('发音暂不可用，已切换为文字题')) return
         }
         this.setData({ playingAudio: false, hasAudio: false, audioNotice: '发音暂不可用' })
       },
@@ -552,8 +744,8 @@ Page({
     if (!matchesEventStep(inst, e)) return
     const { step } = active
     if (step.kind === 'intro' || step.kind === 'spell') return
-    // 听音题若未实际播放过且当前无可用发音，禁止盲选与计分
-    if (step.kind === 'listen' && !this.data.hasAudio && !this.data.listenHeard) return
+    // 听音题必须实际触发过 onPlay（listenHeard=true）后才允许作答，避免加载等待态盲选记错
+    if (step.kind === 'listen' && !this.data.listenHeard) return
     const picked = e?.currentTarget?.dataset?.id
     if (typeof picked !== 'string' || !picked) return
     if (!this.data.options.some((o) => o.id === picked)) return
@@ -604,10 +796,11 @@ Page({
     const saved = persistProgressResult(candidate)
     if (!saved.ok) {
       const info = describeSaveFailure(saved.reason)
+      const nextErrToken = this.data.errorToken + 1
       pendingSave = info.kind === 'retryable'
-        ? { seq: mySeq, stepIndex: this.data.index, wordId: this.data.wordId, stepToken: this.data.stepToken, nextProgress: candidate, action: 'submit', correct, value }
+        ? { seq: mySeq, stepIndex: this.data.index, wordId: this.data.wordId, stepToken: this.data.stepToken, errorToken: nextErrToken, nextProgress: candidate, action: 'submit', correct, value }
         : null
-      this.setData({ saveError: info.message, saveErrorKind: info.kind })
+      this.setData({ saveError: info.message, saveErrorKind: info.kind, errorToken: nextErrToken })
       return
     }
     progress = candidate
@@ -652,10 +845,11 @@ Page({
     const saved = persistProgressResult(candidate)
     if (!saved.ok) {
       const info = describeSaveFailure(saved.reason)
+      const nextErrToken = this.data.errorToken + 1
       pendingSave = info.kind === 'retryable'
-        ? { seq: mySeq, stepIndex: this.data.index, wordId: this.data.wordId, stepToken: this.data.stepToken, nextProgress: candidate, action: 'next' }
+        ? { seq: mySeq, stepIndex: this.data.index, wordId: this.data.wordId, stepToken: this.data.stepToken, errorToken: nextErrToken, nextProgress: candidate, action: 'next' }
         : null
-      this.setData({ saveError: info.message, saveErrorKind: info.kind })
+      this.setData({ saveError: info.message, saveErrorKind: info.kind, errorToken: nextErrToken })
       return
     }
     progress = candidate
@@ -665,6 +859,7 @@ Page({
   },
 
   goHome() {
+    if (!isCurrentInstance(this)) return
     player.stop()
     wx.navigateBack({ fail: () => wx.reLaunch({ url: '/pages/home/home' }) })
   },

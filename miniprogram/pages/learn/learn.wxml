@@ -3,7 +3,7 @@
 <view wx:elif="{{state === 'error'}}" class="state">
   <view>数据加载失败</view>
   <view class="muted error-msg">{{error}}</view>
-  <button class="btn" bindtap="retry">重试</button>
+  <button class="btn" data-mode="error" data-error-token="{{errorToken}}" bindtap="retry">重试</button>
   <button class="btn-plain" bindtap="goHome">返回</button>
 </view>
 
@@ -27,7 +27,7 @@
   <view class="row top">
     <view class="muted">{{kindTitle}}<text wx:if="{{retry}}">（再练一次）</text></view>
     <view class="top-right">
-      <view class="fav-chip {{saved ? 'on' : ''}}" bindtap="toggleBookmark">{{saved ? '★ 已收藏' : '☆ 收藏'}}</view>
+      <view class="fav-chip {{saved ? 'on' : ''}}" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" bindtap="toggleBookmark">{{saved ? '★ 已收藏' : '☆ 收藏'}}</view>
       <view class="muted">{{index + 1}} / {{total}}</view>
     </view>
   </view>
@@ -37,8 +37,8 @@
   <view wx:if="{{saveError}}" class="save-error">
     <view class="save-error-msg">{{saveError}}</view>
     <view class="row save-error-actions">
-      <button wx:if="{{saveErrorKind === 'retryable'}}" class="btn" size="mini" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" bindtap="retrySave">重试保存</button>
-      <button class="btn-plain" size="mini" bindtap="retry">{{saveErrorKind === 'conflict' ? '加载最新进度' : '重新加载'}}</button>
+      <button wx:if="{{saveErrorKind === 'retryable'}}" class="btn" size="mini" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" data-error-token="{{errorToken}}" bindtap="retrySave">重试保存</button>
+      <button class="btn-plain" size="mini" data-mode="save" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" data-error-token="{{errorToken}}" bindtap="retry">{{saveErrorKind === 'conflict' ? '加载最新进度' : '重新加载'}}</button>
     </view>
   </view>
 
@@ -72,10 +72,11 @@
     <view class="muted">{{example.zh}}</view>
   </view>
 
-  <!-- 听音选词 -->
+  <!-- 听音选词：未实际触发 onPlay 前提示等待/重播并提供手动切换文字题入口 -->
   <view wx:elif="{{kind === 'listen'}}" class="card prompt listen {{playingAudio ? 'playing' : ''}}" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" bindtap="play">
     <view class="speaker">🔊</view>
-    <view class="muted">{{!hasAudio && !listenHeard ? '发音暂不可用，请重试切换文字题' : (playingAudio ? '正在播放…' : (hasAudio ? '点击再听一遍' : '发音暂不可用'))}}</view>
+    <view class="muted">{{!hasAudio && !listenHeard ? '发音暂不可用，请重试切换文字题' : (!listenHeard && !answered ? (playingAudio ? '音频加载中，播后显示选项（点此重播）' : '点击播放发音（播后显示选项）') : (playingAudio ? '正在播放…' : (hasAudio ? '点击再听一遍' : '发音暂不可用')))}}</view>
+    <button wx:if="{{!answered && !listenHeard && hasAudio && !saveError}}" class="btn-plain" size="mini" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" catchtap="switchListenToText">听不到，切换文字题</button>
   </view>
 
   <!-- 拼写：作答前不显示插画，题面使用防泄题中文主释义 -->
@@ -91,8 +92,8 @@
     <view wx:else class="answer">正确拼写：<text class="hw-inline">{{hw}}</text></view>
   </view>
 
-  <!-- 选项：听音题未实际播放且音频不可用/降级未落盘时隐藏选项，避免无题盲选 -->
-  <view wx:if="{{options.length && !(kind === 'listen' && !answered && ((!hasAudio && !listenHeard) || saveError))}}" class="options">
+  <!-- 选项：听音题未实际开播或降级保存失败时隐藏选项，避免无声盲选 -->
+  <view wx:if="{{options.length && !(kind === 'listen' && !answered && (!listenHeard || saveError))}}" class="options">
     <view wx:for="{{options}}" wx:for-index="optIdx" wx:key="id" class="option {{item.state}}" data-id="{{item.id}}" data-step="{{index}}" data-word-id="{{wordId}}" data-step-token="{{stepToken}}" bindtap="choose">{{item.label}}</view>
   </view>
 

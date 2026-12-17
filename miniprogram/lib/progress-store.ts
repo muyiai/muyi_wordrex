@@ -550,10 +550,16 @@ function writeShardedCoW(
   } catch (err) {
     let safeToRollbackStaged = !metaAttempted
     if (metaAttempted) {
-      // 仅当明确复核 meta 未发生变化（新迁移时 meta 仍不存在；已分片时 meta.gen 仍为旧代）才可清理本次暂存
+      // 仅当明确复核 meta 未发生变化（新迁移时 meta 读取为空且键表二次核实确不存在；已分片时 meta.gen 仍为旧代）才可清理本次暂存；
+      // 若写入 meta 生效后抛错且复核恰返回空串，或键表无法枚举，均保守保留 barrier 与分片，严禁主动删数据。
       const verifyMeta = readStorageKey(PROGRESS_META_KEY)
       if (!existing) {
-        safeToRollbackStaged = verifyMeta.status === 'absent'
+        if (verifyMeta.status === 'absent') {
+          const keyInfo = listStorageKeys()
+          safeToRollbackStaged = keyInfo.status === 'ok' && !keyInfo.keys.includes(PROGRESS_META_KEY)
+        } else {
+          safeToRollbackStaged = false
+        }
       } else {
         safeToRollbackStaged = verifyMeta.status === 'ok'
           && isShardedMeta(verifyMeta.value)
